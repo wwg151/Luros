@@ -175,6 +175,8 @@ public enum AppOperation: String, Codable, CaseIterable, Sendable {
     case distributionRepositoryLink
     case distributionRepositoryUnlink
     case distributionPublish
+    case distributionIconStatus
+    case distributionPublishIcon
     /// Settings ▸ Plugins: the WeChat ClawBot channel — signing in with a
     /// code to scan, the project its conversations run in, and whether it is
     /// on. Served by the session host, which holds the sign-in and the poll.
@@ -237,8 +239,8 @@ public enum AppOperation: String, Codable, CaseIterable, Sendable {
             .git
         case .transferExport, .transferInspect, .transferImport: .transfer
         case .distributionRepositoryList, .distributionRepositoryCreate, .distributionRepositoryLink,
-             .distributionRepositoryUnlink, .distributionPublish, .distributionRelease, .feedbackSend, .feedbackRead, .feedbackEdit,
-             .feedbackStarState, .feedbackStar:
+             .distributionRepositoryUnlink, .distributionPublish, .distributionIconStatus, .distributionPublishIcon,
+             .distributionRelease, .feedbackSend, .feedbackRead, .feedbackEdit, .feedbackStarState, .feedbackStar:
             .distribution
         case .channelStatus, .channelSignIn, .channelVerifyCode, .channelConfigure, .channelSignOut:
             .channel
@@ -387,6 +389,8 @@ public enum AppOperation: String, Codable, CaseIterable, Sendable {
         case .distributionRepositoryLink: DistributionRepositoryLinkRequest.self
         case .distributionRepositoryUnlink: DistributionRepositoryUnlinkRequest.self
         case .distributionPublish: DistributionPublishRequest.self
+        case .distributionIconStatus: DistributionIconStatusRequest.self
+        case .distributionPublishIcon: DistributionPublishIconRequest.self
         case .distributionRelease: DistributionReleaseRequest.self
         case .feedbackSend: FeedbackSendRequest.self
         case .feedbackRead: FeedbackReadRequest.self

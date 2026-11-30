@@ -1,6 +1,7 @@
 import LurosCore
 import LurosProtocol
 import CryptoKit
+import Darwin
 import Foundation
 
 /// A release package a build left in `Builds/`, offered only while the file
@@ -125,6 +126,22 @@ enum DistributionPackages {
         }.value
     }
 
+    /// A script can name a different package in each build. Infer an icon
+    /// identity only when every still-verified release names the same ID,
+    /// not merely the releases the distribution page currently lists.
+    static func uniqueReleasePackageID(projectID: String) async -> String? {
+        await Task.detached { () -> String? in
+            var packageID: String?
+            for record in records() where record.projectID == projectID && record.configuration == "Release" {
+                if record.packageID == packageID { continue }
+                guard (try? verify(path: record.path, digest: record.digest)) != nil else { continue }
+                if packageID != nil { return nil }
+                packageID = record.packageID
+            }
+            return packageID
+        }.value
+    }
+
     /// The build's file where the build left it, inside `Builds/`, with the
     /// bytes it recorded; throws saying which is not so.
     static func verify(path: String?, digest: String) throws -> URL {
@@ -193,8 +210,12 @@ enum DistributionPackages {
     /// `sha256:` and the file's hex digest, read a mebibyte at a time; nil
     /// when it cannot be read to its end.
     private static func sha256(ofFileAt path: String) -> String? {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+        let descriptor = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard descriptor >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         defer { try? handle.close() }
+        var metadata = stat()
+        guard fstat(descriptor, &metadata) == 0, metadata.st_mode & S_IFMT == S_IFREG else { return nil }
         var hash = SHA256()
         while true {
             let chunk: Data?

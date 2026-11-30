@@ -22,11 +22,11 @@ import UIKit
 @MainActor
 final class ProjectDistributionController: TableController {
     private enum Section: Hashable {
-        case project, packages, target, readiness
+        case project, packages, icon, target, readiness
     }
 
     private enum Row: Hashable {
-        case project, package(BuildBootstrap), publish, target(BuildBootstrap), configuration(BuildConfiguration), checking, ready, blocker(Int), issue(Int), prepare, unavailable
+        case project, package(BuildBootstrap), publish, icon, target(BuildBootstrap), configuration(BuildConfiguration), checking, ready, blocker(Int), issue(Int), prepare, unavailable
     }
 
     private struct RowContent: Equatable {
@@ -38,6 +38,7 @@ final class ProjectDistributionController: TableController {
         var spokenValue: String?
         var selected = false
         var enabled = true
+        var iconBytes: Data?
     }
 
     private let projectName: String
@@ -69,6 +70,11 @@ final class ProjectDistributionController: TableController {
     private var packages: [BuildBootstrap: DistributionPackage] = [:]
     @objc private dynamic var selectedPackages: Set<String> = []
     private var packageReader: Task<Void, Never>?
+    private var icon: DistributionIconFile?
+    private var iconReader: Task<Void, Never>?
+    private var repositoryReader: Task<Void, Never>?
+    private var iconRepository: DistributionRepository?
+    private weak var iconPage: DistributionIconController?
     /// While a package is read back to be shared or published.
     @objc private dynamic var isPreparingPackage = false
     @objc private dynamic var hasAppeared = false
@@ -103,7 +109,7 @@ final class ProjectDistributionController: TableController {
         }
         dataSource.headerTitle = { section in
             switch section {
-            case .project: nil
+            case .project, .icon: nil
             case .packages: String(localized: "Packages")
             case .target: String(localized: "Target")
             case .readiness: String(localized: "Before Distributing")
@@ -123,7 +129,7 @@ final class ProjectDistributionController: TableController {
                     : self?.issues.isEmpty == false
                     ? String(localized: "These are suggestions. You can still build the package.")
                     : nil
-            case .project: nil
+            case .project, .icon: nil
             }
         }
         updateRows()
@@ -144,6 +150,8 @@ final class ProjectDistributionController: TableController {
             refreshCheck()
         }
         refreshPackages()
+        refreshIcon()
+        refreshIconRepository()
         hasAppeared = true
     }
 
@@ -158,6 +166,8 @@ final class ProjectDistributionController: TableController {
             updateRows()
         case .publish:
             publish()
+        case .icon:
+            showIcon()
         case let .target(target) where target != selectedTarget:
             selectedTarget = target
             refreshCheck()
@@ -191,6 +201,13 @@ final class ProjectDistributionController: TableController {
         switch value.row {
         case .project:
             break
+        case .icon:
+            if let bytes = value.iconBytes {
+                content.image = UIImage(data: bytes, scale: 8)
+            }
+            cell.accessoryType = .disclosureIndicator
+            cell.selectionStyle = .default
+            cell.accessibilityTraits = .button
         case let .package(target):
             content.image = UIImage(systemName: value.selected ? "checkmark.circle.fill" : "circle")
             content.imageProperties.tintColor = value.selected ? .tintColor : .tertiaryLabel
@@ -309,6 +326,9 @@ final class ProjectDistributionController: TableController {
             let canPublish = !isPreparingPackage && listed.contains { selectedPackages.contains($0.artifactID) }
             let publish = RowContent(row: .publish, text: String(localized: "Publish to Repository"), enabled: canPublish)
             sections.append((.packages, rows + [publish]))
+        }
+        if let icon {
+            sections.append((.icon, [RowContent(row: .icon, text: String(localized: "Image"), secondaryText: icon.localPath, iconBytes: icon.png)]))
         }
         if canBuild {
             sections.append((.target, isIPA
@@ -456,6 +476,40 @@ final class ProjectDistributionController: TableController {
         }
     }
 
+    // MARK: - Package icon
+
+    @objc private dynamic func refreshIcon() {
+        iconReader?.cancel()
+        let name = projectName
+        iconReader = Task { [weak self] in
+            let found = await DistributionProject.icon(named: name)
+            guard let self, !Task.isCancelled else { return }
+            icon = found
+            updateRows()
+        }
+    }
+
+    /// This read does not talk to GitHub; the icon and its preview do not
+    /// wait for it. If the preview is already open, send it the link too.
+    @objc private dynamic func refreshIconRepository() {
+        repositoryReader?.cancel()
+        repositoryReader = Task { [weak self] in
+            let repository = try? await LurosService.app.distributionRepositoryList(repositories: false).linked
+            guard let self, !Task.isCancelled else { return }
+            iconRepository = repository
+            iconPage?.updateRepository(repository)
+        }
+    }
+
+    @objc private dynamic func showIcon() {
+        guard let icon else { return }
+        let page = DistributionIconController(projectName: projectName, icon: icon, repository: iconRepository) { [weak self] in
+            self?.refreshIcon()
+        }
+        iconPage = page
+        navigationController?.pushViewController(page, animated: true)
+    }
+
     // MARK: - Actions
 
     @objc private dynamic func build() {
@@ -522,9 +576,25 @@ enum DistributionProject {
         /// workspace, whose script decides both, and a description that
         /// names neither.
         var package: (id: String, version: String)?
+        /// The package ID is enough to find an icon before any build exists.
+        var packageID: String?
         /// Whether the description packages one app as an `.ipa`, which is
         /// built for a configuration rather than for a bootstrap.
         var isIPA: Bool
+    }
+
+    /// Reads the icon without fetching a repository or waiting for a build
+    /// when the project's description already chooses the package ID.
+    static func icon(named name: String) async -> DistributionIconFile? {
+        guard let project = try? await resolve(named: name) else { return nil }
+        let packageID: String?
+        switch project.method {
+        case .description: packageID = project.packageID
+        case .script: packageID = await DistributionPackages.uniqueReleasePackageID(projectID: project.id)
+        default: return nil
+        }
+        guard let packageID, !Task.isCancelled else { return nil }
+        return await Task.detached { DistributionIconFile.read(projectName: name, packageID: packageID) }.value
     }
 
     static func resolve(named name: String) async throws -> Manifest {
@@ -542,16 +612,18 @@ enum DistributionProject {
                 throw LurosError(.notFound, String(localized: "This project is no longer available."))
             }
             let method = ProjectBuildMethod(manifest: value)
-            var package: (id: String, version: String)?
-            if method == .description, let packageID = value["package"]?["id"]?.stringValue,
-               let version = value["package"]?["version"]?.stringValue
-            {
+            let packageID = method == .description ? value["package"]?["id"]?.stringValue : nil
+            let package: (id: String, version: String)?
+            if let packageID, let version = value["package"]?["version"]?.stringValue {
                 package = (packageID, version)
+            } else {
+                package = nil
             }
             return Manifest(
                 id: id,
                 method: method,
                 package: package,
+                packageID: packageID,
                 // the description's own format; absent means a .deb
                 isIPA: value["package"]?["format"]?.stringValue == BuildArtifact.ipaFormat,
             )

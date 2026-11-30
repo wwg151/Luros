@@ -471,7 +471,8 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   `gitStashDrop`, `gitStashClear`, `gitCheckpointSave`, `gitCheckpointRestore`;
   `distributionRepositoryList`, `distributionRepositoryCreate`,
   `distributionRepositoryLink`, `distributionRepositoryUnlink`,
-  `distributionPublish`, `feedbackSend`, `feedbackRead`, `feedbackEdit`,
+  `distributionPublish`, `distributionIconStatus`, `distributionPublishIcon`,
+  `distributionRelease`, `feedbackSend`, `feedbackRead`, `feedbackEdit`,
   `feedbackStarState`, `feedbackStar`; `channelStatus`, `channelSignIn`,
   `channelVerifyCode`, `channelConfigure`, `channelSignOut`;
   `transferExport`, `transferInspect`, `transferImport`; `agentSetRunMode`;
@@ -3910,6 +3911,27 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   refusals); on a device by
   `Documents/Console/scripts/distribution.json` (refusals, unlink and a
   read of the star: nothing is written to GitHub).
+  *Package icons* (`DistributionIconFile`, `DistributionIconController`,
+  `DistributionService+Icon`). Distribute… offers an Image row with its
+  path only when `Distribution/<last part of Package ID>.png` is a regular,
+  single-frame 256 × 256 PNG of at most 1 MiB, with no symbolic link on its
+  project path.
+  A description supplies its Package ID before any build; a workspace's
+  still-verifiable release artifacts must agree on one ID. The preview
+  works without a GitHub request. Choose Icon… scales and fits the selected
+  file's first frame into that square on transparent padding and atomically
+  replaces the local PNG; it never uploads. The app-only operations handle
+  one icon on the linked repository's default branch at `images/<last part>.png`.
+  `distributionIconStatus` reads the Git blob SHA; `distributionPublishIcon`
+  writes the PNG. If it is unchanged the app writes
+  nothing; otherwise it confirms the repository, branch and path. The
+  worker checks the link, branch, ID, path and both Git blob digests against
+  that choice again. The Contents API PUT names the confirmed branch and
+  carries the old SHA only on a replacement. The console cannot send the
+  write. The template's workflow watches `images/` and the site includes
+  it; an older repository can update the template. No build, package or
+  `Icon` URL is changed by the push. `DistributionIconTests` uses a fake
+  GitHub to check unchanged bytes, changed targets and conflicting writes.
   *Feedback* (owner, 2026-10-29; `Operations/Feedback.swift`,
   `LurosEnvironment/Distribution/FeedbackService.swift`). `feedbackSend
   {title, body}` files a public issue on Luros's own repository,

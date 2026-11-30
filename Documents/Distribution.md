@@ -56,6 +56,35 @@ one has changed. In Strict mode it asks first, naming the repository and
 every package with its digest; in every mode it publishes only what the user
 asked for or agreed to.
 
+## Pushing a package icon
+
+The **Package Icon** row appears in **Distribute…** only when the project
+has a valid icon at `Distribution/<last part of package ID>.png`. For
+example, `com.example.tweak` takes `Distribution/tweak.png`. It must be a
+single-frame 256 × 256 PNG of at most 1 MiB, not a symbolic link. A project
+with a build description uses its package ID without waiting for a build.
+A workspace with a build script must have at least one available, verified
+release build and all such builds must name the same package ID.
+
+Open the row to preview the local icon and see the linked repository and
+its destination path. **Choose Image…** fits the first frame, rotated to
+its correct orientation, inside a 256 × 256 square with transparent padding.
+It replaces the project's PNG only; it does not upload it. The input can
+be up to 32 MiB and 64 million pixels.
+
+**Push Package Icon…** checks the linked repository's default branch.
+If the exact PNG is already there, nothing is written. Otherwise the app
+shows the repository, branch and `images/<last part of package ID>.png`
+and asks before adding or replacing it. If another change gets there
+first, check again before pushing. Only the icon is pushed; the project,
+its origin, built packages, and GitHub Releases are not changed.
+
+A repository using an older template may need **Update Repository…** in
+Settings ▸ Git ▸ Publishing before GitHub Pages serves `images/`. Pushing
+the file does not set `package.icon` or change the `Icon` field of any
+`.deb`. Set the icon URL in the package description or the workspace's
+build when you want a package manager to use it.
+
 ## Publishing to a GitHub Release
 
 Some package sources do not take committed packages: owngoal-dev's shared
