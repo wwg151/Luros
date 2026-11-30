@@ -102,21 +102,21 @@ the same executable in session mode; the workers are its children.
   network call. A module's dependencies are built before it, a cycle is
   refused, and its declaration is in the build digest while its files are
   sources like any other.
-- **A delegated conversation reaches work through a typed capability, never
-  a tool name.** `build`, `install`, `gitCommit` and `publish` each admit one
-  closed set of host operations, confined to the child's own project: its
-  build and the task it started, the package its build made (installed,
-  confirmed loaded, removed), its repository's stage/commit, and the packages
-  its builds publish as built. Everything else — shell commands, toolchains,
-  SDKs, pushes, branch and history resets, MCP and extensions,
-  sub-delegation, `file_show` — is refused whatever a step declares. An
-  approval never widens a step: the opener's `amend` does, and a refusal for
-  a capability the step lacks is recorded in the opener's ledger
-  (`capabilityRequests`) so it can see what to grant.
-  `AgentDelegationToolPolicy.capability(ofTool:)` and `capability(of:)` are
-  the one table (`AgentDelegationOperations.swift`), the target checks live in
-  `AgentDelegationTargets.swift`, and a new adapter needs an entry in all
-  three plus a check in `Tests/TeamCollaboration/DelegationHandlerChecks.swift`.
+- **A delegated conversation is an ordinary conversation** (owner,
+  2026-11-30). It runs in the project that opened it, with the opener's
+  approval mode, every tool the opener has and every permission that mode
+  gives it: nothing about a brief's steps, write roots or capabilities gates
+  a call. The host does not consult `AgentDelegationAdmission` (kept, with
+  its checks, as the record of the retired rule); the worker neither asks
+  `admit` nor refuses a tool, and no prompt line describes a step's bounds.
+  A refusal to grant, an `amend` to widen a step and the back-and-forth those
+  cost are gone. The optional brief still records the objective and
+  acceptance for the opener's ledger, reports still come back on the same
+  outbox, and the opener may still accept, cancel, fail or seal an
+  assignment. `luros_conversation_create` stays in its own project; only a
+  General Chat, which runs in no project, names the project a hand-off goes
+  to. Installing another project's build is ordinary too — the agent's
+  `installPackage` is not confined by project.
 - **roothide is recognised by the process's own path** (`RoothideRoot`,
   libroothide's own name rule), never by loading libroothide through the
   `.jbroot` link, which is not promised, and never by falling back to

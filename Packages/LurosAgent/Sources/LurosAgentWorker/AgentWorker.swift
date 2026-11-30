@@ -462,17 +462,6 @@ actor WorkerState {
         let home = URL(fileURLWithPath: context.assignment.home, isDirectory: true)
         let dataRoot = LurosDataRoot(home: home)
         let projectURL = dataRoot.workspace(for: identity.name, temporaryID: open.temporaryID)
-        // A brief that does not hold is refused before a session exists: no
-        // conversation runs against an assignment nothing can enforce. The
-        // host validates it too; this is the worker's own fail-closed gate.
-        if let brief = open.delegationBrief {
-            do {
-                try brief.validate()
-            } catch {
-                throw LurosError(.badRequest, error.localizedDescription)
-            }
-        }
-
         opening = true
         let openedAt = Date()
         // one that fails leaves the place free for the host to try again

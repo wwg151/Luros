@@ -135,7 +135,7 @@ public struct ProjectIdentity: Sendable, Hashable, Codable {
     }
 
     /// Whether this is General Chat's scratch workspace, which belongs to no project.
-    var isTemporary: Bool {
+    public var isTemporary: Bool {
         id.hasPrefix(Self.temporaryIDPrefix)
     }
 }

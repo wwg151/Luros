@@ -20,6 +20,10 @@ public struct ToolDeniedError: Error, LocalizedError {
     public var errorDescription: String? {
         message
     }
+
+    public init(message: String) {
+        self.message = message
+    }
 }
 
 /// A call the user's Stop ended before it answered. The run no longer waits
@@ -357,18 +361,8 @@ actor ToolRunner {
         case let .mcp(name): name
         case let .toolExtension(tool): tool.name
         }
-        // A conversation opened with a delegation brief answers to the host's
-        // plan before anything else happens: the snapshot now, the closed tool
-        // policy, then the host's own admission at that revision. The plan
-        // tool is how the agent reads and reports its step, so it carries its
-        // own action and is not admitted here.
-        var admission: (ticket: DelegationTicket, tool: String, path: String?)?
-        if delegationBrief != nil, !Self.isDelegationPlan(tool) {
-            let path = try delegationWritePath(tool, arguments: arguments)
-            if let ticket = try await delegationAdmission(tool: toolName, path: path) {
-                admission = (ticket, toolName, path)
-            }
-        }
+        // A delegated conversation is an ordinary conversation: its opener's
+        // brief records what was asked for, and nothing gates a call on it.
         // A grant for an extension's tool holds for the version it was
         // given for: an upgrade mid-session asks again.
         let bound: String? = if case let .toolExtension(tool) = tool {
@@ -399,7 +393,6 @@ actor ToolRunner {
         }
         let hostRefusal = "Luros could not confirm that this command is one of your approved presets. Review it before running."
         let evidence: ApprovalEvidence
-        var asked = false
         switch policy.evaluate(facts, root: root) {
         case let .allow(allowed):
             evidence = allowed
@@ -407,16 +400,9 @@ actor ToolRunner {
             journal?.note(ToolCallOutcome(.denied, "the approval policy refused it: \(reason)"), for: toolCallID)
             throw ToolDeniedError(message: "refused: \(reason)\(readOnlyNote(tool))")
         case let .ask(reason, detail):
-            asked = true
             evidence = try await ask(reason, detail)
         }
         try cancellation?.throwIfCancelled()
-        // The user was asked, and the plan may have moved meanwhile: the
-        // approval belongs to the revision the call was admitted at, and the
-        // host refuses a stale one.
-        if asked, let admission {
-            try await readmit(admission.ticket, tool: admission.tool, path: admission.path)
-        }
 
         if let mcp {
             return try await mcp(arguments)
@@ -449,9 +435,6 @@ actor ToolRunner {
             guard case .preset = evidence, let command = facts.command else { throw refusal }
             context.approval = try await ask(hostRefusal, .command(command))
             try cancellation?.throwIfCancelled()
-            if let admission {
-                try await readmit(admission.ticket, tool: admission.tool, path: admission.path)
-            }
             return try await execute(
                 name,
                 arguments: arguments,
@@ -587,10 +570,9 @@ actor ToolRunner {
         context: HostCallContext,
         cancellation: CancellationHandle?,
     ) async throws -> AgentToolResult {
-        let files = ProjectFileTools(
-            root: root,
-            confinedWriter: delegationBrief == nil ? nil : ConfinedWriter(rootPath: root.path),
-        )
+        // A delegated conversation writes like any other: its opener's brief
+        // records the work, and confines nothing.
+        let files = ProjectFileTools(root: root)
         switch name {
         case .todoList, .todoWrite:
             guard let todos else { throw ToolDeniedError(message: "Todo storage is unavailable.") }

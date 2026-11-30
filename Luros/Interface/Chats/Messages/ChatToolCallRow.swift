@@ -15,6 +15,12 @@ final class ChatToolCallRow: UIView {
     let stepID: UUID
 
     private var step: ChatMessage
+    /// Where each opened call's blocks were scrolled to, by call id and the
+    /// block's place in it. The row is rebuilt when its result grows and the
+    /// list reuses it for another step, so the reader's place in a long
+    /// output has to be kept outside any one row.
+    private static var blockOffsets: [String: CGFloat] = [:]
+    private static var blockOffsetOrder: [String] = []
     private let line = UIControl()
     private let icon = UIImageView()
     private let titleLabel = UILabel()
@@ -204,16 +210,26 @@ final class ChatToolCallRow: UIView {
         body.alpha = 1
         body.transform = .identity
         if showsBody {
-            for section in Self.sections(for: step) {
+            for (index, section) in Self.sections(for: step).enumerated() {
                 // aimini caps a tool's instruction and result and scrolls the
                 // rest inside the panel; a command's box is much shorter than
                 // a result's, which is what the reader came to read.
-                body.addArrangedSubview(ToolCallSectionView(
+                let sectionView = ToolCallSectionView(
                     section: section,
                     maximumBlockHeight: section.kind == .command
                         ? Style.commandHeightLimit
                         : Style.blockHeightLimit,
-                ))
+                )
+                // New output arrives while the reader is part-way through the
+                // old: the rebuilt panel goes back to where they were.
+                let key = "\(step.id.uuidString)#\(index)"
+                if let offset = Self.blockOffsets[key] {
+                    sectionView.restoreBlockScroll(to: offset)
+                }
+                sectionView.onBlockScroll = { offset in
+                    Self.rememberBlockOffset(offset, key: key)
+                }
+                body.addArrangedSubview(sectionView)
             }
         }
         body.isHidden = body.arrangedSubviews.isEmpty
@@ -281,6 +297,18 @@ final class ChatToolCallRow: UIView {
         configure(step, animated: true)
         updateChevron(animated: true)
         onToggle?()
+    }
+
+    /// Keeps the newest place per block, bounded so a session's every call
+    /// cannot grow this without end.
+    private static func rememberBlockOffset(_ offset: CGFloat, key: String) {
+        if blockOffsets[key] == nil {
+            blockOffsetOrder.append(key)
+        }
+        blockOffsets[key] = offset
+        while blockOffsetOrder.count > 128 {
+            blockOffsets[blockOffsetOrder.removeFirst()] = nil
+        }
     }
 }
 

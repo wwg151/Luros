@@ -25,7 +25,7 @@ public extension ChannelHostBackend {
                 && AccountIDs.resolved($0.accountID, for: $0.provider)
                     == AccountIDs.resolved(choice.accountID, for: $0.provider)
         } ?? true
-        let target = request.target ?? project
+        let target = try Self.target(for: request, in: project)
         // The host opens it in that project, resolved again, under this
         // session's mode; the mode here is a placeholder.
         let opened = try await conversation("luros_conversation_create") {
@@ -52,6 +52,25 @@ public extension ChannelHostBackend {
             project: target,
             isThisProject: request.target == nil,
         )
+    }
+
+    /// A delegated conversation stays in the project its opener runs in. A
+    /// General Chat runs in no project, so it may name the one the work
+    /// belongs to — the only way it can hand a project on.
+    static func target(
+        for request: ConversationCreateToolRequest,
+        in project: ProjectIdentity,
+    ) throws -> ProjectIdentity {
+        guard let named = request.target else { return project }
+        guard project.isTemporary else {
+            guard named.id == project.id else {
+                throw ToolDeniedError(
+                    message: "A conversation an agent opens stays in this project. Open \(named.name.rawValue) from its own page in the sidebar; this chat cannot start work in another project.",
+                )
+            }
+            return project
+        }
+        return named
     }
 
     func conversationSend(
