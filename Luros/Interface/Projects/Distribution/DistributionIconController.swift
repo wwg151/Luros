@@ -122,10 +122,10 @@ final class DistributionIconController: TableController, UIDocumentPickerDelegat
         guard available, !busy, let url = urls.first else { return }
         let name = projectName
         let current = icon
-        setBusy(true)
+        updateBusyState(true)
         Task { [weak self] in
             guard let self else { return }
-            defer { setBusy(false) }
+            defer { updateBusyState(false) }
             do {
                 let png = try await Task.detached { try DistributionIconFile.importImage(url) }.value
                 _ = try await checkedIcon()
@@ -159,10 +159,10 @@ final class DistributionIconController: TableController, UIDocumentPickerDelegat
 
     @objc private dynamic func checkBeforePushing() {
         guard let repository, !busy else { return }
-        setBusy(true)
+        updateBusyState(true)
         Task { [weak self] in
             guard let self else { return }
-            defer { setBusy(false) }
+            defer { updateBusyState(false) }
             do {
                 let current = try await checkedIcon()
                 let sha = DistributionIcon.blobSHA(current.png)
@@ -199,10 +199,10 @@ final class DistributionIconController: TableController, UIDocumentPickerDelegat
 
     private func push(_ request: DistributionPublishIconRequest) {
         guard !busy else { return }
-        setBusy(true)
+        updateBusyState(true)
         Task { [weak self] in
             guard let self else { return }
-            defer { setBusy(false) }
+            defer { updateBusyState(false) }
             do {
                 _ = try await checkedIcon()
                 let result = try await LurosService.app.distributionPublishIcon(request)
@@ -224,7 +224,7 @@ final class DistributionIconController: TableController, UIDocumentPickerDelegat
         return "\(repositoryLabel): \(state.repository)\n\(branchLabel): \(state.branch)\n\(pathLabel): \(state.path)"
     }
 
-    @objc private dynamic func setBusy(_ busy: Bool) {
+    @objc private dynamic func updateBusyState(_ busy: Bool) {
         self.busy = busy
         tableView.reloadData()
     }
