@@ -18,6 +18,7 @@ env:
   HOMEBREW_NO_AUTO_UPDATE: "1"
   HOMEBREW_NO_INSTALL_CLEANUP: "1"
   HOMEBREW_NO_ANALYTICS: "1"
+  PACKAGE_ID: com.fluoxetine.luros
 
 jobs:
   build:
@@ -60,6 +61,7 @@ jobs:
           set -euo pipefail
           options=(CONFIGURATION=Release SKIP_HARNESS=1 DERIVED_DATA="$DERIVED_DATA" BUILD_NUMBER="$GITHUB_RUN_NUMBER")
           make build "${options[@]}"
+          make deb-agent-tools "${options[@]}"
           make _package FLAVOR=rootless "${options[@]}"
           make _package FLAVOR=roothide "${options[@]}"
 
@@ -68,13 +70,14 @@ jobs:
         with:
           name: luros-${{ github.sha }}
           path: |
-            build/Packages/wiki.qaq.luros_*_iphoneos-arm64.deb
-            build/Packages/wiki.qaq.luros_*_iphoneos-arm64e.deb
+            build/Packages/${{ env.PACKAGE_ID }}_*_iphoneos-arm64.deb
+            build/Packages/${{ env.PACKAGE_ID }}_*_iphoneos-arm64e.deb
           if-no-files-found: error
           retention-days: 30
 
   deploy:
     name: Push packages to wwg151/wwg151.github.io
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -99,13 +102,14 @@ jobs:
           set -euo pipefail
           cd packages
           shopt -s nullglob
-          for id in wiki.qaq.luros; do
-            for architecture in iphoneos-arm64 iphoneos-arm64e; do
-              matches=("${id}_"*"_${architecture}.deb")
-              test "${#matches[@]}" -eq 1
-              test "$(dpkg-deb -f "${matches[0]}" Package)" = "$id"
-              test "$(dpkg-deb -f "${matches[0]}" Architecture)" = "$architecture"
-            done
+          for architecture in iphoneos-arm64 iphoneos-arm64e; do
+            matches=("${PACKAGE_ID}_"*"_${architecture}.deb")
+            if (( ${#matches[@]} != 1 )); then
+              echo "error: expected exactly one ${PACKAGE_ID} package for ${architecture}, found ${#matches[@]}" >&2
+              exit 1
+            fi
+            test "$(dpkg-deb -f "${matches[0]}" Package)" = "$PACKAGE_ID"
+            test "$(dpkg-deb -f "${matches[0]}" Architecture)" = "$architecture"
           done
 
       - name: Check out package source
@@ -120,8 +124,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p website/debs website/depictions
-          cp packages/wiki.qaq.luros_*_iphoneos-arm64.deb packages/wiki.qaq.luros_*_iphoneos-arm64e.deb website/debs/
-          cp src/Documents/Site/depiction.json website/depictions/wiki.qaq.luros.json
+          cp packages/"${PACKAGE_ID}"_*_iphoneos-arm64.deb packages/"${PACKAGE_ID}"_*_iphoneos-arm64e.deb website/debs/
+          cp src/Documents/Site/depiction.json "website/depictions/${PACKAGE_ID}.json"
 
       - name: Commit and push packages
         shell: bash
