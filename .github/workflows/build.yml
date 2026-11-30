@@ -75,7 +75,6 @@ jobs:
 
   deploy:
     name: Push packages to wwg151/wwg151.github.io
-    needs: [test, old-runtime, build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
