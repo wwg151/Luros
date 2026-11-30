@@ -1,29 +1,24 @@
 # Distributing a project
 
-Open a project's menu and choose **Distribute…**. Choose **roothide** or
-**rootless**, then tap **Build**. Opening the page or choosing a target does
-not start a build. Build opens the build page, which runs one existing
-release build for that target, showing Preparing, Compiling, Packaging and
-Verifying (a workspace: Preparing, Running Build Script and Verifying); its
-`…` menu has the Build Log. Stop cancels that build; the page
-stays open with its outcome, and Retry starts a new build for the same
-target. Once it succeeds, **Distribute** is the page's primary action. Its
-menu, repeated in the `…` menu, has **Share Package**, which opens the
-system share sheet with the build's one `.deb` file, **Publish to
-Repository** and **Publish to GitHub Release** (below). Go back, choose the
-other target and tap Build to make a separate package. None of them installs
-the package.
+Open a project's menu and choose **Distribute…**. Select **roothide**,
+**rootless**, or both, then tap **Build**. A `.deb` project runs a separate
+release build for each selected target, in order, with its own progress and
+result. The `…` menu has the Build Log. **Stop** cancels the active build and
+leaves any remaining targets unstarted; **Retry** runs only the targets that
+have no successful package. **Distribute** shares one completed `.deb` at a
+time, or publishes the successful packages together. It does not install a
+`.deb`. An `.ipa` project still chooses Debug or Release instead of a target.
 
-A package already built does not need building again. The first page's
-**Packages** section lists, for each target, the newest release build of the
-project's current version (a workspace's newest release build), as long as its
-`.deb` is still in `Builds/` with the digest the build recorded, and says
-whether it is **Built**, **Shared** (a share sheet completed with it) or
-**Published** (the linked repository already holds those bytes). Select the
-packages and tap **Publish to Repository** to publish roothide and rootless
-together in one commit, **Publish to GitHub Release** to put them on one
-release, or share one from its row; each takes the file as the build made
-it.
+You can build the same version again without a warning or a version bump.
+**Packages** lists the release builds still available for the project's
+current version (the newest available version per target in a workspace).
+The existing build retention policy still applies.
+Each row shows its build time and whether it is **Built**, **Shared**, or
+**Published**. Share a package from its row or select packages to publish
+together; two builds with the same repository filename cannot both be
+selected. Swipe left and tap **Remove** to delete that local `.deb` and
+its artifact record. This does not uninstall the package or remove a published
+copy, and it leaves build logs and dSYMs in place.
 
 ## Publishing to a package repository
 
@@ -90,8 +85,8 @@ build when you want a package manager to use it.
 Some package sources do not take committed packages: owngoal-dev's shared
 source, owngoal-dev/owngoal-packages, names GitHub repositories and indexes
 each one's newest stable **GitHub Release**, serving the `.deb` files from
-it. **Publish to GitHub Release**, under the first page's Packages or in the
-build page's Distribute menu, publishes the selected release packages there,
+it. **Publish to GitHub Release**, in the build page's Distribute menu,
+publishes the completed release packages there,
 exactly as their builds made them, so the release carries the device's own
 packages, whose dSYMs Luros keeps to symbolicate their crashes. Never build
 the package a second way for a release, such as a GitHub Actions workflow
@@ -129,35 +124,11 @@ every mode it releases only what the user asked for or agreed to.
 
 ## Before distributing
 
-The first page lists what a package for other people should not carry yet,
-from `projectCheck` with `purpose: distribution` (and the chosen target as
-`bootstrap`). Each finding is a warning with a `distribution.*` code:
-
-- `distribution.package.name.template`, `.description.template`,
-  `.author.template`: the field is still a string default of the project's
-  template.
-- `distribution.package.version.template`: the version is still the one the
-  template's project file starts with.
-- `distribution.package.id.local`, `distribution.bundleID.local`: the package
-  ID or an app's `CFBundleIdentifier` is still the `local.luros.` one
-  `projectCreate` made up.
-- `distribution.icon.missing`: an app's Info.plist names no icon.
-- `distribution.version.packaged`: a release package of this ID and version
-  was already built for the target (any target, without one). Publish or
-  share that package; raise the version only to ship a change. Build does not
-  ask about it when that package is listed under Packages.
-
-An error the check finds would stop the build, so it is listed too and Build
-waits until it is fixed.
-
-They are advice. Build still goes ahead after a confirmation, and the build
-itself is never refused for them. **Ask Agent to Prepare** closes the page and
-sends the project's conversation a request to run `luros_project_check_distribution`, fix
-what it lists and report back without building. The agent's
-`luros_project_check_distribution` tool answers the same findings; its `luros_project_build` with
-`configuration: release` and a `bootstrap` returns them among the
-diagnostics, and its system prompt tells it to check before a distribution
-build.
+The distribution page no longer runs a separate preflight or asks for
+confirmation before building. Each build still validates its inputs and
+verifies the package it produces. The agent can run
+`luros_project_check_distribution` separately for advice on template
+metadata, placeholder identifiers and app icons.
 
 The project must have a valid `luros-project.json`, an SDK and toolchain binding,
 and architectures for the chosen bootstrap — or be a workspace that declares its
@@ -174,13 +145,11 @@ target, with `LUROS_CONFIGURATION=release` and that target's
 `LUROS_BOOTSTRAP`, `LUROS_ARCHITECTURE` and `LUROS_PREFIX`, whatever this
 device runs. Its script writes the one `.deb`; Luros reads its control file,
 requires the target's architecture and registers it as for any build. There is
-no description to check before, so `luros_project_check_distribution` and the first page
-only say whether the script is declared. The release build reads the package it
+no description to check before, so `luros_project_check_distribution` only says
+whether the script is declared and valid. The release build reads the package it
 wrote and lists, under the outcome and among the agent's build diagnostics:
 
 - `distribution.package.id.local`: the package ID starts `local.luros.`.
-- `distribution.version.packaged`: this project already packaged this ID and
-  version for the target.
 - `distribution.package.id.differs`: the other target's latest release package
   has another ID.
 

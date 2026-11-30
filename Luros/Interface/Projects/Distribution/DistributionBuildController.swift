@@ -3,19 +3,9 @@ import LurosProtocol
 import Then
 import UIKit
 
-/// One release build for one distribution target, started as the page
-/// opens: its stages while it runs, then Distribute for the one `.deb` it
-/// made, or Retry. Distribute is the page's prominent action, and its menu
-/// keeps the ways out apart: Share Package hands the file to the share
-/// sheet, Publish to Repository adds it to the linked package repository
-/// and pushes it, or, with none linked, opens Settings ▸ Git, where
-/// Publishing creates or links one, and Publish to GitHub Release puts it
-/// on the release of its version on the project's GitHub repository. A
-/// workspace's build runs its own script, and what the build finds in the
-/// package it wrote (a placeholder identifier, a version packaged before,
-/// another package for the other target) is listed under the outcome. The
-/// `…` menu holds the build's whole log and, once the package is ready,
-/// the same choices.
+/// Builds the selected targets in order, with separate progress and results.
+/// Retry keeps successful packages and runs only the unfinished targets.
+/// Sharing takes one artifact; publishing can take both without rebuilding.
 @MainActor
 final class DistributionBuildController: TableController {
     private enum Stage: Int {
@@ -50,11 +40,19 @@ final class DistributionBuildController: TableController {
     }
 
     private enum Section: Hashable {
-        case progress, outcome
+        case progress(BuildBootstrap), outcome(BuildBootstrap)
     }
 
     private enum Row: Hashable {
-        case stage(Stage), outcome, finding(Int), install
+        case stage(BuildBootstrap, Stage), outcome(BuildBootstrap), finding(BuildBootstrap, Int), install
+    }
+
+    private struct Result {
+        var stage = Stage.preparing
+        var state: TaskState?
+        var message: String?
+        var artifact: BuildArtifact?
+        var findings: [ProjectDiagnostic] = []
     }
 
     private struct RowContent: Equatable {
@@ -64,7 +62,8 @@ final class DistributionBuildController: TableController {
     }
 
     private let projectName: String
-    private let target: BuildBootstrap
+    private let projectID: String
+    private let targets: [BuildBootstrap]
     private let method: ProjectBuildMethod
     /// What the build is made for: an `.ipa` has no bootstrap to choose
     /// between, so it is chosen in Debug or Release.
@@ -74,14 +73,18 @@ final class DistributionBuildController: TableController {
     private let isIPA: Bool
     @objc private dynamic var installStatus: String?
     private var installWork: Task<Void, Never>?
-    private var stage = Stage.preparing
-    private var artifact: BuildArtifact?
-    /// The build's `distribution.*` warnings about the package it wrote.
-    private var findings: [ProjectDiagnostic] = []
+    private var results: [BuildBootstrap: Result] = [:]
+    private var activeTarget: BuildBootstrap?
     private var work: Task<Void, Never>?
-    @objc private dynamic var outcome: String?
-    private var finishedState: TaskState?
-    private lazy var stepCells = Dictionary(uniqueKeysWithValues: Stage.stages(for: method).map { ($0, TaskStepCell(stage: String($0.rawValue))) })
+    private lazy var stepCells: [Row: TaskStepCell] = Dictionary(uniqueKeysWithValues: targets.flatMap { target in
+        Stage.stages(for: method).map { stage in
+            (Row.stage(target, stage), TaskStepCell(stage: String(stage.rawValue)))
+        }
+    })
+    private var ipaArtifact: BuildArtifact? {
+        guard isIPA, let target = targets.first, let artifact = results[target]?.artifact, artifact.isIPA else { return nil }
+        return artifact
+    }
     private var logLines: [String] = []
     @objc private dynamic weak var logPage: TaskLogController?
     private var dataSource: TableDataSource<Section, Row, RowContent>!
@@ -114,7 +117,7 @@ final class DistributionBuildController: TableController {
     /// Distribute's choices once there is a package, then the log.
     @objc private dynamic func moreMenuElements() -> [UIMenuElement] {
         var elements: [UIMenuElement] = []
-        if artifact != nil, work == nil {
+        if !items.isEmpty, work == nil {
             elements.append(UIMenu(options: .displayInline, children: distributionActions(anchor: moreButton)))
         }
         elements.append(UIAction(title: String(localized: "Build Log"), image: UIImage(systemName: "doc.plaintext")) { [weak self] _ in
@@ -128,19 +131,22 @@ final class DistributionBuildController: TableController {
     /// `anchor`, the item whose menu they were chosen from.
     @objc private dynamic func distributionActions(anchor: UIBarButtonItem) -> [UIMenuElement] {
         let attributes: UIMenuElement.Attributes = isPreparingPackage ? .disabled : []
-        let share = UIAction(
-            title: artifact?.isIPA == true
-                ? String(localized: "Share .ipa")
-                : String(localized: "Share Package"),
-            image: UIImage(systemName: "square.and.arrow.up"),
-            attributes: attributes,
-        ) { [weak self, weak anchor] _ in
-            guard let anchor else { return }
-            self?.sharePackage(from: anchor)
+        let packages = items
+        let shares = packages.map { item in
+            UIKit.UIAction(
+                title: isIPA ? String(localized: "Share .ipa") : (packages.count > 1 ? item.title : String(localized: "Share Package")),
+                image: UIImage(systemName: "square.and.arrow.up"),
+                attributes: attributes,
+            ) { [weak self, weak anchor] _ in
+                guard let anchor else { return }
+                self?.sharePackage(item, from: anchor)
+            }
         }
-        guard artifact?.isIPA != true else { return [share] }
-        return [
-            share,
+        guard !isIPA else { return shares }
+        let shareActions: [UIMenuElement] = packages.count > 1
+            ? [UIMenu(title: String(localized: "Share Package"), image: UIImage(systemName: "square.and.arrow.up"), children: shares)]
+            : shares
+        return shareActions + [
             UIAction(
                 title: String(localized: "Publish to Repository"),
                 image: UIImage(systemName: "shippingbox"),
@@ -160,13 +166,15 @@ final class DistributionBuildController: TableController {
 
     init(
         projectName: String,
-        target: BuildBootstrap,
+        projectID: String,
+        targets: [BuildBootstrap],
         method: ProjectBuildMethod,
         configuration: BuildConfiguration = .release,
         isIPA: Bool = false,
     ) {
         self.projectName = projectName
-        self.target = target
+        self.projectID = projectID
+        self.targets = targets
         self.method = method
         self.configuration = configuration
         self.isIPA = isIPA
@@ -175,29 +183,32 @@ final class DistributionBuildController: TableController {
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
-        fatalError("Use init(projectName:target:method:configuration:isIPA:)")
+        fatalError("Use init(projectName:projectID:targets:method:configuration:isIPA:)")
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         title = isIPA
             ? (configuration == .debug ? String(localized: "Debug") : String(localized: "Release"))
-            : target.rawValue
+            : targets.map(\.rawValue).joined(separator: " / ")
         navigationItem.largeTitleDisplayMode = .never
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "Build")
         dataSource = TableDataSource(
             tableView: tableView,
             identifier: { $0.row },
         ) { [weak self] tableView, indexPath, content in
-            if case let .stage(stage) = content.row {
-                return self?.stepCells[stage]
+            if case .stage = content.row {
+                return self?.stepCells[content.row]
             }
             let cell = tableView.dequeueReusableCell(withIdentifier: "Build", for: indexPath)
             self?.configure(cell, value: content)
             return cell
         }
-        dataSource.headerTitle = { section in
-            section == .progress ? String(localized: "Steps") : nil
+        dataSource.headerTitle = { [multiple = targets.count > 1] section in
+            if case let .progress(target) = section {
+                return multiple ? target.rawValue : String(localized: "Steps")
+            }
+            return nil
         }
         start()
     }
@@ -220,13 +231,12 @@ final class DistributionBuildController: TableController {
         switch value.row {
         case .stage:
             break
-        case .outcome:
+        case let .outcome(target):
             content.textProperties.numberOfLines = 0
             content.secondaryTextProperties.numberOfLines = 0
-            if finishedState == .failed || finishedState == .cancelled {
-                content.image = UIImage(systemName: finishedState == .cancelled ? "stop.circle.fill" : "exclamationmark.triangle.fill")
-                content.imageProperties.tintColor = finishedState == .cancelled ? .secondaryLabel : .systemRed
-            }
+            let stopped = results[target]?.state == .cancelled
+            content.image = UIImage(systemName: stopped ? "stop.circle.fill" : "exclamationmark.triangle.fill")
+            content.imageProperties.tintColor = stopped ? .secondaryLabel : .systemRed
         case .finding:
             content.image = UIImage(systemName: "exclamationmark.triangle.fill")
             content.imageProperties.tintColor = .systemOrange
@@ -241,50 +251,45 @@ final class DistributionBuildController: TableController {
     }
 
     @objc private dynamic func updateRows() {
-        for item in Stage.stages(for: method) {
-            let state: EnvironmentTaskProgress.StageState = if finishedState == .succeeded || item.rawValue < stage.rawValue {
-                .done
-            } else if item == stage {
-                finishedState == nil ? .running(nil) : .failed
-            } else {
-                .pending
+        var sections: [(Section, [RowContent])] = []
+        for target in targets {
+            let result = results[target]
+            let stages = Stage.stages(for: method).map { stage in
+                let row = Row.stage(target, stage)
+                let state: EnvironmentTaskProgress.StageState
+                if let result, result.state == .succeeded || stage.rawValue < result.stage.rawValue {
+                    state = .done
+                } else if let result, stage == result.stage, result.state != nil {
+                    state = .failed
+                } else if let result, stage == result.stage, activeTarget == target {
+                    state = .running(nil)
+                } else {
+                    state = .pending
+                }
+                let status: String = switch state {
+                case .done: String(localized: "Completed")
+                case .running: String(localized: "In Progress")
+                case .failed: result?.state == .cancelled ? String(localized: "Stopped") : String(localized: "Failed")
+                default: work == nil ? String(localized: "Not Started") : String(localized: "Waiting")
+                }
+                stepCells[row]?.show(state, status: status, animated: tableView.window != nil && !UIAccessibility.isReduceMotionEnabled, title: stage.title)
+                return RowContent(row: row, text: stage.title)
             }
-            let status: String = switch state {
-            case .done: String(localized: "Completed")
-            case .running: String(localized: "In Progress")
-            case .failed: finishedState == .cancelled ? String(localized: "Stopped") : String(localized: "Failed")
-            default: finishedState == nil ? String(localized: "Waiting") : String(localized: "Not Started")
+            sections.append((.progress(target), stages))
+            var rows: [RowContent] = []
+            if let result {
+                if let message = result.message {
+                    let title = result.state == .cancelled ? String(localized: "Stopped") : String(localized: "Failed")
+                    rows.append(RowContent(row: .outcome(target), text: title, secondaryText: EnvironmentTaskProgress.readableDetail(message)))
+                }
+                rows += result.findings.enumerated().map { index, finding in
+                    RowContent(row: .finding(target, index), text: DistributionAdvice.title(of: finding), secondaryText: DistributionAdvice.advice(for: finding))
+                }
             }
-            stepCells[item]?.show(state, status: status, animated: tableView.window != nil && !UIAccessibility.isReduceMotionEnabled, title: item.title)
-        }
-        var sections: [(Section, [RowContent])] = [
-            (.progress, Stage.stages(for: method).map { item in
-                RowContent(
-                    row: .stage(item),
-                    text: item.title,
-                )
-            }),
-        ]
-        if let outcome {
-            let title = switch finishedState {
-            case .succeeded: String(localized: "Completed")
-            case .cancelled: String(localized: "Stopped")
-            default: String(localized: "Failed")
-            }
-            var rows: [RowContent] = finishedState == .succeeded ? [] : [RowContent(row: .outcome, text: title, secondaryText: EnvironmentTaskProgress.readableDetail(outcome))]
-            rows += findings.indices.map { index in
-                RowContent(
-                    row: .finding(index),
-                    text: DistributionAdvice.title(of: findings[index]),
-                    secondaryText: DistributionAdvice.advice(for: findings[index]),
-                )
-            }
-            if let installStatus {
+            if isIPA, let installStatus {
                 rows.append(RowContent(row: .install, text: installStatus))
             }
-            if !rows.isEmpty {
-                sections.append((.outcome, rows))
-            }
+            if !rows.isEmpty { sections.append((.outcome(target), rows)) }
         }
         dataSource.update(sections, reconfigure: true)
     }
@@ -293,65 +298,70 @@ final class DistributionBuildController: TableController {
         let running = work != nil
         navigationController?.isModalInPresentation = running
         navigationItem.hidesBackButton = running
-        let primary: UIBarButtonItem = if running {
-            UIBarButtonItem(
+        var buttons: [UIBarButtonItem] = []
+        if running {
+            buttons.append(UIBarButtonItem(
                 title: String(localized: "Stop"),
                 primaryAction: UIAction { [weak self] _ in self?.work?.cancel() },
-            )
-        } else if artifact != nil {
-            distributeButton
+            ))
         } else {
-            UIBarButtonItem(
-                title: String(localized: "Retry"),
-                primaryAction: UIAction { [weak self] _ in self?.start() },
-            )
+            let finishedCount = items.count
+            if finishedCount > 0 { buttons.append(distributeButton) }
+            if finishedCount < targets.count {
+                buttons.append(UIBarButtonItem(
+                    title: String(localized: "Retry"),
+                    primaryAction: UIAction { [weak self] _ in self?.start() },
+                ))
+            }
         }
-        // the right bar's items run from the trailing edge in
-        navigationItem.rightBarButtonItems = [primary, moreButton]
+        navigationItem.rightBarButtonItems = buttons + [moreButton]
     }
 
     // MARK: - The build
 
     @objc private dynamic func start() {
-        guard work == nil else { return }
-        artifact = nil
-        outcome = nil
-        finishedState = nil
-        findings = []
-        installStatus = nil
-        stage = .preparing
-        logLines = []
-        logPage?.update(logLines)
+        guard work == nil, !isPreparingPackage else { return }
+        let pending = targets.filter { results[$0]?.artifact == nil }
+        guard !pending.isEmpty else { return }
+        for target in pending { results[target] = nil }
         work = Task { [weak self] in
             guard let self else { return }
-            do {
-                let id = try await DistributionProject.id(named: projectName)
-                try Task.checkCancellation()
-                artifact = try await build(projectID: id)
-                finishedState = .succeeded
-                outcome = artifact?.isIPA == true
-                    ? String(localized: "The .ipa is ready to share and sign for a device.")
-                    : String(localized: "The package is ready to export.")
-                StarPrompt.buildsCompleted(1, from: self)
-            } catch is CancellationError {
-                finishedState = .cancelled
-                outcome = String(localized: "Distribution stopped. You can try again.")
-            } catch {
-                finishedState = .failed
-                outcome = error.readableMessage
+            var completed = 0
+            for target in pending {
+                guard !Task.isCancelled else { break }
+                activeTarget = target
+                results[target] = Result()
+                logLines.append("▸ " + target.rawValue)
+                logPage?.update(logLines)
+                updateRows()
+                do {
+                    try Task.checkCancellation()
+                    let artifact = try await build(projectID: projectID, target: target)
+                    results[target]?.artifact = artifact
+                    results[target]?.state = .succeeded
+                    completed += 1
+                } catch {
+                    if Task.isCancelled || error is CancellationError {
+                        results[target]?.state = .cancelled
+                        results[target]?.message = String(localized: "Distribution stopped. You can try again.")
+                        break
+                    }
+                    results[target]?.state = .failed
+                    results[target]?.message = error.readableMessage
+                }
             }
+            activeTarget = nil
             work = nil
             updateNavigation()
             updateRows()
-            if finishedState == .succeeded, isIPA, artifact != nil, presentedViewController == nil {
-                askToInstall()
-            }
+            if completed > 0 { StarPrompt.buildsCompleted(completed, from: self) }
+            if ipaArtifact != nil, presentedViewController == nil { askToInstall() }
         }
         updateNavigation()
         updateRows()
     }
 
-    private func build(projectID: String) async throws -> BuildArtifact {
+    private func build(projectID: String, target: BuildBootstrap) async throws -> BuildArtifact {
         let handle = try await LurosService.app.buildStart(
             projectID: projectID,
             configuration: configuration,
@@ -366,8 +376,8 @@ final class DistributionBuildController: TableController {
                 record(event)
                 if event.kind == "stage", let name = event.payload?["stage"]?.stringValue {
                     let next = Stage(event: name)
-                    if next != stage {
-                        stage = next
+                    if next != results[target]?.stage {
+                        results[target]?.stage = next
                         updateRows()
                     }
                 } else if event.kind == "artifact" {
@@ -377,14 +387,14 @@ final class DistributionBuildController: TableController {
                           let finding = try? event.payload?.decode(ProjectDiagnostic.self),
                           finding.code.hasPrefix("distribution.")
                 {
-                    findings.append(finding)
+                    results[target]?.findings.append(finding)
                 } else if event.kind == TaskEvent.stateKind {
                     succeeded = event.payload?["state"]?.stringValue == TaskState.succeeded.rawValue
                     failure = event.payload?["message"]?.stringValue
                 }
             }
             try Task.checkCancellation()
-            guard succeeded, let artifact, artifact.bootstrap == target.rawValue else {
+            guard succeeded, let artifact, artifact.bootstrap == target.rawValue, artifact.isIPA == isIPA else {
                 throw LurosError(
                     .internal,
                     failure ?? (method == .script
@@ -420,7 +430,7 @@ final class DistributionBuildController: TableController {
     /// and registers it through the bundled icli registrar, so the app appears on the Home
     /// Screen; its task's own outcome is what the row below says.
     @objc private dynamic func install() {
-        guard installWork == nil, let artifact else { return }
+        guard installWork == nil, let artifact = ipaArtifact else { return }
         installStatus = String(localized: "Installing…")
         updateRows()
         installWork = Task { [weak self] in
@@ -472,20 +482,22 @@ final class DistributionBuildController: TableController {
         navigationController?.pushViewController(page, animated: true)
     }
 
-    /// The package this build made, as sharing and publishing take it.
-    private var item: DistributionPublishing.Item? {
-        guard let artifact, artifact.bootstrap == target.rawValue else { return nil }
-        return DistributionPublishing.Item(
-            path: artifact.path,
-            digest: artifact.digest,
-            packageID: artifact.packageID,
-            version: artifact.version,
-            bootstrap: target,
-        )
+    /// The completed targets' packages, in build order, for sharing or publishing.
+    private var items: [DistributionPublishing.Item] {
+        targets.compactMap { target in
+            guard let artifact = results[target]?.artifact else { return nil }
+            return DistributionPublishing.Item(
+                path: artifact.path,
+                digest: artifact.digest,
+                packageID: artifact.packageID,
+                version: artifact.version,
+                bootstrap: target,
+            )
+        }
     }
 
-    @objc private dynamic func sharePackage(from anchor: UIBarButtonItem) {
-        guard let item, work == nil, !isPreparingPackage else { return }
+    private func sharePackage(_ item: DistributionPublishing.Item, from anchor: UIBarButtonItem) {
+        guard work == nil, !isPreparingPackage else { return }
         isPreparingPackage = true
         Task { [weak self] in
             guard let self else { return }
@@ -495,24 +507,23 @@ final class DistributionBuildController: TableController {
     }
 
     @objc private dynamic func publish() {
-        guard let item, work == nil, !isPreparingPackage else { return }
+        let packages = items
+        guard !packages.isEmpty, work == nil, !isPreparingPackage else { return }
         isPreparingPackage = true
         Task { [weak self] in
             guard let self else { return }
-            await DistributionPublishing.publish([item], from: self)
+            await DistributionPublishing.publish(packages, from: self)
             isPreparingPackage = false
         }
     }
 
-    /// This build's one package as a GitHub Release; the other target's
-    /// joins the release when it is published from its own build page, or
-    /// both from the distribution page.
     @objc private dynamic func publishRelease() {
-        guard let item, work == nil, !isPreparingPackage else { return }
+        let packages = items
+        guard !packages.isEmpty, work == nil, !isPreparingPackage else { return }
         isPreparingPackage = true
         Task { [weak self] in
             guard let self else { return }
-            await DistributionPublishing.release([item], projectName: projectName, from: self)
+            await DistributionPublishing.release(packages, projectName: projectName, from: self)
             isPreparingPackage = false
         }
     }

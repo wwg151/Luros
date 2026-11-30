@@ -158,7 +158,6 @@ final class ChatController: UIViewController {
                 anchor: more,
                 onOpenGit: { [weak self] in self?.onOpenGit?() },
                 onNewChat: { [weak self] in self?.onNewChat?() },
-                onPrepareDistribution: { [weak self] prompt in self?.sendPrompt(prompt) },
                 onDelete: { [weak self] id in self?.onDelete?(id) },
                 // The conversation's team is read here and nowhere else, so
                 // its item rides beside the others rather than replacing them.
