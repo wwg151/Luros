@@ -127,15 +127,13 @@ final class ChatTraceSteps: UIView {
     private static let spacing: CGFloat = 4
 
     /// What a step's height depends on besides its own shape.
+    /// A thought keeps its original text's box height while translating and
+    /// while showing a translation, so translation never changes row height.
     private struct StepStamp: Equatable {
         var shape: ChatMessageShape
         var opened: Bool
         var width: CGFloat
         var size: UIContentSizeCategory
-        /// Which text a thought shows: zero for its own words, the
-        /// translation's length while the reader has that, so finishing a
-        /// translation or switching back remeasures the thought.
-        var translation: Int
     }
 
     private static var heights = ChatStepHeights<StepStamp>()
@@ -156,7 +154,6 @@ final class ChatTraceSteps: UIView {
             opened: isOpened(step),
             width: width,
             size: UIApplication.shared.preferredContentSizeCategory,
-            translation: ChatThoughtTranslation.shownLength(step.id),
         )
         return heights.height(for: step.id, stamp: stamp) {
             let started = CACurrentMediaTime()
@@ -265,9 +262,25 @@ final class ChatThoughtRow: UIView {
     private let translateButton = UIButton(type: .system)
     private var showsBody = false
     /// What this row was last given, without its strings. A translation
-    /// changing under the same step is what `shownTranslation` catches.
+    /// changing under the same step is what `shownTranslationRevision` catches.
     private var shownShape: ChatMessageShape?
-    private var shownTranslation = 0
+    private var shownTranslationRevision = 0
+    /// `fitsHeightConstraint` sizes the box to the label's own height when
+    /// showing the original text; `lockedHeightConstraint` holds that exact
+    /// original height while translating or showing a translation so the box
+    /// never grows or shrinks.
+    private var fitsHeightConstraint: NSLayoutConstraint!
+    private var lockedHeightConstraint: NSLayoutConstraint!
+
+    /// Measures `step.text` at the scroll view's width so the box keeps the
+    /// original thought's height even after a cell rebuild or rotation.
+    private static let originalHeightProbe: UILabel = {
+        let label = UILabel()
+        label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 0
+        label.lineBreakMode = .byWordWrapping
+        return label
+    }()
 
     private enum Style {
         static let lineHeight: CGFloat = 28
@@ -372,6 +385,9 @@ final class ChatThoughtRow: UIView {
         stack.addArrangedSubview(thoughtPanel)
 
         stack.setCustomSpacing(Style.bodySpacing, after: translateRow)
+        translateRow.snp.makeConstraints { make in
+            make.height.greaterThanOrEqualTo(22).priority(999)
+        }
         line.snp.makeConstraints { make in
             make.height.greaterThanOrEqualTo(Style.lineHeight)
         }
@@ -411,6 +427,13 @@ final class ChatThoughtRow: UIView {
         let fits = thoughtScroll.heightAnchor.constraint(equalTo: thoughtLabel.heightAnchor)
         fits.priority = UILayoutPriority(999)
         fits.isActive = true
+        fitsHeightConstraint = fits
+
+        let locked = thoughtScroll.heightAnchor.constraint(equalToConstant: 0)
+        locked.priority = UILayoutPriority(999)
+        locked.isActive = false
+        lockedHeightConstraint = locked
+
         thoughtScroll.heightAnchor.constraint(lessThanOrEqualToConstant: Style.blockHeightLimit).isActive = true
         let holds = thoughtScroll.heightAnchor.constraint(equalToConstant: Style.blockHeightLimit)
         holds.priority = UILayoutPriority(750)
@@ -429,8 +452,8 @@ final class ChatThoughtRow: UIView {
     /// The same thought as it grows, or a new one.
     func show(_ step: ChatMessage) {
         let shape = ChatMessageShape(step)
-        let translation = ChatThoughtTranslation.shownLength(step.id)
-        guard shape != shownShape || translation != shownTranslation else { return }
+        let translation = ChatThoughtTranslation.revision(for: step.id)
+        guard shape != shownShape || translation != shownTranslationRevision else { return }
         shownShape = shape
         self.step = step
         configure(step)
@@ -456,6 +479,7 @@ final class ChatThoughtRow: UIView {
         // into the label when it is open, or a stream copies it on every
         // token for a label nobody is looking at.
         if showsBody {
+            updateScrollHeightLock()
             thoughtLabel.text = ChatThoughtTranslation.text(for: step.id, original: step.text)
             // A reader who has not scrolled away follows the newest words;
             // one who has keeps the place they were reading. A row rebuilt by
@@ -467,8 +491,10 @@ final class ChatThoughtRow: UIView {
                 pendingOffset = saved.offset
             }
             setNeedsLayout()
+        } else {
+            updateScrollHeightLock()
         }
-        shownTranslation = ChatThoughtTranslation.shownLength(step.id)
+        shownTranslationRevision = ChatThoughtTranslation.revision(for: step.id)
         // Only a finished thought has something to translate, and only an
         // open one shows the button: a folded thought stays one line.
         translateRow.isHidden = !(showsBody && !step.role.isThinking && !step.text.isEmpty)
@@ -541,28 +567,64 @@ final class ChatThoughtRow: UIView {
         let id = step.id
         if ChatThoughtTranslation.state(for: id)?.running == true { return }
         if ChatThoughtTranslation.toggle(id) {
-            configure(step)
-            onToggle?()
+            applyTranslationUpdate()
             return
         }
         ChatThoughtTranslation.begin(id)
-        configure(step)
-        onToggle?()
+        applyTranslationUpdate()
         ThinkingTranslation.translate(
             step.text,
             onChunk: { [weak self] translated in
                 ChatThoughtTranslation.setText(id, translated)
                 guard let self, self.step.id == id else { return }
-                self.configure(self.step)
-                self.onToggle?()
+                self.applyTranslationUpdate()
             },
             onFinish: { [weak self] failed in
                 ChatThoughtTranslation.finish(id, failed: failed)
                 guard let self, self.step.id == id else { return }
-                self.configure(self.step)
-                self.onToggle?()
+                self.applyTranslationUpdate()
             },
         )
+    }
+
+    /// Updates the thought text and button in place as translation streams or
+    /// toggles, without resizing the box or jumping the reader's scroll place.
+    private func applyTranslationUpdate() {
+        shownTranslationRevision = ChatThoughtTranslation.revision(for: step.id)
+        updateTranslateButton()
+        guard showsBody else { return }
+        let currentOffset = thoughtScroll.contentOffset.y
+        updateScrollHeightLock()
+        thoughtLabel.text = ChatThoughtTranslation.text(for: step.id, original: step.text)
+        thoughtScroll.layoutIfNeeded()
+        let highest = max(0, thoughtScroll.contentSize.height - thoughtScroll.bounds.height)
+        thoughtScroll.setContentOffset(CGPoint(x: 0, y: min(max(0, currentOffset), highest)), animated: false)
+    }
+
+    private var shouldLockScrollHeight: Bool {
+        guard showsBody, let state = ChatThoughtTranslation.state(for: step.id) else { return false }
+        return state.running || (!state.showingOriginal && !state.text.isEmpty)
+    }
+
+    /// Holds the scroll view at the height `step.text` takes at the current
+    /// width while translating or showing a translation, so streaming chunks
+    /// and switching languages never resize the thought box.
+    private func updateScrollHeightLock() {
+        guard shouldLockScrollHeight else {
+            lockedHeightConstraint.isActive = false
+            fitsHeightConstraint.isActive = true
+            return
+        }
+        let width = thoughtScroll.bounds.width
+        guard width > 0 else { return }
+        Self.originalHeightProbe.font = thoughtLabel.font
+        Self.originalHeightProbe.text = step.text
+        let natural = Self.originalHeightProbe.sizeThatFits(
+            CGSize(width: width, height: .greatestFiniteMagnitude),
+        ).height
+        lockedHeightConstraint.constant = min(natural, Style.blockHeightLimit)
+        fitsHeightConstraint.isActive = false
+        lockedHeightConstraint.isActive = true
     }
 
     /// Puts the box where it belongs after a layout: at its bottom while the
@@ -570,6 +632,7 @@ final class ChatThoughtRow: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard showsBody else { return }
+        updateScrollHeightLock()
         let highest = max(0, thoughtScroll.contentSize.height - thoughtScroll.bounds.height)
         if pendingFollow {
             thoughtScroll.setContentOffset(CGPoint(x: 0, y: highest), animated: false)

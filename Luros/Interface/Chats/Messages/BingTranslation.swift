@@ -30,12 +30,12 @@ enum BingTranslation {
                 onFinish(true)
                 return
             }
-            var translated = ""
-            for chunk in ThinkingTranslation.chunks(of: text, limit: maximumCharacters) {
+            let chunks = ThinkingTranslation.chunks(of: text, limit: maximumCharacters)
+            var slots = chunks
+            for (index, chunk) in chunks.enumerated() {
                 do {
-                    let piece = try await one(chunk, to: target)
-                    translated += translated.isEmpty ? piece : "\n\n" + piece
-                    onChunk(translated)
+                    slots[index] = try await one(chunk, to: target)
+                    onChunk(slots.joined(separator: "\n\n"))
                 } catch {
                     onFinish(true)
                     return

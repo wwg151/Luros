@@ -7,13 +7,17 @@ import UIKit
 /// it changes, and the translation must survive that.
 enum ChatThoughtTranslation {
     struct State: Equatable {
-        /// What the system translated the thought into, growing as the
-        /// request streams.
+        /// What the system translated the thought into, replacing each
+        /// paragraph in place as the request streams so the original words
+        /// never disappear.
         var text: String
         /// The reader asked for the words they were written in again.
         var showingOriginal: Bool
         var running: Bool
         var failed: Bool
+        /// Bumped on every state transition so a reused row notices changes
+        /// even when the displayed character count happens to stay the same.
+        var revision: Int
     }
 
     private static var states: [UUID: State] = [:]
@@ -33,16 +37,15 @@ enum ChatThoughtTranslation {
         return state.text
     }
 
-    /// What the row's height depends on: which of the two texts it shows. Zero
-    /// for the thought's own, so a row that has never been translated stamps
-    /// exactly as it did before.
-    static func shownLength(_ id: UUID) -> Int {
-        guard let state = states[id], !state.showingOriginal else { return 0 }
-        return state.text.count
+    /// Monotonic counter for this thought's translation state: zero while it
+    /// has never been translated.
+    static func revision(for id: UUID) -> Int {
+        states[id]?.revision ?? 0
     }
 
     static func begin(_ id: UUID) {
-        set(id, State(text: "", showingOriginal: false, running: true, failed: false))
+        let next = (states[id]?.revision ?? 0) + 1
+        set(id, State(text: "", showingOriginal: false, running: true, failed: false, revision: next))
     }
 
     static func setText(_ id: UUID, _ text: String) {
@@ -50,6 +53,7 @@ enum ChatThoughtTranslation {
         state.text = text
         state.running = true
         state.failed = false
+        state.revision += 1
         states[id] = state
     }
 
@@ -57,14 +61,16 @@ enum ChatThoughtTranslation {
         guard var state = states[id] else { return }
         state.running = false
         state.failed = failed
+        state.revision += 1
         states[id] = state
     }
 
     /// Shows the other of the two texts; answers whether there is a
-    /// translation to come back to.
+    /// completed translation to switch to.
     static func toggle(_ id: UUID) -> Bool {
-        guard var state = states[id], !state.text.isEmpty else { return false }
+        guard var state = states[id], !state.failed, !state.text.isEmpty else { return false }
         state.showingOriginal.toggle()
+        state.revision += 1
         states[id] = state
         return true
     }
@@ -213,11 +219,12 @@ private struct ThinkingTranslationHost: View {
             .translationTask(configuration) { session in
                 do {
                     try await session.prepareTranslation()
-                    var translated = ""
-                    for chunk in ThinkingTranslation.chunks(of: text) {
+                    let chunks = ThinkingTranslation.chunks(of: text)
+                    var slots = chunks
+                    for (index, chunk) in chunks.enumerated() {
                         let response = try await session.translate(chunk)
-                        translated += translated.isEmpty ? response.targetText : "\n\n" + response.targetText
-                        onChunk(translated)
+                        slots[index] = response.targetText
+                        onChunk(slots.joined(separator: "\n\n"))
                     }
                     onFinish(false)
                 } catch {
