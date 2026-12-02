@@ -49,7 +49,10 @@ public enum ProviderRegistration {
         } else if baseStoreID != storeID {
             try await registerStored(
                 storeId: baseStoreID,
-                manager: OAuthManager(source: DeliveredCredentialSource([baseStoreID: credentials])),
+                manager: OAuthManager(
+                    source: AccountAliasedCredentialSource(manager: manager, alias: baseStoreID, target: storeID),
+                    providers: KimiIdentity.refreshers(for: baseStoreID),
+                ),
                 modelOverride: modelOverride,
             )
         } else {
@@ -159,50 +162,45 @@ public enum ProviderRegistration {
         // role, and a reasoning model sends its system prompt under it: the
         // prompt goes as `system` instead, which every endpoint takes.
         let spoken = CredentialProviderID.isOpenAICompatible(baseStoreID) ? model.keepingSystemRole : model
-        guard !CredentialProviderID.isOpenAICompatible(baseStoreID) else {
+        // Keep kwwk's own resolver whenever it built one: OAuth logins (Codex,
+        // Copilot, Anthropic OAuth, Cursor, Devin, Trae, WorkBuddy, Raccoon,
+        // xAI) and metadata-bearing logins (Qoder, Kiro) rely on it to refresh
+        // expired tokens, exchange session tokens, retry after a 401, and
+        // attach account metadata. Pinning the pre-refresh `credentials.access`
+        // broke token renewal and dropped Copilot's session token / proxy URL.
+        if let existingResolver = resolved.authResolver {
             return ResolvedAuth(
                 model: spoken,
                 modelLabel: resolved.modelLabel,
-                authResolver: resolved.authResolver,
+                authResolver: existingResolver,
                 providerSlots: resolved.providerSlots,
                 authResolvers: resolved.authResolvers,
             )
         }
-        // A request that names more than its key — Antigravity's Google Cloud
-        // project, Qoder's account fields, Kiro's profile and region — finds
-        // them only in kwwk's own resolver, which reads the extras the sign-in
-        // stored and renews the token for the attempt that asks. That resolver
-        // is kept whole: pinning the access token here alone sent every
-        // Antigravity message without its project, and Code Assist answered
-        // "the login names no Google Cloud project".
-        if namesStoredExtras(baseStoreID) {
-            return ResolvedAuth(
-                model: spoken,
-                modelLabel: resolved.modelLabel,
-                authResolver: resolved.authResolver,
-                providerSlots: resolved.providerSlots,
-                authResolvers: resolved.authResolvers,
-            )
-        }
-        // The registry's transport is shared. Bind the key to this resolution
-        // so another account verification cannot replace an in-flight key.
+        // API-key providers return `authResolver: nil` and put their key on
+        // the shared `APIRegistry` transport. Bind the key (using the wire
+        // scheme that provider expects) to this resolution so another account
+        // or auxiliary task (title generation, vision, compaction, account
+        // verification) cannot overwrite an in-flight key.
+        let scheme = apiKeyAuthScheme(for: baseStoreID)
         return ResolvedAuth(
             model: spoken,
             modelLabel: resolved.modelLabel,
-            authResolver: { _, _ in ResolvedProviderAuth(token: credentials.access, scheme: .bearer) },
+            authResolver: { _, _ in ResolvedProviderAuth(token: credentials.access, scheme: scheme) },
             providerSlots: resolved.providerSlots,
             authResolvers: resolved.authResolvers,
         )
     }
 
-    /// Store ids whose requests name what the sign-in stored beside the key,
-    /// which only kwwk's own resolver builds (`antigravityAuthResolver`,
-    /// `qoderResolver`, `kiroAuthResolver`): Antigravity's `projectId` and
-    /// account tier, Qoder's `uid`/`machineId`, Kiro's `profileArn` and the
-    /// region its address follows.
-    static func namesStoredExtras(_ storeID: String) -> Bool {
-        storeID == "antigravity" || storeID == "kiro"
-            || storeID == QoderSite.global.id || storeID == QoderSite.cn.id
+    private static func apiKeyAuthScheme(for baseStoreID: String) -> AuthScheme {
+        switch baseStoreID {
+        case CredentialProviderID.anthropicAPIKey:
+            .apiKeyHeader(name: "x-api-key")
+        case "google-api-key":
+            .queryKey(name: "key")
+        default:
+            .bearer
+        }
     }
 
     private static func antigravityAuthResolver(
@@ -314,5 +312,23 @@ public enum DeepSeekProvider {
     static func extra(_ key: String, in credentials: OAuthCredentials) -> String? {
         guard case let .string(value)? = credentials.extras[key], !value.isEmpty else { return nil }
         return value
+    }
+}
+
+/// Presents `target` (e.g. `openai-codex#2`) under `alias` (`openai-codex`) so
+/// kwwk's `registerStored` and its `oauthResolver` read the second account's
+/// credentials and still have the provider's own refresher when tokens expire.
+private struct AccountAliasedCredentialSource: OAuthCredentialSource {
+    let manager: OAuthManager
+    let alias: String
+    let target: String
+
+    func providerIds() async -> [String] {
+        [alias]
+    }
+
+    func credentials(for providerId: String) async throws -> OAuthCredentials? {
+        guard providerId == alias else { return nil }
+        return try await manager.credentials(for: target)
     }
 }
