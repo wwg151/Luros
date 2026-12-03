@@ -472,7 +472,8 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   `gitStashDrop`, `gitStashClear`, `gitCheckpointSave`, `gitCheckpointRestore`;
   `distributionRepositoryList`, `distributionRepositoryCreate`,
   `distributionRepositoryLink`, `distributionRepositoryUnlink`,
-  `distributionPublish`, `feedbackSend`, `feedbackRead`, `feedbackEdit`,
+  `distributionPublish`, `distributionIconStatus`, `distributionPublishIcon`,
+  `distributionRelease`, `feedbackSend`, `feedbackRead`, `feedbackEdit`,
   `feedbackStarState`, `feedbackStar`; `channelStatus`, `channelSignIn`,
   `channelVerifyCode`, `channelConfigure`, `channelSignOut`;
   `transferExport`, `transferInspect`, `transferImport`; `agentSetRunMode`;
@@ -3587,9 +3588,9 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   description cannot be computed. With `purpose: distribution` (and an
   optional `bootstrap`) it adds `distribution.*` warnings (`DistributionCheck`
   in LurosBuild: template placeholders, the template's first version, a
-  `local.luros.` identifier, an app without an icon, a version already
-  packaged for the target), never an error; the distribution page and the
-  agent's `luros_project_check_distribution` tool read them (`Documents/Distribution.md`).
+  `local.luros.` identifier or an app without an icon), never an error. The
+  agent's `luros_project_check_distribution` tool reads them; the distribution
+  page starts builds without that check (`Documents/Distribution.md`).
   Its answer carries the `environment` binding it checked; with
   `environment` {toolchainID?, sdkID?} in the request it checks the
   project as if bound to those registered components instead — digests
@@ -3810,8 +3811,8 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   exported from the distribution page. Having no description to check
   before, the release build reads the package it wrote
   (`DistributionCheck.packageFindings`) and reports `distribution.*`
-  warnings: a `local.luros.` identifier, a version already packaged for
-  the target, a package other than the other target's latest release.
+  warnings: a `local.luros.` identifier or a package other than the other
+  target's latest release. Rebuilding the same version emits no warning.
   luros_project_check_distribution counts any check error as not ready and, for a
   workspace, notes that the build checks the package. Tested by
   `ExternalBuildTests` (the declaration, the script's environment, one
@@ -3911,6 +3912,27 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   refusals); on a device by
   `Documents/Console/scripts/distribution.json` (refusals, unlink and a
   read of the star: nothing is written to GitHub).
+  *Package icons* (`DistributionIconFile`, `DistributionIconController`,
+  `DistributionService+Icon`). Distribute… offers an Image row with its
+  path only when `Distribution/<last part of Package ID>.png` is a regular,
+  single-frame 256 × 256 PNG of at most 1 MiB, with no symbolic link on its
+  project path.
+  A description supplies its Package ID before any build; a workspace's
+  still-verifiable release artifacts must agree on one ID. The preview
+  works without a GitHub request. Choose Icon… scales and fits the selected
+  file's first frame into that square on transparent padding and atomically
+  replaces the local PNG; it never uploads. The app-only operations handle
+  one icon on the linked repository's default branch at `images/<last part>.png`.
+  `distributionIconStatus` reads the Git blob SHA; `distributionPublishIcon`
+  writes the PNG. If it is unchanged the app writes
+  nothing; otherwise it confirms the repository, branch and path. The
+  worker checks the link, branch, ID, path and both Git blob digests against
+  that choice again. The Contents API PUT names the confirmed branch and
+  carries the old SHA only on a replacement. The console cannot send the
+  write. The template's workflow watches `images/` and the site includes
+  it; an older repository can update the template. No build, package or
+  `Icon` URL is changed by the push. `DistributionIconTests` uses a fake
+  GitHub to check unchanged bytes, changed targets and conflicting writes.
   *Feedback* (owner, 2026-10-29; `Operations/Feedback.swift`,
   `LurosEnvironment/Distribution/FeedbackService.swift`). `feedbackSend
   {title, body}` files a public issue on Luros's own repository,
@@ -4624,9 +4646,9 @@ before the summary was kept has its row, which opens nothing and is no
 button. Distribute… builds a project
 from its description or a workspace from its own script (`ProjectBuildMethod`;
 owner, 2026-10-24); it is disabled, saying what is missing, for a manifest
-with no `build` and for a workspace with no `external` script, and the
-distribution page checks again, lists the check's errors (a script that is
-not in the project, say) and keeps Build off until they are fixed.
+with no `build` and for a workspace with no `external` script. The
+distribution page reads the manifest but runs no preflight; the build
+worker still validates the project, script and package per target.
 Open Terminal and Browse Files are Luros's own pages, `TerminalPresenter` and
 `FileBrowserPresenter`, which the app shows in place of the page it came from;
 neither needs another app installed. A project's chat hands over its canonical
@@ -4649,34 +4671,31 @@ export reuses `transferExport` and the real `.apeproj` transfer format; no new
 archive format or exporter is introduced. Distribution sends `buildStart` with
 its optional `bootstrap` (`roothide` or `rootless`); omission retains the current
 device default. The distribution page starts with no build. Its Packages
-section (2026-10-29, `DistributionPackages`) lists per target the newest
-release build of the manifest's version (a workspace's newest), from the
-records in `Builds/artifacts/`, offered only while its deb still has the
-recorded digest (an older build of that version when it is the one the
-repository holds), each Built, Shared (a completed share sheet, by digest in
-the app's defaults) or Published (the repository's clone holds those bytes
-under `distributionPublish`'s file name). Publish to Repository sends the
-selected ones, roothide and rootless together, in one `distributionPublish`
-after a confirmation naming each; Share Package works per row
-(`DistributionPublishing`, the build page's too). Nothing is built or
-packaged again; `distribution.version.packaged` is advice to publish or share
-that build, and Build asks nothing for it alone when that package is listed.
-Building again stays: the user chooses one target and taps Build. The first
-page lists the distribution check's warnings for that target, offers Ask
-Agent to Prepare (a prompt sent to the project's conversation), and asks before building with
-warnings left; Build pushes `DistributionBuildController`, which sends one
-build request, shows only that target's progress and keeps the build log behind
-its `…` menu. Once its one package is verified, the page's primary action is
-Distribute (2026-10-29: the bar's prominent style on iOS 26, a bold title
-before it), whose menu, repeated in `…`, keeps sharing and publishing apart:
-Share Package hands the `.deb` to the share sheet, and Publish to Repository
-adds it to the linked package repository or, with none linked, opens
-Settings at its Git page (`SettingsViewController.presentGit`) over the
-build page, where Publishing sets one up, after Sign In if GitHub has no
-account yet. Choosing another target
-requires going back and a new run. The table uses stable diffable identities and
-reconfigures progress rows in place. Each release build produces its own package
-and dSYM through the existing complete build pipeline (see `Documents/Distribution.md`).
+section (`DistributionPackages`) lists available release builds of the
+manifest's version (a workspace's newest available version per target),
+including repeated builds of that version. Each verified artifact has its
+own row and time, marked Built, Shared or Published. The user may select at
+most one build for each repository filename and publish the selected packages
+in one operation. Sharing uses the exact recorded artifact. Swiping a row
+and choosing Remove deletes only that local `.deb` and its artifact
+record, checked under the project's build directory; logs, dSYMs, installed
+packages and remote copies are not removed.
+
+Select either or both bootstraps and tap Build, without a preflight or a
+same-version warning. `DistributionBuildController` sends a separate
+`buildStart` per selected target, in order. Its progress and outcome are
+per target; Stop cancels the active build and does not start the next one,
+and Retry only starts targets without a successful artifact. Completed
+packages can be shared individually or published together from Distribute;
+`…` shares the complete transcript instead of pushing a log page. The
+workflow opens the latest step, with event-stamped elapsed times and a
+300-point selectable, numbered log for each step. Follow the tail until the
+reader scrolls back or selects text; Next Error and Back to Latest act inside
+the log. Its last 2,000 lines are a display window, not the shared transcript.
+The `.ipa` path still chooses Debug or
+Release. Each build uses the existing pipeline and its own artifact ID and
+dSYMs; the existing build retention policy applies (see
+`Documents/Distribution.md`).
 
 Terminal and Browse Files are read as a list and a path. A terminal page opens
 its sessions as the system's own session list — a sheet on a narrow screen, a

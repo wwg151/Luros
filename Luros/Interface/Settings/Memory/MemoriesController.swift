@@ -100,7 +100,7 @@ final class MemoriesController: TableController {
                     projects.compactMap { project in project.projectID.map { ($0, project.displayTitle) } },
                     uniquingKeysWith: { first, _ in first },
                 )
-                let renamed = Set(names.keys.filter { dataSource.projectNames[$0] != names[$0] })
+                let renamed = Set(names.keys.filter { self.dataSource.projectNames[$0] != names[$0] })
                     .union(dataSource.projectNames.keys.filter { names[$0] == nil })
                 dataSource.projectNames = names
                 apply(snapshot, renamedProjects: renamed)

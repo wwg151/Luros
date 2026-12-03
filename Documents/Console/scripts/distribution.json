@@ -81,6 +81,33 @@
       }
     },
     {
+      "op": "distributionIconStatus",
+      "request": {
+        "packageID": "../not-a-package"
+      },
+      "label": "bad-icon-name",
+      "allowError": true
+    },
+    {
+      "op": "expect",
+      "request": {
+        "step": "bad-icon-name",
+        "errorCode": "badRequest"
+      }
+    },
+    {
+      "op": "distributionPublishIcon",
+      "label": "script-icon-push",
+      "allowError": true
+    },
+    {
+      "op": "expect",
+      "request": {
+        "step": "script-icon-push",
+        "errorCode": "denied"
+      }
+    },
+    {
       "op": "feedbackSend",
       "request": {
         "title": "",

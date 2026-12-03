@@ -117,9 +117,9 @@ extension BuiltInSkills {
         for `LUROS_BOOTSTRAP` whatever this device runs. luros_project_check_distribution
         before it only says whether the script is declared; the release build
         checks the package it writes and lists, among its diagnostics, an
-        identifier starting `local.luros.`, a version this project already
-        packaged for that target, and a package other than the other
-        target's latest release. Fix those in the script or the repository,
+        identifier starting `local.luros.` and a package other than the other
+        target's latest release. Rebuilding the same version is allowed. Fix
+        package metadata in the script or the repository,
         never by renaming one target's package to pass as the other.
         """,
     )

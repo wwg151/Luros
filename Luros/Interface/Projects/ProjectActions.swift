@@ -19,8 +19,6 @@ enum ProjectActions {
     /// `distributionBlocker` says why a project with no build description
     /// or script (`ProjectBuildMethod`), which has nothing to package,
     /// cannot be distributed.
-    /// `onPrepareDistribution` sends the distribution page's request to the
-    /// project's conversation.
     static func menu(
         projectName: String,
         from presenter: UIViewController,
@@ -28,7 +26,6 @@ enum ProjectActions {
         distributionBlocker: String? = nil,
         chatActions: [UIKit.UIAction] = [],
         leadingFolderActions: [UIKit.UIAction] = [],
-        onPrepareDistribution: ((String) -> Void)? = nil,
     ) -> UIMenu {
         let folders = folderActions(
             from: presenter,
@@ -65,7 +62,7 @@ enum ProjectActions {
             attributes: distributionBlocker == nil ? [] : .disabled,
         ) { [weak presenter] _ in
             presenter?.presentPageAsFormSheet(
-                ProjectDistributionController(projectName: projectName, onPrepare: onPrepareDistribution),
+                ProjectDistributionController(projectName: projectName),
             )
         }
         return UIMenu(children: [

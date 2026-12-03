@@ -2,90 +2,54 @@ import LurosCore
 import LurosProtocol
 import UIKit
 
-/// The first step of distributing a project. The release packages builds
-/// already made of its current version, roothide and rootless, come first
-/// (`DistributionPackages`), each Built, Shared or Published: the selected
-/// ones are published together in one commit, and any one is shared from
-/// its row, as its build made it, so a version already packaged needs no
-/// second build. Below them, pick a target, see what the package should not
-/// carry yet, then build on its own page (`DistributionBuildController`).
-/// What the check finds is advice: Build still goes ahead after a
-/// confirmation, which a version packaged before does not ask for when its
-/// package is listed above, and Ask Agent to Prepare hands the work to the
-/// project's conversation. What stops the build — an error the check
-/// finds, such as a workspace script that is not in the project — is listed
-/// and Build waits for it to be fixed. A workspace is built by its own
-/// script, whose package is checked once it is written, and its newest
-/// release packages are listed whatever their version. A project with no
-/// build description or script (`ProjectBuildMethod`) has nothing to
-/// package: the page says so and offers no target.
+/// Pick the targets to build, or share, publish or remove existing local packages.
 @MainActor
 final class ProjectDistributionController: TableController {
     private enum Section: Hashable {
-        case project, packages, target, readiness
+        case project, packages, icon, target
     }
 
     private enum Row: Hashable {
-        case project, obfuscation(BuildConfiguration), package(BuildBootstrap), publish, target(BuildBootstrap), configuration(BuildConfiguration), checking, ready, blocker(Int), issue(Int), prepare, unavailable
+        case project, obfuscation(BuildConfiguration), package(String), publish, icon, target(BuildBootstrap), configuration(BuildConfiguration), unavailable
     }
 
     private struct RowContent: Equatable {
         var row: Row
         var text: String?
         var secondaryText: String?
-        /// What VoiceOver reads for the row when it is not the two texts.
         var spokenText: String?
         var spokenValue: String?
         var selected = false
         var enabled = true
+        var iconBytes: Data?
     }
 
     private let projectName: String
-    /// Asks the project's conversation to prepare the package; nil where
-    /// the page was not opened from one.
-    private let onPrepare: ((String) -> Void)?
     @objc private dynamic var displayName: String?
-    private var selectedTarget: BuildBootstrap? = .roothide
-    /// The configuration an `.ipa` project builds: it has no bootstrap to
-    /// choose between, only Debug or Release.
+    private var project: DistributionProject.Manifest?
+    @objc private dynamic var loadFailure: String?
+    private var selectedTargets: Set<BuildBootstrap> = [.roothide]
     private var selectedConfiguration: BuildConfiguration = .release
-    /// Whether each configuration asks for obfuscation, by configuration name,
-    /// read from the manifest with the rest of the project.
-    @objc private dynamic var obfuscationEnabled: [String: Bool] = [:]
-    /// Whether the description builds one app as an `.ipa`; read with the
-    /// manifest, so the page offers no target for one.
-    private var isIPA = false
-    /// Nil until the manifest is read; one that cannot build takes the
-    /// targets away.
-    private var method: ProjectBuildMethod?
-    /// The check's errors: the build would stop at them.
-    private var blockers: [ProjectDiagnostic] = []
-    private var issues: [ProjectDiagnostic] = []
-    @objc private dynamic var checking = true
-    @objc private dynamic var showsChecking = false
-    @objc private dynamic var hasCheckResult = false
-    private var loadingDelay: Task<Void, Never>?
-    @objc private dynamic var checkFailure: String?
-    private var check: Task<Void, Never>?
-    /// The release packages builds left, per target, read again each time
-    /// the page appears; the ones picked to publish, by artifact.
-    private var packages: [BuildBootstrap: DistributionPackage] = [:]
-    @objc private dynamic var selectedPackages: Set<String> = []
+    private var packages: [DistributionPackage] = []
+    private var selectedPackages: Set<String> = []
+    private var manuallyPickedNames: Set<String> = []
     private var packageReader: Task<Void, Never>?
-    /// While a package is read back to be shared or published.
+    private var icon: DistributionIconFile?
+    private var iconReader: Task<Void, Never>?
+    private var repositoryReader: Task<Void, Never>?
+    private var iconRepository: DistributionRepository?
+    private weak var iconPage: DistributionIconController?
     @objc private dynamic var isPreparingPackage = false
-    @objc private dynamic var hasAppeared = false
     private var dataSource: TableDataSource<Section, Row, RowContent>!
 
-    init(projectName: String, onPrepare: ((String) -> Void)? = nil) {
+    init(projectName: String) {
         self.projectName = projectName
-        self.onPrepare = onPrepare
         super.init(style: .insetGrouped)
     }
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
-        fatalError("Use init(projectName:onPrepare:)")
+        fatalError("Use init(projectName:)")
     }
 
     override func viewDidLoad() {
@@ -96,41 +60,31 @@ final class ProjectDistributionController: TableController {
             primaryAction: UIAction { [weak self] _ in self?.build() },
         )
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "Distribution")
-        dataSource = TableDataSource(
-            tableView: tableView,
-            identifier: { $0.row },
-        ) { [weak self] tableView, indexPath, content in
+        dataSource = TableDataSource(tableView: tableView, identifier: { $0.row }) { [weak self] tableView, indexPath, content in
             let cell = tableView.dequeueReusableCell(withIdentifier: "Distribution", for: indexPath)
             self?.configure(cell, value: content)
             return cell
         }
+        dataSource.allowsEditing = true
         dataSource.headerTitle = { section in
             switch section {
-            case .project: nil
+            case .project, .icon: nil
             case .packages: String(localized: "Packages")
             case .target: String(localized: "Target")
-            case .readiness: String(localized: "Before Distributing")
             }
         }
         dataSource.footerTitle = { [weak self] section in
             switch section {
             case .packages:
-                String(localized: "Publish the selected packages to your package repository together, or share one. Each is the file its build made, unchanged.")
+                String(localized: "Select packages to publish together, or share one from its row. Swipe left to remove a local package.")
             case .target:
-                self?.isIPA == true
+                self?.project?.isIPA == true
                     ? String(localized: "Choose Debug or Release, then tap “Build”.")
-                    : String(localized: "Choose one target, then tap “Build”. To build the other target, come back and build again.")
-            case .readiness:
-                self?.blockers.isEmpty == false
-                    ? String(localized: "Fix these before building.")
-                    : self?.issues.isEmpty == false
-                    ? String(localized: "These are suggestions. You can still build the package.")
-                    : nil
-            case .project: nil
+                    : String(localized: "Select one or both targets, then tap “Build”. Each target is built separately.")
+            case .project, .icon: nil
             }
         }
         updateRows()
-        refreshCheck()
         Task { [weak self] in
             guard let self else { return }
             displayName = await (try? ProjectSummary.load())?.first { $0.name == self.projectName }?.displayTitle
@@ -138,33 +92,51 @@ final class ProjectDistributionController: TableController {
         }
     }
 
-    /// A project changed while the build page was open is checked again
-    /// on the way back, and its packages are read again each time: a build
-    /// or a publish may have changed them.
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        if hasAppeared {
-            refreshCheck()
-        }
         refreshPackages()
-        hasAppeared = true
+        refreshIcon()
+        refreshIconRepository()
+    }
+
+    override func tableView(_: UITableView, editingStyleForRowAt indexPath: IndexPath) -> UITableViewCell.EditingStyle {
+        if case .package = dataSource.itemIdentifier(for: indexPath) { return .delete }
+        return .none
+    }
+
+    override func tableView(_: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        guard !isPreparingPackage, case let .package(id) = dataSource.itemIdentifier(for: indexPath) else { return nil }
+        let remove = UIContextualAction(style: .destructive, title: String(localized: "Remove")) { [weak self] _, _, completion in
+            completion(false)
+            self?.remove(id)
+        }
+        remove.image = UIImage(systemName: "trash")
+        let actions = UISwipeActionsConfiguration(actions: [remove])
+        actions.performsFirstActionWithFullSwipe = false
+        return actions
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: !UIAccessibility.isReduceMotionEnabled)
         switch dataSource.itemIdentifier(for: indexPath) {
-        case let .package(target):
-            guard let package = packages[target] else { return }
-            if selectedPackages.remove(package.artifactID) == nil {
-                selectedPackages.insert(package.artifactID)
+        case let .package(id):
+            guard !isPreparingPackage, let package = packages.first(where: { $0.artifactID == id }) else { return }
+            manuallyPickedNames.insert(package.publishName)
+            if selectedPackages.remove(id) == nil {
+                for other in packages where other.publishName == package.publishName {
+                    selectedPackages.remove(other.artifactID)
+                }
+                selectedPackages.insert(id)
             }
             updateRows()
         case .publish:
             publish()
-        case let .target(target) where target != selectedTarget:
-            selectedTarget = target
-            refreshCheck()
-        case let .configuration(configuration) where configuration != selectedConfiguration:
+        case .icon:
+            showIcon()
+        case let .target(target):
+            if selectedTargets.remove(target) == nil { selectedTargets.insert(target) }
+            updateRows()
+        case let .configuration(configuration):
             selectedConfiguration = configuration
             updateRows()
         case let .obfuscation(configuration):
@@ -172,24 +144,15 @@ final class ProjectDistributionController: TableController {
                 ProjectObfuscationController(projectName: projectName, configuration: configuration),
                 animated: true,
             )
-        case .prepare:
-            prepare()
         default:
             break
         }
     }
 
-    // MARK: - Rows
-
     private func configure(_ cell: UITableViewCell, value: RowContent) {
-        var content: UIListContentConfiguration = switch value.row {
-        case .project: .valueCell()
-        case .ready, .issue: .explanatoryCell()
-        default: .stackedValueCell()
-        }
+        var content: UIListContentConfiguration = value.row == .project ? .valueCell() : .stackedValueCell()
         content.text = value.text
         content.secondaryText = value.secondaryText
-        content.secondaryTextProperties.color = .secondaryLabel
         cell.accessoryType = .none
         cell.accessoryView = nil
         cell.selectionStyle = .none
@@ -199,18 +162,25 @@ final class ProjectDistributionController: TableController {
         switch value.row {
         case .project:
             break
-        case let .package(target):
+        case .icon:
+            if let bytes = value.iconBytes { content.image = UIImage(data: bytes, scale: 8) }
+            cell.accessoryType = .disclosureIndicator
+            cell.selectionStyle = .default
+            cell.accessibilityTraits = .button
+        case let .package(id):
             content.image = UIImage(systemName: value.selected ? "checkmark.circle.fill" : "circle")
             content.imageProperties.tintColor = value.selected ? .tintColor : .tertiaryLabel
             cell.selectionStyle = .default
             cell.accessibilityTraits = value.selected ? [.button, .selected] : .button
-            cell.accessoryView = shareButton(for: target)
-            // the row is the element, so its Share button is reached as an action
+            cell.accessoryView = shareButton(for: id)
             cell.accessibilityCustomActions = [
                 UIAccessibilityCustomAction(name: String(localized: "Share Package")) { [weak self, weak cell] _ in
                     guard let self, let cell else { return false }
-                    share(target, from: cell)
+                    share(id, from: cell)
                     return true
+                },
+                UIAccessibilityCustomAction(name: String(localized: "Remove")) { [weak self] _ in
+                    self?.remove(id) ?? false
                 },
             ]
         case .publish:
@@ -226,26 +196,6 @@ final class ProjectDistributionController: TableController {
             content.imageProperties.tintColor = value.selected ? .tintColor : .tertiaryLabel
             cell.selectionStyle = value.enabled ? .default : .none
             cell.accessibilityTraits = value.enabled ? .button : [.button, .notEnabled]
-        case .checking:
-            let spinner = UIActivityIndicatorView(style: .medium)
-            spinner.startAnimating()
-            cell.accessoryView = spinner
-        case .ready:
-            content.image = UIImage(systemName: "checkmark.seal.fill")
-            content.imageProperties.tintColor = .systemGreen
-        case .blocker:
-            content.image = UIImage(systemName: "xmark.octagon.fill")
-            content.imageProperties.tintColor = .systemRed
-            content.textProperties.numberOfLines = 0
-        case .issue:
-            content.image = UIImage(systemName: "exclamationmark.triangle.fill")
-            content.imageProperties.tintColor = .systemOrange
-            content.textProperties.numberOfLines = 0
-            content.secondaryTextProperties.numberOfLines = 0
-        case .prepare:
-            content.textProperties.color = .tintColor
-            cell.selectionStyle = .default
-            cell.accessibilityTraits = .button
         case .unavailable:
             content.textProperties.numberOfLines = 0
             content.textProperties.color = .secondaryLabel
@@ -256,90 +206,60 @@ final class ProjectDistributionController: TableController {
         cell.accessibilityValue = value.spokenValue
     }
 
-    /// The Share button at a package row's trailing edge.
-    private func shareButton(for target: BuildBootstrap) -> UIButton {
+    @objc private dynamic func shareButton(for id: String) -> UIButton {
         let button = UIButton(type: .system)
         button.setImage(UIImage(systemName: "square.and.arrow.up"), for: .normal)
         button.accessibilityLabel = String(localized: "Share Package")
         button.sizeToFit()
         button.addAction(UIAction { [weak self, weak button] _ in
             guard let self, let button else { return }
-            share(target, from: button)
+            share(id, from: button)
         }, for: .touchUpInside)
         return button
     }
 
     @objc private dynamic func updateRows() {
-        let canBuild = method?.canBuild ?? true
-        var readiness: [RowContent]
-        if let blocker = method?.blocker {
-            readiness = [RowContent(row: .unavailable, text: blocker)]
-        } else if showsChecking {
-            readiness = [RowContent(row: .checking, text: String(localized: "Checking…"))]
-        } else if !hasCheckResult {
-            readiness = []
-        } else if let checkFailure {
-            readiness = [RowContent(row: .unavailable, text: checkFailure)]
-        } else if blockers.isEmpty, issues.isEmpty {
-            readiness = [RowContent(
-                row: .ready,
-                text: String(localized: "Ready to distribute"),
-                secondaryText: method == .script
-                    ? String(localized: "The package is checked after the build script writes it.")
-                    : nil,
-            )]
-        } else {
-            readiness = blockers.indices.map { index in
-                RowContent(row: .blocker(index), text: blockers[index].message)
-            }
-            readiness += issues.indices.map { index in
-                RowContent(
-                    row: .issue(index),
-                    text: DistributionAdvice.title(of: issues[index]),
-                    secondaryText: DistributionAdvice.advice(for: issues[index]),
-                )
-            }
-            if onPrepare != nil {
-                readiness.append(RowContent(row: .prepare, text: String(localized: "Ask Agent to Prepare")))
-            }
+        let canBuild = project?.method.canBuild == true
+        var projectRows = [RowContent(row: .project, text: String(localized: "Project"), secondaryText: displayName ?? projectName)]
+        if let message = loadFailure ?? project?.method.blocker {
+            projectRows.append(RowContent(row: .unavailable, text: message))
         }
-        var projectRows: [RowContent] = [
-            RowContent(row: .project, text: String(localized: "Project"), secondaryText: displayName ?? projectName),
-        ]
-        if method == .description {
-            // The switch writes the configuration the page will build: an .ipa
-            // project builds the configuration chosen below it, a package Release.
-            let obfuscationConfiguration: BuildConfiguration = isIPA ? selectedConfiguration : .release
-            let obfuscationOn = obfuscationEnabled[obfuscationConfiguration.rawValue] ?? false
-            let obfuscationState = obfuscationOn ? String(localized: "On") : String(localized: "Off")
+        if let project, project.method == .description {
+            let configuration: BuildConfiguration = project.isIPA ? selectedConfiguration : .release
+            let isOn = project.obfuscation[configuration.rawValue] ?? false
+            let state = isOn ? String(localized: "On") : String(localized: "Off")
+            let title = String(localized: "Protection")
             projectRows.append(RowContent(
-                row: .obfuscation(obfuscationConfiguration),
-                text: String(localized: "Protection"),
-                secondaryText: obfuscationState,
-                spokenValue: obfuscationState,
-                selected: obfuscationOn,
+                row: .obfuscation(configuration),
+                text: title,
+                secondaryText: state,
+                spokenText: title,
+                spokenValue: state,
+                selected: isOn,
             ))
         }
         var sections: [(Section, [RowContent])] = [(.project, projectRows)]
-        let listed = BuildBootstrap.allCases.compactMap { packages[$0] }
-        if !listed.isEmpty {
-            let rows = listed.map { package in
+        if !packages.isEmpty {
+            let rows = packages.map { package in
                 let state = package.state.title
+                let date = package.createdAt.formatted(date: .abbreviated, time: .standard)
                 return RowContent(
-                    row: .package(package.bootstrap),
+                    row: .package(package.artifactID),
                     text: package.bootstrap.rawValue,
-                    secondaryText: "\(package.version) · \(state)",
-                    spokenText: "\(package.bootstrap.rawValue), \(package.version)",
+                    secondaryText: "\(package.version) · \(date) · \(state)",
+                    spokenText: "\(package.bootstrap.rawValue), \(package.version), \(date)",
                     spokenValue: state,
                     selected: selectedPackages.contains(package.artifactID),
                 )
             }
-            let canPublish = !isPreparingPackage && listed.contains { selectedPackages.contains($0.artifactID) }
-            let publish = RowContent(row: .publish, text: String(localized: "Publish to Repository"), enabled: canPublish)
+            let publish = RowContent(row: .publish, text: String(localized: "Publish to Repository"), enabled: !isPreparingPackage && !selectedPackages.isEmpty)
             sections.append((.packages, rows + [publish]))
         }
+        if let icon {
+            sections.append((.icon, [RowContent(row: .icon, text: String(localized: "Image"), secondaryText: icon.localPath, iconBytes: icon.png)]))
+        }
         if canBuild {
-            sections.append((.target, isIPA
+            sections.append((.target, project?.isIPA == true
                 ? [BuildConfiguration.debug, .release].map { configuration in
                     RowContent(
                         row: .configuration(configuration),
@@ -348,132 +268,105 @@ final class ProjectDistributionController: TableController {
                     )
                 }
                 : BuildBootstrap.allCases.map { target in
-                    RowContent(row: .target(target), text: target.rawValue, selected: target == selectedTarget)
+                    RowContent(row: .target(target), text: target.rawValue, selected: selectedTargets.contains(target))
                 }))
         }
-        if !readiness.isEmpty {
-            sections.append((.readiness, readiness))
-        }
         dataSource.update(sections, reconfigure: true)
-        navigationItem.rightBarButtonItem?.isEnabled = canBuild && blockers.isEmpty && !checking
-            && checkFailure == nil && selectedTarget != nil
+        navigationItem.rightBarButtonItem?.isEnabled = canBuild && !isPreparingPackage
+            && (project?.isIPA == true || !selectedTargets.isEmpty)
     }
 
-    // MARK: - The check
-
-    /// The distribution check for the chosen target (any, before one is
-    /// chosen); a newer one replaces a check still running.
-    @objc private dynamic func refreshCheck() {
-        check?.cancel()
-        loadingDelay?.cancel()
-        checking = true
-        showsChecking = false
-        updateRows()
-        loadingDelay = Task { [weak self] in
-            do { try await Task.sleep(for: .milliseconds(500)) }
-            catch { return }
-            guard let self, !Task.isCancelled, checking else { return }
-            showsChecking = true
-            updateRows()
-        }
-        let target = selectedTarget
-        check = Task { [weak self] in
-            guard let self else { return }
-            defer {
-                if !Task.isCancelled {
-                    loadingDelay?.cancel()
-                    checking = false
-                    showsChecking = false
-                    hasCheckResult = true
-                    updateRows()
-                }
-            }
-            do {
-                let project = try await DistributionProject.resolve(named: projectName)
-                guard !Task.isCancelled else { return }
-                method = project.method
-                isIPA = project.isIPA
-                obfuscationEnabled = project.obfuscation
-                guard project.method.canBuild else {
-                    blockers = []
-                    issues = []
-                    checkFailure = nil
-                    return
-                }
-                let response = try await LurosService.app.projectCheck(
-                    projectID: project.id,
-                    purpose: .distribution,
-                    bootstrap: target,
-                )
-                guard !Task.isCancelled else { return }
-                checkFailure = nil
-                blockers = response.diagnostics.filter { $0.severity == .error }
-                issues = response.diagnostics.filter { $0.code.hasPrefix("distribution.") && $0.severity != .error }
-            } catch is CancellationError {
-                return
-            } catch {
-                guard !Task.isCancelled else { return }
-                blockers = []
-                issues = []
-                checkFailure = error.readableMessage
-            }
-        }
-    }
-
-    // MARK: - Packages
-
-    /// The release packages of the version the manifest names now, and
-    /// whether the linked repository holds each.
     @objc private dynamic func refreshPackages() {
         packageReader?.cancel()
         dataSource.beginLoad()
         packageReader = Task { [weak self] in
             guard let self else { return }
-            var found: [BuildBootstrap: DistributionPackage] = [:]
-            if let project = try? await DistributionProject.resolve(named: projectName), project.method.canBuild {
-                isIPA = project.isIPA
-                // the link needs no network; a failure leaves every package unpublished
+            do {
+                let manifest = try await DistributionProject.resolve(named: projectName)
+                guard !Task.isCancelled else { return }
+                project = manifest
+                loadFailure = nil
+                updateRows()
                 let linked = try? await LurosService.app.distributionRepositoryList(repositories: false).linked
-                found = await DistributionPackages.newest(
-                    projectID: project.id,
-                    package: project.package,
-                    isWorkspace: project.method == .script,
+                guard !Task.isCancelled else { return }
+                let found = await DistributionPackages.all(
+                    projectID: manifest.id,
+                    package: manifest.package,
+                    isWorkspace: manifest.method == .script,
                     repository: linked,
                 )
+                guard !Task.isCancelled else { return }
+                show(found)
+            } catch {
+                guard !Task.isCancelled else { return }
+                project = nil
+                loadFailure = error.readableMessage
+                show([])
             }
-            guard !Task.isCancelled else { return }
-            show(found)
         }
     }
 
-    /// A package seen for the first time is picked unless it is published
-    /// already; one seen before keeps the reader's choice until it becomes
-    /// published.
-    private func show(_ found: [BuildBootstrap: DistributionPackage]) {
-        let before = Dictionary(packages.values.map { ($0.artifactID, $0) }) { first, _ in first }
-        selectedPackages = Set(found.values.filter { package in
-            guard let earlier = before[package.artifactID] else { return !package.isPublished }
-            return selectedPackages.contains(package.artifactID) && (earlier.isPublished || !package.isPublished)
-        }.map(\.artifactID))
+    /// Keep explicit choices. Only the newest unpublished build per package
+    /// filename is picked automatically, so a batch never sends duplicates.
+    private func show(_ found: [DistributionPackage]) {
+        let before = Dictionary(packages.map { ($0.artifactID, $0) }, uniquingKeysWith: { first, _ in first })
+        let picked = found.filter { package in
+            guard manuallyPickedNames.contains(package.publishName), selectedPackages.contains(package.artifactID),
+                  let earlier = before[package.artifactID]
+            else { return false }
+            return earlier.isPublished || !package.isPublished
+        }
+        var names = manuallyPickedNames
+        let automatic = found.filter { package in
+            !package.isPublished && !package.isPublishConflict && names.insert(package.publishName).inserted
+        }
+        selectedPackages = Set((picked + automatic).map(\.artifactID))
         packages = found
         updateRows()
     }
 
-    private func share(_ target: BuildBootstrap, from anchor: UIView) {
-        guard let package = packages[target], !isPreparingPackage, presentedViewController == nil else { return }
+    /// Removes the build at once: the row's swipe and its VoiceOver action
+    /// both come here, with no question between them.
+    @discardableResult
+    @objc private dynamic func remove(_ id: String) -> Bool {
+        guard !isPreparingPackage, presentedViewController == nil,
+              let package = packages.first(where: { $0.artifactID == id }), package.projectID == project?.id
+        else { return false }
+        packageReader?.cancel()
         isPreparingPackage = true
+        updateRows()
+        Task { [self] in
+            do {
+                try await DistributionPackages.remove(package)
+                packages.removeAll { $0.artifactID == id }
+                selectedPackages.remove(id)
+            } catch {
+                presentNotice(title: "Unable to Remove Build", message: error.readableMessage)
+            }
+            isPreparingPackage = false
+            updateRows()
+            refreshPackages()
+            refreshIcon()
+        }
+        return true
+    }
+
+    @objc private dynamic func share(_ id: String, from anchor: UIView) {
+        guard let package = packages.first(where: { $0.artifactID == id }), !isPreparingPackage, presentedViewController == nil else { return }
+        isPreparingPackage = true
+        updateRows()
         Task { [weak self] in
             guard let self else { return }
             await DistributionPublishing.share(package.item, from: self, anchor: anchor) { [weak self] in
                 self?.updateRows()
             }
             isPreparingPackage = false
+            updateRows()
         }
     }
 
-    /// The selected packages, roothide's first, in one publish.
     @objc private dynamic func publish() {
-        let chosen = BuildBootstrap.allCases.compactMap { packages[$0] }.filter { selectedPackages.contains($0.artifactID) }
+        let chosen = packages.filter { selectedPackages.contains($0.artifactID) }
         guard !chosen.isEmpty, !isPreparingPackage else { return }
         isPreparingPackage = true
         updateRows()
@@ -485,74 +378,63 @@ final class ProjectDistributionController: TableController {
         }
     }
 
-    // MARK: - Actions
-
-    @objc private dynamic func build() {
-        guard !checking, checkFailure == nil, let target = selectedTarget, let method, method.canBuild, blockers.isEmpty else { return }
-        let open = { [weak self] in
-            guard let self else { return }
-            navigationController?.pushViewController(
-                DistributionBuildController(
-                    projectName: projectName,
-                    target: target,
-                    method: method,
-                    configuration: selectedConfiguration,
-                    isIPA: isIPA,
-                ),
-                animated: true,
-            )
+    @objc private dynamic func refreshIcon() {
+        iconReader?.cancel()
+        let name = projectName
+        iconReader = Task { [weak self] in
+            let found = await DistributionProject.icon(named: name)
+            guard let self, !Task.isCancelled else { return }
+            icon = found
+            updateRows()
         }
-        // a version packaged before needs no question when its package is listed above
-        let asked = issues.filter { $0.code != DistributionAdvice.versionPackaged || packages[target] == nil }
-        guard !asked.isEmpty else {
-            open()
-            return
-        }
-        presentConfirmation(
-            title: "Build Anyway?",
-            message: "Some details still need attention before other people install this package.",
-            confirmTitle: "Build",
-            onConfirm: open,
-        )
     }
 
-    @objc private dynamic func prepare() {
-        guard !checking, let onPrepare else { return }
-        let prompt = if method == .script {
-            String(localized: "Prepare this workspace for distribution: run luros_project_check_distribution and fix everything it lists, and make sure its build script writes a release package for each target when LUROS_CONFIGURATION is release, with the package’s real name, identifier, author and a new version. Then tell me what you changed. Do not build yet.")
-        } else if let target = selectedTarget, !isIPA {
-            String(localized: "Prepare this project for distribution to \(target.rawValue): run luros_project_check_distribution, fix everything it lists (the package’s name, description, author and version, its identifiers, and the app’s icon if it has one), then tell me what you changed. Do not build yet.")
-        } else {
-            String(localized: "Prepare this project for distribution: run luros_project_check_distribution, fix everything it lists (the package’s name, description, author and version, its identifiers, and the app’s icon if it has one), then tell me what you changed. Do not build yet.")
+    @objc private dynamic func refreshIconRepository() {
+        repositoryReader?.cancel()
+        repositoryReader = Task { [weak self] in
+            let repository = try? await LurosService.app.distributionRepositoryList(repositories: false).linked
+            guard let self, !Task.isCancelled else { return }
+            iconRepository = repository
+            iconPage?.updateRepository(repository)
         }
-        dismiss(animated: true) { onPrepare(prompt) }
+    }
+
+    @objc private dynamic func showIcon() {
+        guard let icon else { return }
+        let page = DistributionIconController(projectName: projectName, icon: icon, repository: iconRepository) { [weak self] in
+            self?.refreshIcon()
+        }
+        iconPage = page
+        navigationController?.pushViewController(page, animated: true)
+    }
+
+    @objc private dynamic func build() {
+        guard let project, project.method.canBuild, !isPreparingPackage else { return }
+        let targets: [BuildBootstrap] = project.isIPA ? [.roothide] : BuildBootstrap.allCases.filter { selectedTargets.contains($0) }
+        guard !targets.isEmpty else { return }
+        navigationController?.pushViewController(
+            DistributionBuildController(
+                projectName: projectName,
+                projectID: project.id,
+                targets: targets,
+                method: project.method,
+                configuration: project.isIPA ? selectedConfiguration : .release,
+                isIPA: project.isIPA,
+            ),
+            animated: true,
+        )
     }
 }
 
 /// The project folder's identity, read from its own manifest after the
 /// folder is resolved inside `Projects/`.
 enum DistributionProject {
-    /// The project's ID; throws for one with nothing to build its package
-    /// from, saying what it needs.
-    static func id(named name: String) async throws -> String {
-        let project = try await resolve(named: name)
-        if let blocker = project.method.blocker {
-            throw LurosError(.badRequest, blocker)
-        }
-        return project.id
-    }
-
-    /// What the distribution pages read from a project's manifest.
-    struct Manifest {
+    struct Manifest: Sendable {
         var id: String
-        /// How its package is built.
         var method: ProjectBuildMethod
-        /// The package its description builds, and the version; nil for a
-        /// workspace, whose script decides both, and a description that
-        /// names neither.
+        /// Nil for a workspace, whose script decides both values.
         var package: (id: String, version: String)?
-        /// Whether the description packages one app as an `.ipa`, which is
-        /// built for a configuration rather than for a bootstrap.
+        var packageID: String?
         var isIPA: Bool
         /// Per configuration, whether its `obfuscation` asks for anything.
         var obfuscation: [String: Bool]
@@ -562,6 +444,19 @@ enum DistributionProject {
         var obfuscationMembers: [String: [String: Bool]]
     }
 
+    /// Reads the icon without fetching a repository or waiting for a build
+    /// when the project's description already chooses the package ID.
+    static func icon(named name: String) async -> DistributionIconFile? {
+        guard let project = try? await resolve(named: name) else { return nil }
+        let packageID: String?
+        switch project.method {
+        case .description: packageID = project.packageID
+        case .script: packageID = await DistributionPackages.uniqueReleasePackageID(projectID: project.id)
+        default: return nil
+        }
+        guard let packageID, !Task.isCancelled else { return nil }
+        return await Task.detached { DistributionIconFile.read(projectName: name, packageID: packageID) }.value
+    }
     /// The options the obfuscation page lists, by their name in `obfuscation`.
     static let obfuscationOptionNames = [
         "stringEncryption", "bogusControlFlow", "instructionSubstitution",
@@ -584,11 +479,12 @@ enum DistributionProject {
                 throw LurosError(.notFound, String(localized: "This project is no longer available."))
             }
             let method = ProjectBuildMethod(manifest: value)
-            var package: (id: String, version: String)?
-            if method == .description, let packageID = value["package"]?["id"]?.stringValue,
-               let version = value["package"]?["version"]?.stringValue
-            {
+            let packageID = method == .description ? value["package"]?["id"]?.stringValue : nil
+            let package: (id: String, version: String)?
+            if let packageID, let version = value["package"]?["version"]?.stringValue {
                 package = (packageID, version)
+            } else {
+                package = nil
             }
             var obfuscation: [String: Bool] = [:]
             var obfuscationMembers: [String: [String: Bool]] = [:]
@@ -616,7 +512,7 @@ enum DistributionProject {
                 id: id,
                 method: method,
                 package: package,
-                // the description's own format; absent means a .deb
+                packageID: packageID,
                 isIPA: value["package"]?["format"]?.stringValue == BuildArtifact.ipaFormat,
                 obfuscation: obfuscation,
                 obfuscationMembers: obfuscationMembers,

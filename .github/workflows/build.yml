@@ -1,0 +1,145 @@
+name: Build Luros and Deploy Repo
+
+on:
+  push:
+    branches: ["*"]
+    paths-ignore:
+      - "**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: luros-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  HOMEBREW_NO_ANALYTICS: "1"
+  PACKAGE_ID: com.fluoxetine.luros
+
+jobs:
+  build:
+    name: Build and verify Debian packages
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - name: Configure build paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "DERIVED_DATA=$RUNNER_TEMP/luros-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+
+      - name: Check out repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode 27.1
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
+          xcodebuild -version
+          echo "iPhoneOS SDK $(xcrun --sdk iphoneos --show-sdk-version)"
+
+      - name: Install packaging dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          formulae=()
+          command -v dpkg-deb >/dev/null 2>&1 || formulae+=(dpkg)
+          command -v ldid >/dev/null 2>&1 || formulae+=(ldid)
+          command -v zstd >/dev/null 2>&1 || formulae+=(zstd)
+          if (( ${#formulae[@]} > 0 )); then
+            brew install "${formulae[@]}"
+          fi
+
+      - name: Build Luros and package both bootstraps
+        shell: bash
+        run: |
+          set -euo pipefail
+          options=(CONFIGURATION=Release SKIP_HARNESS=1 DERIVED_DATA="$DERIVED_DATA" BUILD_NUMBER="$GITHUB_RUN_NUMBER")
+          make build "${options[@]}"
+          make deb-agent-tools "${options[@]}"
+          make _package FLAVOR=rootless "${options[@]}"
+          make _package FLAVOR=roothide "${options[@]}"
+
+      - name: Upload Debian packages
+        uses: actions/upload-artifact@main
+        with:
+          name: luros-${{ github.sha }}
+          path: |
+            build/Packages/${{ env.PACKAGE_ID }}_*_iphoneos-arm64.deb
+            build/Packages/${{ env.PACKAGE_ID }}_*_iphoneos-arm64e.deb
+          if-no-files-found: error
+          retention-days: 30
+
+  deploy:
+    name: Push packages to wwg151/wwg151.github.io
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: luros-package-source
+      cancel-in-progress: false
+    steps:
+      - name: Check out Luros
+        uses: actions/checkout@main
+        with:
+          path: src
+          persist-credentials: false
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@main
+        with:
+          name: luros-${{ github.sha }}
+          path: packages
+
+      - name: Verify Luros for both bootstraps
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd packages
+          shopt -s nullglob
+          for architecture in iphoneos-arm64 iphoneos-arm64e; do
+            matches=("${PACKAGE_ID}_"*"_${architecture}.deb")
+            if (( ${#matches[@]} != 1 )); then
+              echo "error: expected exactly one ${PACKAGE_ID} package for ${architecture}, found ${#matches[@]}" >&2
+              exit 1
+            fi
+            test "$(dpkg-deb -f "${matches[0]}" Package)" = "$PACKAGE_ID"
+            test "$(dpkg-deb -f "${matches[0]}" Architecture)" = "$architecture"
+          done
+
+      - name: Check out package source
+        uses: actions/checkout@main
+        with:
+          repository: wwg151/wwg151.github.io
+          token: ${{ secrets.DEPLOY_PAT }}
+          path: website
+
+      - name: Copy Luros packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p website/debs website/depictions
+          cp packages/"${PACKAGE_ID}"_*_iphoneos-arm64.deb packages/"${PACKAGE_ID}"_*_iphoneos-arm64e.deb website/debs/
+          cp src/Documents/Site/depiction.json "website/depictions/${PACKAGE_ID}.json"
+
+      - name: Commit and push packages
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cd website
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add debs/ depictions/
+          if git diff --cached --quiet; then
+            echo "No package changes to deploy."
+          else
+            git commit -m "chore: update Luros packages ($SOURCE_SHA)"
+            git push
+          fi
