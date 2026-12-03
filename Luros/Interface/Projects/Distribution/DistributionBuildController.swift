@@ -265,17 +265,18 @@ final class DistributionBuildController: TableController {
         content.text = value.text
         content.secondaryText = value.secondaryText
         content.secondaryTextProperties.color = .secondaryLabel
-        cell.accessoryView = nil
-        cell.accessoryType = .none
+        if case .summary = value.row {
+            updateStepCount(value.trailing, on: cell)
+        } else if cell.accessoryView != nil {
+            cell.accessoryView = nil
+        }
         cell.selectionStyle = .none
         cell.isAccessibilityElement = true
         cell.accessibilityTraits = .staticText
-        cell.accessibilityValue = nil
         switch value.row {
         case .summary:
             content.textProperties.font = .preferredFont(forTextStyle: .headline)
             content.secondaryTextProperties.numberOfLines = 0
-            cell.accessoryView = trailingView(value.trailing)
         case .stage, .log:
             break // rendered by their own cells
         case let .outcome(target):
@@ -298,23 +299,23 @@ final class DistributionBuildController: TableController {
         cell.accessibilityValue = [value.secondaryText, value.trailing].compactMap { $0 }.joined(separator: ", ")
     }
 
-    @objc private dynamic func trailingView(_ text: String?) -> UIView {
+    @objc private dynamic func updateStepCount(_ text: String?, on cell: UITableViewCell) {
+        // A clock tick reconfigures this row without changing its step count.
+        if let label = cell.accessoryView as? UILabel {
+            guard label.text != text else { return }
+            label.text = text
+            label.sizeToFit()
+            return
+        }
         let label = UILabel()
         label.font = .monospacedDigitSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .regular)
         label.textColor = .secondaryLabel
         label.text = text
         label.sizeToFit()
-        return label
+        cell.accessoryView = label
     }
 
-    private static func formatDuration(_ seconds: TimeInterval) -> String {
-        if seconds < 60 {
-            return String(localized: "\(seconds.formatted(.number.precision(.fractionLength(1)))) s")
-        }
-        return Duration.seconds(seconds.rounded(.down)).formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
-    }
-
-    @objc private dynamic func updateRows() {
+    @objc private dynamic func updateRows(clockTick: Bool = false) {
         let now = Date()
         let stages = Stage.stages(for: method)
         var sections: [(Section, [RowContent])] = []
@@ -338,7 +339,7 @@ final class DistributionBuildController: TableController {
             let summary = RowContent(
                 row: .summary(target),
                 text: isIPA ? (configuration == .debug ? String(localized: "Debug") : String(localized: "Release")) : target.rawValue,
-                secondaryText: [status, result.map { Self.formatDuration($0.clock.elapsed(now: now)) }].compactMap(\.self).joined(separator: " · "),
+                secondaryText: [status, result.map { BuildWorkflowDuration.format($0.clock.elapsed(now: now)) }].compactMap(\.self).joined(separator: " · "),
                 trailing: "\(stepNumber) / \(stages.count)",
             )
             sections.append((.summary(target), [summary]))
@@ -370,7 +371,7 @@ final class DistributionBuildController: TableController {
                     row: .stage(target, step),
                     text: step.title,
                     secondaryText: detail,
-                    trailing: duration.map(Self.formatDuration) ?? "—",
+                    trailing: duration.map(BuildWorkflowDuration.format) ?? "—",
                     symbol: symbol,
                     expanded: expanded,
                 ))
@@ -390,7 +391,7 @@ final class DistributionBuildController: TableController {
             }
             if !rows.isEmpty { sections.append((.outcome(target), rows)) }
         }
-        dataSource.update(sections, reconfigure: true) { [weak self] in
+        dataSource.update(sections, reconfigure: true, animatingDifferences: clockTick ? false : nil) { [weak self] in
             self?.revealExpandedStep()
         }
     }
@@ -493,7 +494,7 @@ final class DistributionBuildController: TableController {
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
                 guard !Task.isCancelled, let self else { return }
-                updateRows()
+                updateRows(clockTick: true)
             }
         }
         updateNavigation()

@@ -56,6 +56,16 @@ struct BuildWorkflowLog {
     }
 }
 
+enum BuildWorkflowDuration {
+    static func format(_ seconds: TimeInterval) -> String {
+        let wholeSeconds = seconds.rounded(.down)
+        if wholeSeconds < 60 {
+            return String(localized: "\(wholeSeconds.formatted(.number.precision(.fractionLength(0)))) s")
+        }
+        return Duration.seconds(wholeSeconds).formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
+    }
+}
+
 /// Stage starts and ends are stamped by the task, not by delivery to UIKit.
 struct BuildWorkflowClock<Step: Hashable> {
     private(set) var current: Step

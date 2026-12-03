@@ -25,6 +25,12 @@ success.finish(at: time(7))
 precondition(success.duration(of: "verify", now: time(100)) == 3)
 precondition(success.duration(of: "ready", now: time(100)) == 0, "the final marker has no running time")
 
+for (duration, seconds) in [(0.9, 0), (12.8, 12), (59.9, 59)] {
+    precondition(BuildWorkflowDuration.format(duration) == String(localized: "\(seconds.formatted()) s"))
+}
+precondition(BuildWorkflowDuration.format(60) == Duration.seconds(60).formatted(.units(allowed: [.minutes, .seconds], width: .narrow)))
+precondition(BuildWorkflowDuration.format(61.9) == BuildWorkflowDuration.format(61))
+
 var log = BuildWorkflowLog()
 log.append("first\r\nsecond")
 log.append("main.m:42:9: error: undeclared identifier")

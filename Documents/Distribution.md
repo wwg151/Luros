@@ -4,7 +4,9 @@ Open a project's menu and choose **Distribute…**. Select **roothide**,
 **rootless**, or both, then tap **Build**. A `.deb` project runs a separate
 release build for each selected target, in order, with its own progress and
 result. The latest step expands automatically; tap a step to open or close its
-300-point scrollable log. Each step shows elapsed time. Long-press to select
+300-point scrollable log. Elapsed time is shown in whole seconds, or minutes
+and seconds from one minute onward. The step counter changes only when the
+build moves to a different step or starts a new attempt. Long-press to select
 and copy text; line numbers are not copied. Errors are red. Tap a red line
 number or **Next Error** to locate and highlight an error in the current log,
 without opening a source file. Scrolling up or selecting
