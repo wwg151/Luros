@@ -3,7 +3,14 @@
 Open a project's menu and choose **Distribute…**. Select **roothide**,
 **rootless**, or both, then tap **Build**. A `.deb` project runs a separate
 release build for each selected target, in order, with its own progress and
-result. The `…` menu has the Build Log. **Stop** cancels the active build and
+result. The latest step expands automatically; tap a step to open or close its
+300-point scrollable log. Each step shows elapsed time. Long-press to select
+and copy text; line numbers are not copied. Errors are red. Tap a red line
+number or **Next Error** to locate and highlight an error in the current log,
+without opening a source file. Scrolling up or selecting
+text pauses live following. **Back to Latest** resumes it. Inline logs show
+up to 2,000 lines per step; `…` ▸ **Share Full Log** shares the entire batch,
+including earlier attempts. **Stop** cancels the active build and
 leaves any remaining targets unstarted; **Retry** runs only the targets that
 have no successful package. **Distribute** shares one completed `.deb` at a
 time, or publishes the successful packages together. It does not install a

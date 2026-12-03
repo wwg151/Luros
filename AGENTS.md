@@ -4686,7 +4686,12 @@ same-version warning. `DistributionBuildController` sends a separate
 per target; Stop cancels the active build and does not start the next one,
 and Retry only starts targets without a successful artifact. Completed
 packages can be shared individually or published together from Distribute;
-`…` also offers the build log. The `.ipa` path still chooses Debug or
+`…` shares the complete transcript instead of pushing a log page. The
+workflow opens the latest step, with event-stamped elapsed times and a
+300-point selectable, numbered log for each step. Follow the tail until the
+reader scrolls back or selects text; Next Error and Back to Latest act inside
+the log. Its last 2,000 lines are a display window, not the shared transcript.
+The `.ipa` path still chooses Debug or
 Release. Each build uses the existing pipeline and its own artifact ID and
 dSYMs; the existing build retention policy applies (see
 `Documents/Distribution.md`).
