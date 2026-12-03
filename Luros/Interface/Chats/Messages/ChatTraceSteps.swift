@@ -4,8 +4,9 @@ import UIKit
 
 /// The steps behind a summary, drawn under it in the transcript: a thought
 /// as one line that opens into what the model said to itself
-/// (`ChatThoughtRow`), a call as one line that opens into what it was told
-/// and what it answered (`ChatToolCallRow`). aimini's chat unfolds a run
+/// (`ChatThoughtRow`), a call as a line that opens into what it was told
+/// and what it answered (`ChatToolCallRow`, its name and reason wrapping
+/// rather than being cut off). aimini's chat unfolds a run
 /// this way; the trace's own page (`TraceController`) is still there, on a
 /// long press, for a step read whole and copied.
 @MainActor
