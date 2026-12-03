@@ -409,9 +409,9 @@ final class GitStatusPage: UIViewController, GitPage {
                 let outcome = try await session.pullAndWait()
                 switch outcome {
                 case .upToDate:
-                    host?.gitShowToast(String(localized: "Already up to date"))
+                    host?.gitShowSuccess(String(localized: "Already up to date"))
                 case .fastForward:
-                    host?.gitShowToast(String(localized: "Pulled the remote's commits"))
+                    host?.gitShowSuccess(String(localized: "Pulled the remote's commits"))
                 case .merged:
                     host?.gitShowSuccess(String(localized: "Merged the remote's commits into this branch"))
                 case .conflict:
@@ -1272,7 +1272,7 @@ private final class GitFileCell: UITableViewCell {
             make.leading.equalToSuperview().offset(60)
             make.trailing.equalToSuperview()
             make.bottom.equalToSuperview()
-            make.height.equalTo(1 / UIScreen.main.scale)
+            make.height.equalTo(Hairline.length(for: self))
         }
         action.tintColor = GitTheme.onSurfaceVariant
         action.addAction(UIAction { [weak self] _ in self?.onAction?() }, for: .touchUpInside)
@@ -1418,7 +1418,7 @@ private final class GitDirCell: UITableViewCell {
             make.leading.equalToSuperview().offset(60)
             make.trailing.equalToSuperview()
             make.bottom.equalToSuperview()
-            make.height.equalTo(1 / UIScreen.main.scale)
+            make.height.equalTo(Hairline.length(for: self))
         }
     }
 

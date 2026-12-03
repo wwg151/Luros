@@ -179,26 +179,34 @@ public actor QuotaCoordinator {
                         now: now,
                     )
                 }
-                let isSubscription = QuotaPoolIdentity.isOAuthSubscription(account.provider) && !account.usesAPIKey
-                let stalenessInterval: TimeInterval = if !foreground {
-                    Self.backgroundInterval
-                } else if isSubscription {
-                    Self.foregroundSubscriptionInterval
-                } else {
-                    Self.foregroundOrdinaryInterval
-                }
-                let lastFetch = foreground
-                    ? (existing.lastForegroundFetchAt ?? existing.snapshot.updatedAt)
-                    : (existing.lastBackgroundFetchAt ?? existing.lastForegroundFetchAt ?? existing.snapshot.updatedAt)
-                if let lastFetch, now.timeIntervalSince(lastFetch) < stalenessInterval {
-                    // Staleness gate hit: never set nextAllowedAt (reserved for cooldown/circuit breaker).
-                    return projectedSnapshot(
-                        existing: existing,
-                        account: account,
-                        poolID: poolID,
-                        baseURL: baseURL,
-                        now: now,
-                    )
+                let hasQuotaFigures = !existing.snapshot.windows.isEmpty || !existing.snapshot.balances.isEmpty
+                // A passive header observation that only captured `plan_type`
+                // (no windows and no balances) must not block an active query.
+                let canUseStalenessGate = hasQuotaFigures
+                    || existing.lastForegroundFetchAt != nil
+                    || existing.snapshot.source != .passiveHeaders
+                if canUseStalenessGate {
+                    let isSubscription = QuotaPoolIdentity.isOAuthSubscription(account.provider) && !account.usesAPIKey
+                    let stalenessInterval: TimeInterval = if !foreground {
+                        Self.backgroundInterval
+                    } else if isSubscription {
+                        Self.foregroundSubscriptionInterval
+                    } else {
+                        Self.foregroundOrdinaryInterval
+                    }
+                    let lastFetch = foreground
+                        ? (existing.lastForegroundFetchAt ?? existing.snapshot.updatedAt)
+                        : (existing.lastBackgroundFetchAt ?? existing.lastForegroundFetchAt ?? existing.snapshot.updatedAt)
+                    if let lastFetch, now.timeIntervalSince(lastFetch) < stalenessInterval {
+                        // Staleness gate hit: never set nextAllowedAt (reserved for cooldown/circuit breaker).
+                        return projectedSnapshot(
+                            existing: existing,
+                            account: account,
+                            poolID: poolID,
+                            baseURL: baseURL,
+                            now: now,
+                        )
+                    }
                 }
             }
         }
@@ -337,6 +345,7 @@ public actor QuotaCoordinator {
                 store.storeRelayProbe(endpointKey: key, kind: probeKind, now: now)
             }
             var snap = result.snapshot
+            let emptyCodexRefresh = account.provider == .openAICodex && !account.usesAPIKey && snap.status == .error
             snap.nextAllowedAt = nil
             let activeManualDebounce = existing?.lastManualRefreshAt.flatMap { last -> Date? in
                 let until = last.addingTimeInterval(Self.manualDebounceInterval)
@@ -354,7 +363,11 @@ public actor QuotaCoordinator {
                 cooldownUntil: nil,
                 circuitBrokenUntil: nil,
             )
-            store.upsertPool(pool, secretToScrub: account.credentials.access)
+            store.upsertPool(
+                pool,
+                secretToScrub: account.credentials.access,
+                preserveUsageOnEmptyRefresh: emptyCodexRefresh,
+            )
             return store.pool(for: poolID)?.snapshot ?? snap
         } catch let error as QuotaAdapterError {
             if case .relayProbeExhausted = error, let endpointKey {

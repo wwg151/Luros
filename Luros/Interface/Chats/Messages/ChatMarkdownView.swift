@@ -85,8 +85,11 @@ final class ChatMarkdownView: MarkdownStreamView {
             text.deleteCharacters(in: NSRange(location: text.length - 1, length: 1))
         }
         // `colors.code` also colours a code block's plain text, so only the
-        // inline runs, set in the inline code font, take the halved colour.
-        let inlineCodeColor = Self.halved(theme.colors.code)
+        // inline runs, set in the inline code font, take a quieter semantic ink
+        // without halving opacity below WCAG AA contrast.
+        let inlineCodeColor = UIColor { traits in
+            traits.accessibilityContrast == .high ? .label : .secondaryLabel
+        }
         text.enumerateAttribute(.font, in: NSRange(location: 0, length: text.length)) { font, range, _ in
             guard let font = font as? UIFont, font == theme.fonts.codeInline else { return }
             text.addAttribute(.foregroundColor, value: inlineCodeColor, range: range)

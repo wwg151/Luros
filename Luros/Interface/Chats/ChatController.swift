@@ -149,6 +149,7 @@ final class ChatController: UIViewController {
         navigationItem.titleView = titleView
         navigationItem.largeTitleDisplayMode = .never
         let more = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: nil)
+        more.accessibilityLabel = String(localized: "More")
         more.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self, weak more] completion in
             guard let self, let more, let chat else { completion([]); return }
             ChatActions.menu(
@@ -302,6 +303,12 @@ final class ChatController: UIViewController {
             name: UIApplication.didBecomeActiveNotification,
             object: nil,
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(applyTransparencyPreferences),
+            name: UIAccessibility.reduceTransparencyStatusDidChangeNotification,
+            object: nil,
+        )
         updateModelSelection()
         view.addSubview(composer)
         composer.snp.makeConstraints { make in
@@ -326,23 +333,6 @@ final class ChatController: UIViewController {
         }
         addWelcome()
 
-        var latestConfiguration: UIButton.Configuration
-        if #available(iOS 26, *) {
-            latestConfiguration = .glass()
-        } else {
-            latestConfiguration = .plain()
-            latestConfiguration.background.customView = UIVisualEffectView(
-                effect: UIBlurEffect(style: .systemMaterial),
-            )
-        }
-        latestConfiguration.image = UIImage(systemName: "chevron.down")
-        latestConfiguration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
-            pointSize: 17,
-            weight: .semibold,
-        )
-        latestConfiguration.baseForegroundColor = .label
-        latestConfiguration.cornerStyle = .capsule
-        latestMessageButton.configuration = latestConfiguration
         latestMessageButton.accessibilityLabel = String(localized: "Scroll to latest message")
         latestMessageButton.isHidden = true
         latestMessageButton.alpha = 0
@@ -393,6 +383,42 @@ final class ChatController: UIViewController {
         view.addSubview(rulerVeil)
         view.bringSubviewToFront(messageRuler)
         view.accessibilityCustomRotors = [yourMessagesRotor()]
+        applyTransparencyPreferences()
+    }
+
+    private static func latestButtonConfiguration(reduceTransparency: Bool) -> UIButton.Configuration {
+        var latestConfiguration: UIButton.Configuration
+        if reduceTransparency {
+            latestConfiguration = .filled()
+            latestConfiguration.baseBackgroundColor = .secondarySystemGroupedBackground
+        } else if #available(iOS 26, *) {
+            latestConfiguration = .glass()
+        } else {
+            latestConfiguration = .plain()
+            latestConfiguration.background.customView = UIVisualEffectView(
+                effect: UIBlurEffect(style: .systemMaterial),
+            )
+        }
+        latestConfiguration.image = UIImage(systemName: "chevron.down")
+        latestConfiguration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
+            pointSize: 17,
+            weight: .semibold,
+        )
+        latestConfiguration.baseForegroundColor = .label
+        latestConfiguration.cornerStyle = .capsule
+        return latestConfiguration
+    }
+
+    @objc private dynamic func applyTransparencyPreferences() {
+        let reduceTransparency = UIAccessibility.isReduceTransparencyEnabled
+        latestMessageButton.configuration = Self.latestButtonConfiguration(reduceTransparency: reduceTransparency)
+        if reduceTransparency {
+            rulerVeil.effect = nil
+            rulerVeil.backgroundColor = UIColor.pageBackground.withAlphaComponent(0.92)
+        } else {
+            rulerVeil.backgroundColor = .clear
+            rulerVeil.effect = UIBlurEffect(style: .systemUltraThinMaterial)
+        }
     }
 
     private func replaceMessageList() {

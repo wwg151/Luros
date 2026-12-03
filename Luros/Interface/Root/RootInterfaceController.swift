@@ -196,7 +196,11 @@ final class RootInterfaceController: UIViewController {
                 restore(recent)
             } else {
                 restoredChat = true
-                if isDrawer || traitCollection.userInterfaceIdiom == .phone || opensChatAfterWelcome {
+                // With the sidebar beside the page an empty page is not a dead
+                // end, but the drawer opens over the page and needs a chat
+                // under it. Read from the layout, never from the device's
+                // idiom: an iPhone in landscape can be wide enough for both.
+                if isDrawer || opensChatAfterWelcome {
                     sidebar.startNewChat(picked: false)
                 }
             }

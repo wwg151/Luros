@@ -446,6 +446,7 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   `git` and `python3`, read only — a missing one is
   the user's package manager's, which the row opens at that package's page);
   `extensionList`, `projectCreate`, `projectCheck`, `projectRename`,
+  `projectConfigureObfuscation`,
   `projectDelete`; `buildStart`,
   `buildAttach`, `buildCancel`; `installPackage`, `removePackage`,
   `installationList`, `respring`, `approvalDigestState`;

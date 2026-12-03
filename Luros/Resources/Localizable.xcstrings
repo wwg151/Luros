@@ -1,6 +1,1395 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "A Settings pane with an icon, a switch and a text field, package-specific preferences and change notifications.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لوحة إعدادات تحتوي على أيقونة ومفتاح تبديل وحقل نصي وتفضيلات خاصة بالحزمة وإشعارات التغيير."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Einstellungsbereich mit Symbol, Schalter und Textfeld, paketspezifischen Einstellungen und Änderungsbenachrichtigungen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un panel de Ajustes con icono, interruptor y campo de texto, preferencias del paquete y notificaciones de cambios."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un panneau Réglages avec icône, interrupteur et champ de texte, préférences propres au paquet et notifications de changement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un pannello Impostazioni con icona, interruttore e campo di testo, preferenze del pacchetto e notifiche di modifica."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコン、スイッチ、テキストフィールド、パッケージ固有の設定と変更通知を備えた「設定」パネルです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아이콘, 스위치, 텍스트 필드, 패키지별 환경설정 및 변경 알림이 포함된 설정 패널입니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um painel de Ajustes com ícone, chave e campo de texto, preferências do pacote e notificações de alteração."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Панель «Настройки» со значком, переключателем, текстовым полем, параметрами пакета и уведомлениями об изменениях."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bảng Cài đặt gồm biểu tượng, công tắc, ô nhập văn bản, tùy chọn riêng của gói và thông báo thay đổi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统“设置”面板模板，含图标、开关、输入框及偏好变更通知。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系統「設定」面板範本，含圖示、開關、輸入框與偏好變更通知。"
+          }
+        }
+      }
+    },
+"Protection Options": {
+  "localizations": {
+    "en": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Protection Options"
+      }
+    },
+    "ar": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "خيارات الحماية"
+      }
+    },
+    "de": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Schutzoptionen"
+      }
+    },
+    "es": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Opciones de protección"
+      }
+    },
+    "fr": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Options de protection"
+      }
+    },
+    "it": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Opzioni di protezione"
+      }
+    },
+    "ja": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "保護オプション"
+      }
+    },
+    "ko": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "보호 옵션"
+      }
+    },
+    "pt-BR": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Opções de proteção"
+      }
+    },
+    "ru": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Параметры защиты"
+      }
+    },
+    "vi": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Tùy chọn bảo vệ"
+      }
+    },
+    "zh-Hans": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "保护选项"
+      }
+    },
+    "zh-Hant": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "保護選項"
+      }
+    }
+  }
+},
+"Enable All Options": {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Enable All Options"
+            }
+          },
+          "ar": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "تفعيل كل الخيارات"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Alle Optionen aktivieren"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Activar todas las opciones"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Activer toutes les options"
+            }
+          },
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Attiva tutte le opzioni"
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "すべてのオプションを有効にする"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "모든 옵션 활성화"
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ativar todas as opções"
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Включить все параметры"
+            }
+          },
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Bật tất cả tùy chọn"
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "开启全部选项"
+            }
+          },
+          "zh-Hant": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "開啟全部選項"
+            }
+          }
+        }
+      },
+"String Encryption": {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "String Encryption"
+            }
+          },
+          "ar": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "تشفير السلاسل النصية"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Zeichenkettenverschlüsselung"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Cifrado de cadenas"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Chiffrement des chaînes"
+            }
+          },
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Crittografia delle stringhe"
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "文字列の暗号化"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "문자열 암호화"
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Criptografia de strings"
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Шифрование строк"
+            }
+          },
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Mã hóa chuỗi"
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "字符串加密"
+            }
+          },
+          "zh-Hant": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "字串加密"
+            }
+          }
+        }
+      },
+"Opaque Branches": {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Opaque Branches"
+            }
+          },
+          "ar": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "فروع مبهمة"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Undurchsichtige Verzweigungen"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ramas opacas"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Branches opaques"
+            }
+          },
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Diramazioni opache"
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "不透明分岐"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "불투명 분기"
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Desvios opacos"
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Непрозрачные ветвления"
+            }
+          },
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Nhánh mờ"
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "虚假控制流"
+            }
+          },
+          "zh-Hant": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "虛假控制流"
+            }
+          }
+        }
+      },
+"Instruction Substitution": {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Instruction Substitution"
+            }
+          },
+          "ar": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "استبدال التعليمات"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Befehlsersetzung"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Sustitución de instrucciones"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Substitution d’instructions"
+            }
+          },
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Sostituzione delle istruzioni"
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "命令の置換"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "명령어 치환"
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Substituição de instruções"
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Замена инструкций"
+            }
+          },
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Thay thế lệnh"
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "指令替换"
+            }
+          },
+          "zh-Hant": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "指令替換"
+            }
+          }
+        }
+      },
+"Rename Objective-C Symbols": {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Rename Objective-C Symbols"
+            }
+          },
+          "ar": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "إعادة تسمية رموز Objective-C"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Objective-C-Symbole umbenennen"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Cambiar nombres de símbolos Objective-C"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Renommer les symboles Objective-C"
+            }
+          },
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Rinomina i simboli Objective-C"
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Objective-C シンボルの変更"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Objective-C 기호 이름 변경"
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Renomear símbolos Objective-C"
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Переименование символов Objective-C"
+            }
+          },
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Đổi tên ký hiệu Objective-C"
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "重命名 Objective-C 符号"
+            }
+          },
+          "zh-Hant": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "重新命名 Objective-C 符號"
+            }
+          }
+        }
+      },
+"Strip Unused Code": {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Strip Unused Code"
+            }
+          },
+          "ar": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "إزالة الشيفرة غير المستخدمة"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ungenutzten Code entfernen"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Eliminar código sin usar"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Supprimer le code inutilisé"
+            }
+          },
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Rimuovi il codice inutilizzato"
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "未使用コードの削除"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "사용하지 않는 코드 제거"
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Remover código não usado"
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Удаление неиспользуемого кода"
+            }
+          },
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Loại bỏ mã không dùng"
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "去除未使用代码"
+            }
+          },
+          "zh-Hant": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "移除未使用程式碼"
+            }
+          }
+        }
+      },
+"Strip All Symbols": {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Strip All Symbols"
+            }
+          },
+          "ar": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "إزالة كل الرموز"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Alle Symbole entfernen"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Eliminar todos los símbolos"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Supprimer tous les symboles"
+            }
+          },
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Rimuovi tutti i simboli"
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "すべてのシンボルを削除"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "모든 기호 제거"
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Remover todos os símbolos"
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Удалить все символы"
+            }
+          },
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Loại bỏ tất cả ký hiệu"
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "剥离全部符号"
+            }
+          },
+          "zh-Hant": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "剝離全部符號"
+            }
+          }
+        }
+      },
+"Hide Inline Symbols": {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Hide Inline Symbols"
+            }
+          },
+          "ar": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "إخفاء الرموز المضمّنة"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Inline-Symbole verbergen"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ocultar símbolos insertados"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Masquer les symboles intégrés"
+            }
+          },
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Nascondi i simboli inline"
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "インラインシンボルを隠す"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "인라인 기호 숨기기"
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ocultar símbolos embutidos"
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Скрыть встроенные символы"
+            }
+          },
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ẩn ký hiệu nội tuyến"
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "隐藏内联符号"
+            }
+          },
+          "zh-Hant": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "隱藏內嵌符號"
+            }
+          }
+        }
+      },
+"obfusheader.h Macros": {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "obfusheader.h Macros"
+            }
+          },
+          "ar": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "وحدات ماكرو obfusheader.h"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "obfusheader.h-Makros"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Macros de obfusheader.h"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Macros obfusheader.h"
+            }
+          },
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Macro di obfusheader.h"
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "obfusheader.h マクロ"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "obfusheader.h 매크로"
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Macros do obfusheader.h"
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Макросы obfusheader.h"
+            }
+          },
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Macro obfusheader.h"
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "obfusheader.h 宏"
+            }
+          },
+          "zh-Hant": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "obfusheader.h 巨集"
+            }
+          }
+        }
+      },
+"Hide Swift Type Names": {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Hide Swift Type Names"
+            }
+          },
+          "ar": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "إخفاء أسماء أنواع Swift"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Swift-Typnamen verbergen"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ocultar nombres de tipos Swift"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Masquer les noms de types Swift"
+            }
+          },
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Nascondi i nomi dei tipi Swift"
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Swift 型名を隠す"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Swift 타입 이름 숨기기"
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ocultar nomes de tipos Swift"
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Скрыть имена типов Swift"
+            }
+          },
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ẩn tên kiểu Swift"
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "隐藏 Swift 类型名"
+            }
+          },
+          "zh-Hant": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "隱藏 Swift 型別名稱"
+            }
+          }
+        }
+      },
+"Turns on every option this project can use.": {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Turns on every option this project can use."
+            }
+          },
+          "ar": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "يفعّل كل خيار يستطيع هذا المشروع استخدامه."
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Aktiviert jede Option, die dieses Projekt nutzen kann."
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Activa todas las opciones que este proyecto pueda usar."
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Active toutes les options que ce projet peut utiliser."
+            }
+          },
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Attiva tutte le opzioni che questo progetto può usare."
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "このプロジェクトが使えるオプションをすべて有効にします。"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "이 프로젝트가 사용할 수 있는 모든 옵션을 켭니다."
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ativa todas as opções que este projeto puder usar."
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Включает все параметры, доступные этому проекту."
+            }
+          },
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Bật mọi tùy chọn mà dự án này dùng được."
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "开启本项目能用到的全部选项。"
+            }
+          },
+          "zh-Hant": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "開啟本專案能用到的全部選項。"
+            }
+          }
+        }
+      },
+"These options are written to the configuration this page builds, and the project’s build reads them. One the project cannot use is skipped.": {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "These options are written to the configuration this page builds, and the project’s build reads them. One the project cannot use is skipped."
+            }
+          },
+          "ar": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "تُكتب هذه الخيارات في التهيئة التي تبنيها هذه الصفحة، ويقرأها بناء المشروع. ويُتخطّى الخيار الذي لا يستطيع المشروع استخدامه."
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Diese Optionen werden in der Konfiguration gespeichert, die diese Seite baut, und der Build des Projekts liest sie. Eine Option, die das Projekt nicht nutzen kann, wird übersprungen."
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Estas opciones se guardan en la configuración que compila esta página y las lee la compilación del proyecto. Se omite la que el proyecto no pueda usar."
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ces options sont écrites dans la configuration que construit cette page, et la compilation du projet les lit. Celle que le projet ne peut pas utiliser est ignorée."
+            }
+          },
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Queste opzioni vengono scritte nella configurazione compilata da questa pagina e la build del progetto le legge. Quella che il progetto non può usare viene saltata."
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "これらのオプションはこのページがビルドする構成に書き込まれ、プロジェクトのビルドがそれを読みます。プロジェクトが使えないオプションは省略されます。"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "이 옵션은 이 페이지가 빌드하는 구성에 기록되며 프로젝트의 빌드가 이를 읽습니다. 프로젝트가 사용할 수 없는 옵션은 건너뜁니다."
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Estas opções são gravadas na configuração que esta página compila, e a compilação do projeto as lê. A que o projeto não puder usar é ignorada."
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Эти параметры записываются в конфигурацию, которую собирает эта страница, и сборка проекта их читает. Недоступный проекту параметр пропускается."
+            }
+          },
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Các tùy chọn này được ghi vào cấu hình mà trang này biên dịch và bản dựng của dự án đọc chúng. Tùy chọn mà dự án không dùng được sẽ bị bỏ qua."
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "这些选项写入本页所构建的配置，项目的构建会读取它们；项目用不上的选项会被跳过。"
+            }
+          },
+          "zh-Hant": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "這些選項寫入本頁所建置的設定，專案的建置會讀取它們；專案用不上的選項會被略過。"
+            }
+          }
+        }
+      },
+"Unable to Read Protection": {
+  "localizations": {
+    "en": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Unable to Read Protection"
+      }
+    },
+    "ar": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "تعذّر قراءة الحماية"
+      }
+    },
+    "de": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Schutz kann nicht gelesen werden"
+      }
+    },
+    "es": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "No se pudo leer la protección"
+      }
+    },
+    "fr": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Impossible de lire la protection"
+      }
+    },
+    "it": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Impossibile leggere la protezione"
+      }
+    },
+    "ja": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "保護設定を読み込めません"
+      }
+    },
+    "ko": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "보호 설정을 읽을 수 없음"
+      }
+    },
+    "pt-BR": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Não foi possível ler a proteção"
+      }
+    },
+    "ru": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Не удалось прочитать защиту"
+      }
+    },
+    "vi": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "Không đọc được cấu hình bảo vệ"
+      }
+    },
+    "zh-Hans": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "无法读取保护"
+      }
+    },
+    "zh-Hant": {
+      "stringUnit": {
+        "state": "translated",
+        "value": "無法讀取保護"
+      }
+    }
+  }
+},
+    "Protection": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protection"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحماية"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schutz"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protección"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protection"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protezione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保護"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보호"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proteção"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Защита"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bảo vệ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保护"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保護"
+          }
+        }
+      }
+    },
+    "Unable to Change Protection": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to Change Protection"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تغيير الحماية"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schutz kann nicht geändert werden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo cambiar la protección"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de modifier la protection"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile modificare la protezione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保護設定を変更できません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보호 설정을 변경할 수 없음"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível alterar a proteção"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось изменить защиту"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể thay đổi bảo vệ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法更改保护"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法更改保護"
+          }
+        }
+      }
+    },
     "%@\n\nDownload: %@\nA compatible iOS SDK is downloaded automatically when needed.": {
       "extractionState": "manual",
       "localizations": {
@@ -5311,7 +6700,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "支持 --version 和 --help 的 C 程序，向参数打招呼，并以 sysexits 退出码退出。"
+            "value": "C 语言命令行程序模板，含 --version、--help 及标准退出码。"
           }
         },
         "zh-Hant": {
@@ -5476,7 +6865,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "基于 Foundation 的命令行工具，带问候语、--version、--help、标准 sysexits 退出码，并输出 iOS 版本。"
+            "value": "基于 Foundation 的命令行工具，含参数解析、标准退出码与 iOS 版本输出。"
           }
         },
         "zh-Hant": {
@@ -6048,7 +7437,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "注入 SpringBoard 的 dylib，挂钩 -[SpringBoard applicationDidFinishLaunching:]，并在加载时写入日志。"
+            "value": "注入 SpringBoard 的动态库，演示 Hook 启动方法并输出加载日志。"
           }
         },
         "zh-Hant": {
@@ -8132,7 +9521,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用 Swift 编写的单屏 UIKit App。需要已安装并通过验证的 Swift 工具链组件。"
+            "value": "基于 Swift 的单页面 UIKit 应用，需先安装并验证 Swift 工具链。"
           }
         },
         "zh-Hant": {
@@ -8215,7 +9604,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "单屏 UIKit App，支持场景，会清理保存的界面状态，并带有在容器外运行所需的权限。"
+            "value": "单页面 UIKit 应用，内置 Scene 生命周期与越狱环境运行权限。"
           }
         },
         "zh-Hant": {
@@ -12692,7 +14081,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "空白工作区，无需 SDK 或工具链。"
+            "value": "空白工作区，无需配置 SDK 或工具链。"
           }
         },
         "zh-Hant": {
@@ -44529,7 +45918,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请输入 HTTPS 地址，例如 https://github.com/owner/repository，地址中不要带用户名或令牌。令牌请保存在“设置 ▸ Git”中。"
+            "value": "请输入 HTTPS 仓库地址（如 https://github.com/owner/repository），请勿包含用户名或令牌；凭据请保存在“设置 ▸ Git”中。"
           }
         },
         "zh-Hant": {
@@ -62845,7 +64234,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "留空则暂用框中显示的名字，智能体了解你要做什么之后会为项目命名。"
+            "value": "留空将暂用默认名称，后续智能体会根据项目内容自动命名。"
           }
         },
         "zh-Hant": {
@@ -83662,7 +85051,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可选。智能体会把这个仓库导入新项目，并弄清楚如何构建它。"
+            "value": "选填。创建后由智能体导入仓库并分析构建方式。"
           }
         },
         "zh-Hant": {
@@ -84139,7 +85528,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "输出"
+            "value": "输出格式"
           }
         },
         "zh-Hant": {
@@ -121690,7 +123079,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "构建会生成 .deb 软件包，由包管理器安装到越狱设备上。"
+            "value": "构建为 .deb 软件包，可通过包管理器安装到越狱设备。"
           }
         },
         "zh-Hant": {
@@ -121773,7 +123162,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "构建会生成一个最简 iOS 应用的 .ipa。可安装到本机，或在「分发…」中导出，为另一台设备签名。"
+            "value": "构建为独立的 .ipa 应用包，可直接安装到本机，或在“分发…”中导出.ipa以供您分发。"
           }
         },
         "zh-Hant": {
@@ -161807,6 +163196,160 @@
           "stringUnit": {
             "state": "translated",
             "value": "and %lld more"
+          }
+        }
+      }
+    },
+    "No Usage Data Reported": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم الإبلاغ عن بيانات استخدام"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Nutzungsdaten gemeldet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin datos de uso"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune donnée d’utilisation"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun dato di utilizzo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用量データなし"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보고된 사용량 데이터 없음"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum dado de uso informado"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет данных об использовании"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không có dữ liệu sử dụng"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未返回额度数据"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未回傳額度資料"
+          }
+        }
+      }
+    },
+    "This plan did not report any active usage windows or credit balances.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تُبلغ هذه الخطة عن أي نوافذ استخدام نشطة أو أرصدة متاحة."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für diesen Tarif wurden keine aktiven Nutzungsfenster oder Guthaben gemeldet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este plan no devolvió ventanas de uso activas ni saldos de créditos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce forfait n’a renvoyé aucune fenêtre d’utilisation active ni aucun solde de crédits."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo piano non ha restituito finestre di utilizzo attive né saldi di crediti."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプランでは有効な使用量ウィンドウやクレジット残高が返されませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 요금제는 활성 사용량 기간이나 크레딧 잔액을 반환하지 않았습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este plano não informou janelas de uso ativas nem saldos de créditos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для этого тарифа не переданы активные окна использования или остатки кредитов."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gói này không trả về khung sử dụng đang hoạt động hoặc số dư tín dụng nào."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前套餐未返回有效的用量窗口或积分余额。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前方案未回傳有效的用量視窗或點數餘額。"
           }
         }
       }

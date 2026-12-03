@@ -10,7 +10,7 @@ final class ProjectDistributionController: TableController {
     }
 
     private enum Row: Hashable {
-        case project, package(String), publish, icon, target(BuildBootstrap), configuration(BuildConfiguration), unavailable
+        case project, obfuscation(BuildConfiguration), package(String), publish, icon, target(BuildBootstrap), configuration(BuildConfiguration), unavailable
     }
 
     private struct RowContent: Equatable {
@@ -139,6 +139,11 @@ final class ProjectDistributionController: TableController {
         case let .configuration(configuration):
             selectedConfiguration = configuration
             updateRows()
+        case let .obfuscation(configuration):
+            navigationController?.pushViewController(
+                ProjectObfuscationController(projectName: projectName, configuration: configuration),
+                animated: true,
+            )
         default:
             break
         }
@@ -186,6 +191,11 @@ final class ProjectDistributionController: TableController {
             cell.accessoryType = value.selected ? .checkmark : .none
             cell.selectionStyle = .default
             cell.accessibilityTraits = value.selected ? [.button, .selected] : .button
+        case .obfuscation:
+            content.image = UIImage(systemName: value.selected ? "lock.shield.fill" : "lock.shield")
+            content.imageProperties.tintColor = value.selected ? .tintColor : .tertiaryLabel
+            cell.selectionStyle = value.enabled ? .default : .none
+            cell.accessibilityTraits = value.enabled ? .button : [.button, .notEnabled]
         case .unavailable:
             content.textProperties.numberOfLines = 0
             content.textProperties.color = .secondaryLabel
@@ -213,6 +223,20 @@ final class ProjectDistributionController: TableController {
         var projectRows = [RowContent(row: .project, text: String(localized: "Project"), secondaryText: displayName ?? projectName)]
         if let message = loadFailure ?? project?.method.blocker {
             projectRows.append(RowContent(row: .unavailable, text: message))
+        }
+        if let project, project.method == .description {
+            let configuration: BuildConfiguration = project.isIPA ? selectedConfiguration : .release
+            let isOn = project.obfuscation[configuration.rawValue] ?? false
+            let state = isOn ? String(localized: "On") : String(localized: "Off")
+            let title = String(localized: "Protection")
+            projectRows.append(RowContent(
+                row: .obfuscation(configuration),
+                text: title,
+                secondaryText: state,
+                spokenText: title,
+                spokenValue: state,
+                selected: isOn,
+            ))
         }
         var sections: [(Section, [RowContent])] = [(.project, projectRows)]
         if !packages.isEmpty {
@@ -412,6 +436,12 @@ enum DistributionProject {
         var package: (id: String, version: String)?
         var packageID: String?
         var isIPA: Bool
+        /// Per configuration, whether its `obfuscation` asks for anything.
+        var obfuscation: [String: Bool]
+        /// Per configuration, each option's state by the name it has in
+        /// `obfuscation`: `swiftReflection` is on when it names anything but
+        /// `full`, every other option is on when it is true.
+        var obfuscationMembers: [String: [String: Bool]]
     }
 
     /// Reads the icon without fetching a repository or waiting for a build
@@ -427,6 +457,12 @@ enum DistributionProject {
         guard let packageID, !Task.isCancelled else { return nil }
         return await Task.detached { DistributionIconFile.read(projectName: name, packageID: packageID) }.value
     }
+    /// The options the obfuscation page lists, by their name in `obfuscation`.
+    static let obfuscationOptionNames = [
+        "stringEncryption", "bogusControlFlow", "instructionSubstitution",
+        "autoObjCRename", "deadStrip", "stripAll", "hideInlines",
+        "cxxObfusheader", "swiftReflection",
+    ]
 
     static func resolve(named name: String) async throws -> Manifest {
         try await Task.detached { () throws -> Manifest in
@@ -450,12 +486,36 @@ enum DistributionProject {
             } else {
                 package = nil
             }
+            var obfuscation: [String: Bool] = [:]
+            var obfuscationMembers: [String: [String: Bool]] = [:]
+            for (name, config): (String, BuildConfiguration) in [("Debug", .debug), ("Release", .release)] {
+                guard case let .object(members)? = value["configurations"]?[name]?["obfuscation"] else { continue }
+                var options: [String: Bool] = [:]
+                for option in obfuscationOptionNames {
+                    options[option] = option == "swiftReflection"
+                        ? ((members[option]?.stringValue).map { $0 != "full" } ?? false)
+                        : members[option]?.boolValue == true
+                }
+                obfuscationMembers[config.rawValue] = options
+                let hasPlugin: (String) -> Bool = { key in
+                    if case let .array(items)? = members[key] {
+                        return !items.isEmpty
+                    }
+                    return false
+                }
+                obfuscation[config.rawValue] = options.values.contains(true)
+                    || members["objcHeaderMap"]?.stringValue != nil
+                    || hasPlugin("clangPassPlugins")
+                    || hasPlugin("swiftPassPlugins")
+            }
             return Manifest(
                 id: id,
                 method: method,
                 package: package,
                 packageID: packageID,
                 isIPA: value["package"]?["format"]?.stringValue == BuildArtifact.ipaFormat,
+                obfuscation: obfuscation,
+                obfuscationMembers: obfuscationMembers,
             )
         }.value
     }

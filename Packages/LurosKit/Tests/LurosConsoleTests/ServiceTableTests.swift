@@ -69,6 +69,10 @@ final class ServiceTableTests: XCTestCase {
             return Row(reply: ProjectCheckResponse(passed: true)) { _ = try await $0.projectCheck(projectID: "p") }
         case .projectRename:
             return Row(reply: ProjectRenameResponse(projectID: "p", displayName: "Hello", changed: true)) { _ = try await $0.projectRename(.init(projectID: "p", displayName: "Hello")) }
+        case .projectConfigureObfuscation:
+            return Row(reply: ProjectConfigureObfuscationResponse(projectID: "p", configuration: .release, enabled: true)) {
+                _ = try await $0.projectConfigureObfuscation(.init(projectID: "p", configuration: .release, enabled: true))
+            }
         case .projectDelete:
             return Row(reply: ProjectDeleteResponse(projectID: "p", projectName: "Hello")) { _ = try await $0.projectDelete(.init(projectID: "p")) }
         case .buildStart:

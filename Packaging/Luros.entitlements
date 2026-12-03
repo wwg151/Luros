@@ -37,11 +37,11 @@
 	as the app, names the same id.
 
 	iCloud Drive (`~/Library/Mobile Documents`, `~/Library/CloudStorage`) is
-	a separate vault and is deliberately not opened here. An app that goes
-	there adds the storage classes `CloudDocsDB`, `CloudKit`,
-	`MobileDocuments`, `ciconia` and `iCloudDrive`, on the app and the daemon
-	both; SKILL.md says why the `exception.files.*` path keys are not part of
-	that set.
+	a separate vault opened here via the five private storage classes
+	`CloudDocsDB`, `CloudKit`, `MobileDocuments`, `ciconia` and `iCloudDrive`,
+	on the app, daemon and agent worker so Luros can directly read and import
+	iCloud Drive files without requiring an Apple Developer provisioning
+	profile.
 
 	`com.apple.CommCenter.fine-grained` (`spi`, `data-allowed-write`) lets
 	the app read and open its own Wi-Fi and cellular data policy at launch
@@ -148,6 +148,16 @@
 	<key>com.apple.private.security.storage.AppBundles</key>
 	<true/>
 	<key>com.apple.private.security.storage.AppDataContainers</key>
+	<true/>
+	<key>com.apple.private.security.storage.CloudDocsDB</key>
+	<true/>
+	<key>com.apple.private.security.storage.CloudKit</key>
+	<true/>
+	<key>com.apple.private.security.storage.MobileDocuments</key>
+	<true/>
+	<key>com.apple.private.security.storage.ciconia</key>
+	<true/>
+	<key>com.apple.private.security.storage.iCloudDrive</key>
 	<true/>
 	<key>com.apple.private.usernotifications.bundle-identifiers</key>
 	<array>

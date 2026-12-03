@@ -31,6 +31,9 @@ public enum AppOperation: String, Codable, CaseIterable, Sendable {
     case projectCreate
     case projectCheck
     case projectRename
+    /// The Distribute page's obfuscation quick switch: writes or removes the
+    /// preset members of `configurations.<configuration>.obfuscation`.
+    case projectConfigureObfuscation
     case projectDelete
 
     case buildStart
@@ -209,7 +212,7 @@ public enum AppOperation: String, Codable, CaseIterable, Sendable {
         case .toolchainStatus, .toolchainCatalog, .toolchainSetup, .toolchainRemove, .toolchainSelfTest, .toolchainSetDefault: .toolchain
         case .sdkList, .sdkImport, .sdkRemove: .sdk
         case .environmentAttach, .environmentCancel, .developmentTools: .environment
-        case .extensionList, .projectCreate, .projectCheck, .projectRename, .projectDelete: .project
+        case .extensionList, .projectCreate, .projectCheck, .projectRename, .projectConfigureObfuscation, .projectDelete: .project
         case .buildStart, .buildAttach, .buildCancel: .build
         case .installPackage, .removePackage, .installationList, .applicationList, .applicationRemove,
              .respring, .approvalDigestState: .install
@@ -268,6 +271,7 @@ public enum AppOperation: String, Codable, CaseIterable, Sendable {
         case .projectCreate: ProjectCreateRequest.self
         case .projectCheck: ProjectCheckRequest.self
         case .projectRename: ProjectRenameRequest.self
+        case .projectConfigureObfuscation: ProjectConfigureObfuscationRequest.self
         case .projectDelete: ProjectDeleteRequest.self
         case .buildStart: BuildStartRequest.self
         case .buildAttach: BuildAttachRequest.self

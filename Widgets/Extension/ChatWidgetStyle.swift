@@ -4,9 +4,11 @@ import SwiftUI
 /// plain white or black ground, each with a variant for light and for dark.
 struct WidgetTheme {
     let isDark: Bool
+    let isTinted: Bool
 
-    init(_ colorScheme: ColorScheme) {
+    init(_ colorScheme: ColorScheme, tinted: Bool = false) {
         isDark = colorScheme == .dark
+        isTinted = tinted
     }
 
     /// The island is black in both appearances.
@@ -17,7 +19,15 @@ struct WidgetTheme {
     }
 
     var ink: Color {
-        isDark ? .white : Color(hex: 0x111111)
+        if isTinted { return .primary }
+        return isDark ? .white : Color(hex: 0x111111)
+    }
+
+    /// Text that is not the point. At 62% of the ink it still clears 4.5:1 on
+    /// the ground in both appearances, where half of it did not in the light.
+    var secondaryInk: Color {
+        if isTinted { return .secondary }
+        return ink.opacity(0.62)
     }
 
     var braces: Color {
@@ -36,8 +46,10 @@ struct WidgetTheme {
         isDark ? Color(hex: 0xFF6161) : Color(hex: 0xD03A33)
     }
 
+    /// The idle dot: quiet, but visible on both grounds — at 24% of black it
+    /// all but vanished on white.
     var idle: Color {
-        isDark ? Color.white.opacity(0.32) : Color.black.opacity(0.24)
+        isDark ? Color.white.opacity(0.45) : Color.black.opacity(0.45)
     }
 
     func color(for status: ChatWidgetSnapshot.Chat.Status) -> Color {
