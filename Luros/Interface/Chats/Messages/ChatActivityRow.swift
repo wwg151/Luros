@@ -170,9 +170,10 @@ final class ChatActivityRow: ListRowView {
         // They are the last item: give them the remaining space rather than
         // fitting a second copy of the whole stack on the display path.
         let hasSteps = !expansion.isHidden && expansion.hasSteps
+        let bannerHeight = Self.bannerHeight(for: message, width: textWidth)
         let layout = ChatActivityLayout(
             source: sourceHeight, title: titleHeight,
-            banner: bannerView.isHidden ? 0 : ToolCallBannerView.height, steps: hasSteps ? 1 : 0,
+            banner: bannerView.isHidden ? 0 : bannerHeight, steps: hasSteps ? 1 : 0,
             top: message.activityJoinsPrevious ? 0 : insets.top, bottom: insets.bottom,
         )
         sourceLabel.font = .preferredFont(forTextStyle: .caption1)
@@ -185,7 +186,7 @@ final class ChatActivityRow: ListRowView {
             let padding = ChatMessageRow.horizontalPadding
             bannerView.frame = CGRect(
                 x: insets.left - padding, y: layout.bannerY,
-                width: textWidth + padding * 2, height: ToolCallBannerView.height,
+                width: textWidth + padding * 2, height: bannerHeight,
             )
             bannerView.groundBleed = UIEdgeInsets(
                 top: 0,
@@ -198,6 +199,14 @@ final class ChatActivityRow: ListRowView {
         expansion.frame = expansion.isHidden ? .zero : CGRect(
             x: insets.left, y: layout.stepsY, width: textWidth, height: stepsHeight,
         )
+    }
+
+    /// The activity line's height for what `message` will draw there: one
+    /// line's worth, or more where a reason wraps. `width` is the reading
+    /// width, before the banner's ground bleeds past it.
+    private static func bannerHeight(for message: ChatMessage, width: CGFloat) -> CGFloat {
+        guard let content = ChatActivityContent.line(message) else { return 0 }
+        return ToolCallBannerView.height(for: content, width: width + ChatMessageRow.horizontalPadding * 2)
     }
 
     /// Across the title's first line, drawn at its trailing end; the title
@@ -293,7 +302,7 @@ final class ChatActivityRow: ListRowView {
         return ChatActivityLayout(
             source: sourceHeight(ChatActivityContent.source(message), width: width),
             title: titleHeight(for: message, width: width),
-            banner: ChatActivityContent.line(message) == nil ? 0 : ToolCallBannerView.height,
+            banner: bannerHeight(for: message, width: width),
             steps: message.foldsProcessSteps ? 0 : ChatTraceSteps.height(for: message, width: width),
             top: message.activityJoinsPrevious ? 0 : insets.top, bottom: insets.bottom,
         ).height
