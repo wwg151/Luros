@@ -917,6 +917,8 @@ actor EventRelay {
                 payload["title"] = .string(title)
             }
             return [(AgentNoticeRules.eventKind, .object(payload))]
+        case let .pluginCard(card):
+            return [("pluginCard", (try? LurosCore.JSONValue(encoding: card)) ?? .null)]
         case let .runModeChanged(runMode, reason):
             return [("runModeChanged", .object([
                 "mode": .string(runMode.rawValue),

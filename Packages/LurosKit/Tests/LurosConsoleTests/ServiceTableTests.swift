@@ -452,6 +452,18 @@ final class ServiceTableTests: XCTestCase {
             return Row(reply: StoragePurgeResponse(reclaimed: 1, purged: [.temporary])) {
                 _ = try await $0.storagePurge([.temporary])
             }
+        case .pluginHostEnsure:
+            return Row(reply: PluginHostStatusResponse(running: true, pid: 100, socketPath: PluginPaths.socketPath())) {
+                _ = try await $0.pluginHostEnsure(forceStart: true)
+            }
+        case .pluginHostRestart:
+            return Row(reply: PluginHostStatusResponse(running: true, pid: 101, socketPath: PluginPaths.socketPath())) {
+                _ = try await $0.pluginHostRestart()
+            }
+        case .pluginHostStatus:
+            return Row(reply: PluginHostStatusResponse(running: true, pid: 101, socketPath: PluginPaths.socketPath())) {
+                _ = try await $0.pluginHostStatus()
+            }
         }
     }
 

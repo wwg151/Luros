@@ -13,12 +13,14 @@ enum SettingsGlyph {
     // MARK: Settings' own pages
 
     case preferences
+    case desktopPet
     case modelProviders
     case defaultModels
     case permissionMode
     case promptInjection
     case memories
     case skills
+    case plugins
     case toolchains
     case sdks
     case developmentTools
@@ -94,12 +96,14 @@ enum SettingsGlyph {
     var image: UIImage? {
         switch self {
         case .preferences: UIImage(systemName: "slider.horizontal.3", withConfiguration: Self.configuration)
+        case .desktopPet: UIImage(systemName: "pawprint", withConfiguration: Self.configuration)
         case .modelProviders: UIImage(systemName: "person.2", withConfiguration: Self.configuration)
         case .defaultModels: UIImage(systemName: "star", withConfiguration: Self.configuration)
         case .permissionMode: UIImage(systemName: "lock.shield", withConfiguration: Self.configuration)
         case .promptInjection: UIImage(systemName: "text.quote", withConfiguration: Self.configuration)
         case .memories: UIImage(systemName: "brain.head.profile", withConfiguration: Self.configuration)
         case .skills: UIImage(systemName: "puzzlepiece.extension", withConfiguration: Self.configuration)
+        case .plugins: UIImage(systemName: "cube.transparent", withConfiguration: Self.configuration)
         case .toolchains: UIImage(systemName: "hammer", withConfiguration: Self.configuration)
         case .sdks: UIImage(systemName: "shippingbox", withConfiguration: Self.configuration)
         case .developmentTools: UIImage(systemName: "wrench.and.screwdriver", withConfiguration: Self.configuration)

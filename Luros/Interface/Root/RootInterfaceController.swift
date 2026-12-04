@@ -132,7 +132,7 @@ final class RootInterfaceController: UIViewController {
         sidebar.onSelect = { [weak self] chat, picked in self?.open(chat, picked: picked) }
         sidebar.onProjectsLoaded = { [weak self] in self?.restoreChatIfReady() }
         // startNewChat has just put that conversation on the page
-        sidebar.onSendPrompt = { [weak self] text in self?.chatController.sendPrompt(text) }
+        sidebar.onSendPrompt = { [weak self] text in self?.openChatAndSendPrompt(text, startNew: false) }
         sidebar.onOpenSettings = { [weak self] in self?.openSettings() }
         chatRuntime.onChange = { [weak self] in
             guard let self else { return }
@@ -143,8 +143,10 @@ final class RootInterfaceController: UIViewController {
             // conversation the runtime no longer has
             leaveGoneChat()
             ChatWidgetPublisher.shared.chatsChanged()
+            PetHUDRuntimeBridge.shared.chatsChanged()
         }
         ChatWidgetPublisher.shared.attach(chatRuntime)
+        PetHUDRuntimeBridge.shared.attach(chatRuntime)
         ChatRuntime.active = chatRuntime
         chatRuntime.onDraftRestored = { [weak self] id in self?.chatController.restoreDraft(for: id) }
         chatRuntime.onUnsentReturned = { [weak self] id, returned in
@@ -250,6 +252,12 @@ final class RootInterfaceController: UIViewController {
             self,
             selector: #selector(resignedActive),
             name: UIApplication.willResignActiveNotification,
+            object: nil,
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleCreatorPrompt(_:)),
+            name: .lurosOpenCreatorPrompt,
             object: nil,
         )
 
@@ -462,6 +470,37 @@ final class RootInterfaceController: UIViewController {
         syncViewedChat()
     }
 
+    @objc private func handleCreatorPrompt(_ note: Notification) {
+        guard let prompt = note.object as? String, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return
+        }
+        openChatAndSendPrompt(prompt, startNew: true)
+    }
+
+    private func openChatAndSendPrompt(_ text: String, startNew: Bool) {
+        let deliver = { [weak self] in
+            guard let self else { return }
+            if startNew || self.chatController.chat == nil {
+                self.sidebar.startNewChat(picked: true)
+            } else if self.isDrawer {
+                self.setDrawerOpen(false)
+            }
+            self.navigator.popToRootViewController(animated: false)
+            self.chatController.sendPrompt(text)
+        }
+        if presentedViewController != nil {
+            dismiss(animated: true, completion: deliver)
+        } else if sidebarNavigation.presentedViewController != nil {
+            sidebarNavigation.dismiss(animated: true, completion: deliver)
+        } else if sidebar.presentedViewController != nil {
+            sidebar.dismiss(animated: true, completion: deliver)
+        } else if navigator.presentedViewController != nil {
+            navigator.dismiss(animated: true, completion: deliver)
+        } else {
+            deliver()
+        }
+    }
+
     @objc private dynamic func toggleSidebar() {
         if isDrawer {
             setDrawerOpen(drawerProgress == 0)
@@ -578,6 +617,10 @@ final class RootInterfaceController: UIViewController {
     /// (`RepositoryImportFlow`).
     func open(_ link: LurosLink) {
         guard link != .app else { return }
+        guard link != .petSettings else {
+            SettingsViewController.presentDesktopPet(from: self)
+            return
+        }
         guard !WelcomeFlow.shouldPresent else {
             pendingLink = link
             return

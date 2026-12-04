@@ -36,6 +36,7 @@ final class ChatController: UIViewController {
     @objc dynamic private var openingQueueEditor = false
     private let composer = ComposerView()
     private let topBlur = ChatTopBlurView()
+    private let pluginBannerView = PluginGlobalBannerView()
     private let chatBackground = ChatBackgroundView()
     /// The line a conversation without messages opens with, in the middle of
     /// the blank area above the composer.
@@ -171,6 +172,19 @@ final class ChatController: UIViewController {
                         ) { [weak self] _ in
                             self?.showTeam()
                         })
+                        var payload: [String: JSONValue] = [:]
+                        if let chat = self.chat {
+                            payload["chatID"] = .string(chat.id.uuidString)
+                            if let project = chat.projectName {
+                                payload["project"] = .string(project)
+                            }
+                        }
+                        items = PluginUISlotManager.shared.applyMenuMutations(
+                            slot: "chat.more",
+                            to: items,
+                            from: self,
+                            contextPayload: payload
+                        )
                     }
                     completion(items)
                 },
@@ -222,6 +236,34 @@ final class ChatController: UIViewController {
 
         replaceMessageList()
         view.addSubview(topBlur)
+
+        pluginBannerView.isHidden = true
+        pluginBannerView.onAction = { [weak self] item in
+            Task { @MainActor in
+                await PluginUISlotManager.shared.performSlotAction(
+                    pluginID: item.pluginID,
+                    surface: "banner",
+                    targetID: item.bannerID,
+                    from: self
+                )
+            }
+        }
+        view.addSubview(pluginBannerView)
+        pluginBannerView.snp.makeConstraints { make in
+            make.top.equalTo(view.safeAreaLayoutGuide).offset(8)
+            make.centerX.equalTo(view.safeAreaLayoutGuide)
+            make.width.lessThanOrEqualTo(750)
+            make.leading.greaterThanOrEqualTo(view.safeAreaLayoutGuide).offset(16)
+            make.trailing.lessThanOrEqualTo(view.safeAreaLayoutGuide).offset(-16)
+            make.width.equalTo(view.safeAreaLayoutGuide).offset(-32).priority(.low)
+        }
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(refreshPluginBanners),
+            name: .lurosPluginUISlotsDidChange,
+            object: nil,
+        )
+        refreshPluginBanners()
 
         composer.delegate = self
         composer.queuePanel.onSteer = { [weak self] message in self?.changeQueue(.steer, messageID: message.id) }
@@ -386,6 +428,11 @@ final class ChatController: UIViewController {
         applyTransparencyPreferences()
     }
 
+    @objc private func refreshPluginBanners() {
+        let banner = PluginUISlotManager.shared.snapshot.banners.first
+        pluginBannerView.configure(with: banner)
+    }
+
     private static func latestButtonConfiguration(reduceTransparency: Bool) -> UIButton.Configuration {
         var latestConfiguration: UIButton.Configuration
         if reduceTransparency {
@@ -506,6 +553,22 @@ final class ChatController: UIViewController {
                 .when { $0.failure != nil }
                 .height { message, context in ChatFailureRow.height(for: message, width: context.width) }
                 .configure { row, message, _ in row.show(message) }
+            ListRow(ChatPluginCardRow.self)
+                .estimatedHeight(220)
+                .when { $0.pluginCard != nil }
+                .height { message, context in ChatPluginCardRow.height(for: message, width: context.width) }
+                .configure { [weak self] row, message, _ in
+                    row.show(message)
+                    row.onOpenPanel = { [weak self] pluginID in
+                        guard let self,
+                              let record = PluginStore.shared.pluginRecord(id: pluginID)
+                        else { return }
+                        let panel = PluginWebPanelController(record: record) { prompt in
+                            NotificationCenter.default.post(name: .lurosOpenCreatorPrompt, object: prompt)
+                        }
+                        self.presentPageAsFormSheet(panel)
+                    }
+                }
             ListRow(ChatMessageRow.self)
                 .estimatedHeight(120)
                 .height { [weak self] message, context in
@@ -1774,6 +1837,29 @@ extension ChatController: ComposerCommandContext {
 
 extension ChatController: ComposerView.Delegate {
     func onComposerSubmit(draft: ComposerDraft, completion: @escaping @MainActor () -> Void) {
+        if let matched = PluginUISlotManager.shared.matchingSlashCommand(for: draft.text) {
+            var payload: [String: JSONValue] = [
+                "command": .string(matched.item.name),
+                "args": .string(matched.arguments),
+            ]
+            if let chat {
+                payload["chatID"] = .string(chat.id.uuidString)
+                if let project = chat.projectName {
+                    payload["project"] = .string(project)
+                }
+            }
+            Task { @MainActor [weak self] in
+                await PluginUISlotManager.shared.performSlotAction(
+                    pluginID: matched.item.pluginID,
+                    surface: "command",
+                    targetID: matched.item.name,
+                    payload: .object(payload),
+                    from: self
+                )
+                completion()
+            }
+            return
+        }
         guard let chat else {
             completion()
             return
@@ -2330,6 +2416,7 @@ extension ChatController {
                 destructive: true,
             ) { [weak self] in self?.confirmDelete(message, messageID: messageID, reply: reply) })
         }
+        actions.append(contentsOf: PluginUISlotManager.shared.messageSheetActions(for: message, from: self))
         guard !actions.isEmpty else { return }
         let sheet = MessageActionSheet(title: String(localized: "More"), preview: preview(of: message), actions: actions)
         MessageActionSheet.present(sheet, from: self)

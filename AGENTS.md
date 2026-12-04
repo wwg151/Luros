@@ -237,6 +237,20 @@ the same executable in session mode; the workers are its children.
   `com.apple.private.security.storage.AppBundles` and `.AppDataContainers`
   beside `no-sandbox`**, on the app and on the daemon; `no-sandbox` alone
   does not open them on every platform.
+- **In-process plugin HTML renders with `UIWebView` (`WebKitLegacy`), not
+  `WKWebView`.** Luros keeps `com.apple.private.security.no-sandbox` on the
+  app: dropping it put the app into a sandboxed data container (resetting
+  preferences kept at mobile's shared `~/Library/Preferences`) and stripped
+  capabilities the IDE needs. Under `no-sandbox`, every in-process `WKWebView`
+  fails to start `com.apple.WebKit.WebContent` (`WebProcessProxy::didFinishLaunching:
+  Invalid connection identifier` behind `failed to do a bootstrap look-up:
+  xpc_error=[159]`), leaving plugin panels, chat cards and HTML overlays blank.
+  `UIWebView` runs in-process on `WebKitLegacy` (verified on iOS 17.3.1
+  roothide under `no-sandbox`: CSS variables, Grid, `Promise`/`async`,
+  `NSURLProtocol` for `luros-plugin://`, and `luros-bridge://` JS bridge all
+  work without launching `WebContent` XPC). New user app templates
+  (`uikit-swift`, `uikit-objc`) still omit `no-sandbox` so user apps using
+  `WKWebView` work out of the box.
 - **CI builds; Release publishes what CI built.** A tag (`v<major>.<minor>.<patch>`)
   starts `ci.yml` on that commit, which compiles, packages and verifies both
   layouts and keeps `build/Packages/` as the artifact `luros-<sha>` for thirty

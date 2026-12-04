@@ -384,6 +384,15 @@ struct ChatTranscript {
                     reason: payload?["reason"]?.stringValue.map(LurosError.Reason.init(rawValue:)),
                 )
                 add(row)
+            case "pluginCard":
+                if let payload,
+                   let data = try? JSONEncoder().encode(payload),
+                   let card = try? JSONDecoder().decode(PluginChatCard.self, from: data)
+                {
+                    var row = ChatMessage(id: id, role: .assistant, text: card.title)
+                    row.pluginCard = card
+                    add(row)
+                }
             case "received":
                 receivedTokens = payload?["tokens"]?.doubleValue.map { Int($0) }
             case "contextUsage":

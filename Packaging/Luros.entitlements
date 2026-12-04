@@ -28,6 +28,14 @@
 	`no-sandbox` alone does not open them on every platform. The daemon carries
 	the same pair.
 
+	**`com.apple.private.security.no-sandbox` stays on the app.** Dropping it
+	puts the app into a sandboxed data container (losing preferences stored at
+	mobile's shared `~/Library/Preferences` and stripping capabilities the IDE
+	relies on). Because `no-sandbox` prevents out-of-process `WKWebView`
+	`WebContent` XPC services from launching (`xpc_error=[159]`), plugin
+	panels, chat cards and HTML overlays render in-process with `UIWebView`
+	(`WebKitLegacy`) instead of `WKWebView`.
+
 	`usernotifications.bundle-identifiers` is what lets the app ask for
 	notifications at all. A platform binary is not taken at its bundle's
 	word: usernotificationsd refuses every call — authorization, the
@@ -163,6 +171,14 @@
 	<array>
 		<string>com.fluoxetine.luros</string>
 	</array>
+	<key>com.apple.QuartzCore.displayable-context</key>
+	<true/>
+	<key>com.apple.springboard.accessibility-window-hosting</key>
+	<true/>
+	<key>com.apple.private.hid.client.event-monitor</key>
+	<true/>
+	<key>com.apple.private.hid.client.event-dispatch</key>
+	<true/>
 	<key>platform-application</key>
 	<true/>
 </dict>

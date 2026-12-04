@@ -27,6 +27,7 @@ enum BuiltInSkills {
         githubActions,
         packageRepository,
         packageDepiction,
+        createPlugin,
     ]
 
     /// Every built-in's name begins `luros-` (owner, 2026-10-25), so none

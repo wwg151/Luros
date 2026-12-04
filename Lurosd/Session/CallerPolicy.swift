@@ -57,6 +57,7 @@ enum CallerPolicy {
         // (DiagnosticsHandler holds the cancel to the session's own checks).
         .confirmLoaded, .confirmLoadedAttach, .confirmLoadedCancel, .captureScreen, .readUITree, .uiAction,
         .toolHostOpen, .toolHostClose, .toolHostCall,
+        .pluginHostEnsure, .pluginHostStatus,
         .gitStatus, .gitDiff, .gitStage, .gitUnstage, .gitCommit, .gitInit,
         .gitCloneInto, .gitFetch, .gitPull, .gitPush,
         // Its own project's commits combined into one, under Confirm only as

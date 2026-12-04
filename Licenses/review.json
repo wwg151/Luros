@@ -164,6 +164,10 @@
       "sha256": "b34c869efe68c5082708d220ec01e7a4531a92b4ab96bf50b7b1e323bdea53c2",
       "license": "MIT"
     },
+    "vendored/ark-pixel-font": {
+      "sha256": "3ab41567e68e3988ba1ef16dd2644eca95ca5648ea12e7d46e6287fc0bbe5aee",
+      "license": "OFL-1.1"
+    },
     "vendored/font-asana-math": {
       "sha256": "76de319e911f93b7f7620fa4ab81f28735961dd5543824050cd8e59821938828",
       "license": "OFL-1.1"
