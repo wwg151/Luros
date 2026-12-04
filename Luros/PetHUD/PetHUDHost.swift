@@ -4,11 +4,64 @@ import LurosProtocol
 
 /// Entry point and Swift callbacks for the background `--pet-hud` / `--pet-hud-touch` child process.
 enum PetHUDHost {
+    /// Atomic replacement changes the inode even if size and mtime match.
+    /// Cache only a successful, stable read: a failed read is retried on the
+    /// next notification or heartbeat, never served from a stale cache.
+    private final class SnapshotReader<Value: Decodable & Sendable>: @unchecked Sendable {
+        private struct Stamp: Equatable {
+            let device: NSNumber
+            let inode: NSNumber
+            let modified: Date
+            let size: NSNumber
+
+            init?(_ url: URL) {
+                guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+                      let device = attrs[.systemNumber] as? NSNumber,
+                      let inode = attrs[.systemFileNumber] as? NSNumber,
+                      let modified = attrs[.modificationDate] as? Date,
+                      let size = attrs[.size] as? NSNumber else { return nil }
+                self.device = device
+                self.inode = inode
+                self.modified = modified
+                self.size = size
+            }
+        }
+
+        private let lock = NSLock()
+        private let url: URL
+        private var cached: (stamp: Stamp, value: Value)?
+
+        init(_ url: URL) { self.url = url }
+
+        func read() -> Value? {
+            lock.lock()
+            defer { lock.unlock() }
+            let stamp = Stamp(url)
+            if let stamp, let cached, cached.stamp == stamp { return cached.value }
+            cached = nil
+            // persisted-read: HUD telemetry is read-only in this process.
+            guard let data = try? Data(contentsOf: url),
+                  let decoded = try? JSONDecoder().decode(Value.self, from: data) else { return nil }
+            if let stamp, Stamp(url) == stamp { cached = (stamp, decoded) }
+            return decoded
+        }
+    }
+
     static func run(interactive: Bool) {
+        let root = DataFolder.app.root
+        let states = SnapshotReader<PetHUDStateSnapshot>(root.appendingPathComponent(PetHUDPaths.stateFileName))
+        let plugins = SnapshotReader<PluginPetBridgeSnapshot>(root
+            .appendingPathComponent(PluginPaths.directoryName, isDirectory: true)
+            .appendingPathComponent("pet-bridge.json"))
         LPPetHUDRegisterCallbacks(
-            { DataFolder.app.root.path },
+            { root.path },
             { pinnedID, currentFocusID in
-                resolveSnapshot(pinnedID: pinnedID, currentFocusID: currentFocusID)
+                resolveSnapshot(
+                    states: states,
+                    plugins: plugins,
+                    pinnedID: pinnedID,
+                    currentFocusID: currentFocusID,
+                )
             },
             { sessionID in
                 stopSession(sessionID: sessionID)
@@ -37,17 +90,13 @@ enum PetHUDHost {
         _ = LPPetHUDRun(interactive)
     }
 
-    private static func resolveSnapshot(pinnedID: String?, currentFocusID: String?) -> LPHUDResolvedSnapshot {
-        let stateURL = DataFolder.app.root.appendingPathComponent(PetHUDPaths.stateFileName)
-        let snapshot: PetHUDStateSnapshot
-        // persisted-read: pet-state.json is a transient live mirror written by the host/app and never written back by the HUD.
-        if let data = try? Data(contentsOf: stateURL),
-           let decoded = try? JSONDecoder().decode(PetHUDStateSnapshot.self, from: data)
-        {
-            snapshot = decoded
-        } else {
-            snapshot = .empty
-        }
+    private static func resolveSnapshot(
+        states: SnapshotReader<PetHUDStateSnapshot>,
+        plugins: SnapshotReader<PluginPetBridgeSnapshot>,
+        pinnedID: String?,
+        currentFocusID: String?,
+    ) -> LPHUDResolvedSnapshot {
+        let snapshot = states.read() ?? .empty
 
         let decision = PetHUDArbiter.resolve(
             snapshot: snapshot,
@@ -102,13 +151,7 @@ enum PetHUDHost {
         }
 
         // Load plugin-contributed pet actions & recent plugin bubble broadcasts.
-        let bridgeURL = DataFolder.app.root
-            .appendingPathComponent(PluginPaths.directoryName, isDirectory: true)
-            .appendingPathComponent("pet-bridge.json")
-        // persisted-read: transient mirror written by the plugin host; never written back by the HUD.
-        if let bridgeData = try? Data(contentsOf: bridgeURL),
-           let bridge = try? JSONDecoder().decode(PluginPetBridgeSnapshot.self, from: bridgeData)
-        {
+        if let bridge = plugins.read() {
             out.pluginActions = bridge.actions.prefix(4).map { act in
                 let obj = LPHUDPluginAction()
                 obj.pluginID = act.pluginID

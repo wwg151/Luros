@@ -5,12 +5,42 @@ import LurosProtocol
 
 /// Mirrors foreground `ChatRuntime` conversations into `pet-state.json` so the
 /// pet HUD stays responsive in real time even when running without the daemon.
+///
+/// Streaming fires `chatsChanged()` on every batch. Each conversation's state
+/// is maintained incrementally from the last event count scanned so a long
+/// transcript is never re-parsed from index 0 on the main thread.
 @MainActor
 final class PetHUDRuntimeBridge {
     static let shared = PetHUDRuntimeBridge()
 
+    private struct IncrementalState {
+        var scannedCount: Int = 0
+        var waiting: [PetHUDPendingApproval] = []
+        var activeTools: [(id: String, name: String, text: String)] = []
+        var stickyToolMood: PetHUDMood?
+        var stickyToolTitle: String?
+        var stickyToolBanner: String?
+        var thinking: String = ""
+        var messageText: String = ""
+        var lastCompletedReply: String = ""
+        var lastError: String?
+        var recoveryTitle: String?
+        var recoveryMarquee: String?
+        var turnOpen: Bool = false
+        var failed: Bool = false
+        var lastEventAt: Double = 0
+
+        var lastIsWorking: Bool = false
+        var lastTitle: String = ""
+        var lastProjectName: String?
+        var lastSessionID: String = ""
+        var cachedSnapshot: PetHUDSessionState?
+    }
+
     private weak var runtime: ChatRuntime?
     private var projectNames: [String: String] = [:]
+    private var cache: [UUID: IncrementalState] = [:]
+    private var lastPublishedStates: [PetHUDSessionState]?
     private var isScheduled = false
     private var lastLook = Date.distantPast
     private let writer = DispatchQueue(label: "com.fluoxetine.luros.pethud.writer", qos: .utility)
@@ -55,12 +85,40 @@ final class PetHUDRuntimeBridge {
 
     private func publish() {
         guard let runtime, runtime.isReconciled else { return }
-        let replayingIDs = Set(runtime.records.values.filter { $0.replay != nil }.compactMap { $0.sessionID ?? $0.summary.id.uuidString })
-        let items = runtime.records.values
+        let activeCount = runtime.records.values.count { $0.summary.isWorking }
+        PetHUDController.shared.handleActiveWorkCountChanged(activeCount)
+
+        // Prune deleted conversations so cache stays bounded.
+        if cache.count > runtime.records.count {
+            let liveIDs = Set(runtime.records.keys)
+            cache = cache.filter { liveIDs.contains($0.key) }
+        }
+
+        let replayingIDs = Set(
+            runtime.records.values
+                .filter { $0.replay != nil }
+                .compactMap { $0.sessionID ?? $0.summary.id.uuidString }
+        )
+
+        // Only the top 16 sessions ever reach the HUD. Pre-rank working chats
+        // first, then most recently touched, so archived histories are skipped.
+        let candidates = runtime.records.values
             .filter { $0.isListedInWidgets && $0.replay == nil }
+            .sorted { lhs, rhs in
+                if lhs.summary.isWorking != rhs.summary.isWorking {
+                    return lhs.summary.isWorking
+                }
+                if lhs.summary.lastInteraction != rhs.summary.lastInteraction {
+                    return lhs.summary.lastInteraction > rhs.summary.lastInteraction
+                }
+                return lhs.summary.id.uuidString < rhs.summary.id.uuidString
+            }
+            .prefix(24)
+
+        let items = candidates
             .map { record -> PetHUDSessionState in
                 let project = record.summary.projectName.map { projectNames[$0] ?? $0 }
-                return Self.sessionState(from: record, projectName: project)
+                return sessionState(for: record, projectName: project)
             }
             .sorted { lhs, rhs in
                 if lhs.updatedAt != rhs.updatedAt {
@@ -71,8 +129,10 @@ final class PetHUDRuntimeBridge {
             .prefix(16)
 
         let states = Array(items)
-        let activeCount = runtime.records.values.count { $0.summary.isWorking }
-        PetHUDController.shared.handleActiveWorkCountChanged(activeCount)
+        if states == lastPublishedStates, replayingIDs.isEmpty {
+            return
+        }
+        lastPublishedStates = states
 
         let url = DataFolder.app.root.appendingPathComponent(PetHUDPaths.stateFileName)
         let now = Date().timeIntervalSince1970
@@ -111,154 +171,221 @@ final class PetHUDRuntimeBridge {
         }
     }
 
-    private static func sessionState(from record: ChatRecord, projectName: String?) -> PetHUDSessionState {
-        var waiting: [PetHUDPendingApproval] = []
-        var activeTools: [(id: String, name: String, text: String)] = []
-        var stickyToolMood: PetHUDMood?
-        var stickyToolTitle: String?
-        var stickyToolBanner: String?
-        var thinking = ""
-        var messageText = ""
-        var lastCompletedReply = ""
-        var lastError: String?
-        var recoveryTitle: String?
-        var recoveryMarquee: String?
-        var turnOpen = false
-        var failed = false
-        var lastEventAt = record.summary.lastInteraction.timeIntervalSince1970
+    private func sessionState(for record: ChatRecord, projectName: String?) -> PetHUDSessionState {
+        let key = record.summary.id
+        let isWorking = record.summary.isWorking
+        let title = String(record.summary.displayTitle.prefix(80))
+        let id = record.sessionID ?? key.uuidString
+        let interactionAt = record.summary.lastInteraction.timeIntervalSince1970
+        let events = record.events
 
-        for event in record.events {
+        var state = cache[key] ?? IncrementalState()
+        var dirty = state.cachedSnapshot == nil
+            || state.lastIsWorking != isWorking
+            || state.lastTitle != title
+            || state.lastProjectName != projectName
+            || state.lastSessionID != id
+
+        if state.scannedCount > events.count {
+            // History was rewound or replaced; rebuild from the tail turns.
+            state = IncrementalState()
+            dirty = true
+        }
+
+        if state.scannedCount == 0, !events.isEmpty {
+            let start = Self.coldScanStart(in: events)
+            state.lastEventAt = interactionAt
+            Self.consume(events[start...], into: &state)
+            state.scannedCount = events.count
+            dirty = true
+        } else if state.scannedCount < events.count {
+            if interactionAt > state.lastEventAt {
+                state.lastEventAt = interactionAt
+            }
+            Self.consume(events[state.scannedCount...], into: &state)
+            state.scannedCount = events.count
+            dirty = true
+        } else if interactionAt > state.lastEventAt {
+            state.lastEventAt = interactionAt
+            dirty = true
+        }
+
+        if !dirty, let cached = state.cachedSnapshot {
+            return cached
+        }
+
+        let snapshot = Self.buildSnapshot(
+            from: state,
+            id: id,
+            title: title,
+            projectName: projectName,
+            isWorking: isWorking
+        )
+        state.lastIsWorking = isWorking
+        state.lastTitle = title
+        state.lastProjectName = projectName
+        state.lastSessionID = id
+        state.cachedSnapshot = snapshot
+        cache[key] = state
+        return snapshot
+    }
+
+    /// Cold-start scan begins at the second-to-last `prompt` so a 50,000-event
+    /// conversation still recovers the current turn and `lastCompletedReply`
+    /// without parsing its entire archived history on the main thread.
+    private static func coldScanStart(in events: [TaskEvent]) -> Int {
+        var promptsSeen = 0
+        var index = events.count - 1
+        while index >= 0 {
+            if events[index].kind == "prompt" {
+                promptsSeen += 1
+                if promptsSeen >= 2 {
+                    return index
+                }
+            }
+            index -= 1
+        }
+        return 0
+    }
+
+    private static func consume(_ slice: ArraySlice<TaskEvent>, into state: inout IncrementalState) {
+        for event in slice {
             let payload = event.payload
             let ts = event.time.timeIntervalSince1970
-            if ts > lastEventAt { lastEventAt = ts }
+            if ts > state.lastEventAt { state.lastEventAt = ts }
 
             switch event.kind {
             case "prompt", "steer", "messageStarted":
-                turnOpen = true
-                failed = false
-                lastError = nil
-                recoveryTitle = nil
-                recoveryMarquee = nil
-                thinking = ""
-                messageText = ""
-                activeTools.removeAll()
-                stickyToolMood = nil
-                stickyToolTitle = nil
-                stickyToolBanner = nil
-                waiting.removeAll()
+                state.turnOpen = true
+                state.failed = false
+                state.lastError = nil
+                state.recoveryTitle = nil
+                state.recoveryMarquee = nil
+                state.thinking = ""
+                state.messageText = ""
+                state.activeTools.removeAll()
+                state.stickyToolMood = nil
+                state.stickyToolTitle = nil
+                state.stickyToolBanner = nil
+                state.waiting.removeAll()
             case "messageDiscarded":
-                messageText = ""
+                state.messageText = ""
             case "thinking":
                 if let delta = payload?["text"]?.stringValue ?? payload?["delta"]?.stringValue, !delta.isEmpty {
-                    thinking = compact(thinking + delta, tail: true, maxChars: 220)
+                    state.thinking = compact(state.thinking + delta, tail: true, maxChars: 220)
                 }
-                stickyToolMood = nil
-                stickyToolTitle = nil
-                stickyToolBanner = nil
-                recoveryTitle = nil
+                state.stickyToolMood = nil
+                state.stickyToolTitle = nil
+                state.stickyToolBanner = nil
+                state.recoveryTitle = nil
             case "text", "message":
                 if let text = payload?["text"]?.stringValue ?? payload?["delta"]?.stringValue, !text.isEmpty {
                     let isDelta = (payload?["delta"]?.stringValue != nil) || event.kind == "text"
-                    messageText = isDelta
-                        ? compact(messageText + text, tail: true, maxChars: 220)
+                    state.messageText = isDelta
+                        ? compact(state.messageText + text, tail: true, maxChars: 220)
                         : compact(text, tail: true, maxChars: 220)
-                    lastCompletedReply = messageText
+                    state.lastCompletedReply = state.messageText
                 }
-                stickyToolMood = nil
-                stickyToolTitle = nil
-                stickyToolBanner = nil
-                recoveryTitle = nil
+                state.stickyToolMood = nil
+                state.stickyToolTitle = nil
+                state.stickyToolBanner = nil
+                state.recoveryTitle = nil
             case "toolCallPreparing":
                 let tool = payload?["tool"]?.stringValue ?? ""
                 if !tool.isEmpty {
                     let canonical = AgentToolName.canonical(tool)?.rawValue ?? tool
-                    stickyToolMood = isFileEditTool(tool) ? .typing : .toolUse
-                    stickyToolTitle = "Executing tool…"
-                    stickyToolBanner = canonical
+                    state.stickyToolMood = isFileEditTool(tool) ? .typing : .toolUse
+                    state.stickyToolTitle = "Executing tool…"
+                    state.stickyToolBanner = canonical
                 }
-                recoveryTitle = nil
+                state.recoveryTitle = nil
             case "toolCall":
                 let id = payload?["id"]?.stringValue ?? UUID().uuidString
                 let tool = payload?["tool"]?.stringValue ?? "tool"
                 let banner = ToolCallBanner(tool: tool, arguments: payload?["arguments"]?.stringValue, title: tool)
                 let label = banner.file.map { "\(banner.reason) · \($0)" } ?? banner.reason
-                activeTools.removeAll { $0.id == id }
-                activeTools.append((id, tool, label))
-                stickyToolMood = activeTools.count > 1 ? .waitingTool : (isFileEditTool(tool) ? .typing : .toolUse)
-                stickyToolTitle = activeTools.count == 1 ? "Executing tool…" : "Executing \(activeTools.count) tools…"
-                stickyToolBanner = label
-                recoveryTitle = nil
+                state.activeTools.removeAll { $0.id == id }
+                state.activeTools.append((id, tool, label))
+                state.stickyToolMood = state.activeTools.count > 1 ? .waitingTool : (isFileEditTool(tool) ? .typing : .toolUse)
+                state.stickyToolTitle = state.activeTools.count == 1 ? "Executing tool…" : "Executing \(state.activeTools.count) tools…"
+                state.stickyToolBanner = label
+                state.recoveryTitle = nil
             case "toolResult":
                 let id = payload?["id"]?.stringValue
-                if let id, let idx = activeTools.firstIndex(where: { $0.id == id }) {
-                    let entry = activeTools.remove(at: idx)
+                if let id, let idx = state.activeTools.firstIndex(where: { $0.id == id }) {
+                    let entry = state.activeTools.remove(at: idx)
                     let output = payload?["output"]?.stringValue ?? ""
                     if let change = ToolCallBanner.lineChange(in: output) {
-                        stickyToolBanner = "\(entry.text) +\(change.added) -\(change.removed)"
+                        state.stickyToolBanner = "\(entry.text) +\(change.added) -\(change.removed)"
                     } else {
-                        stickyToolBanner = entry.text
+                        state.stickyToolBanner = entry.text
                     }
-                } else if !activeTools.isEmpty {
-                    activeTools.removeLast()
+                } else if !state.activeTools.isEmpty {
+                    state.activeTools.removeLast()
                 }
             case "approvalRequested":
                 if payload?["approvalID"]?.stringValue != nil {
                     let parsed = PetHUDApprovalParser.parse(from: payload)
-                    waiting.removeAll { $0.id == parsed.id }
-                    waiting.append(parsed)
+                    state.waiting.removeAll { $0.id == parsed.id }
+                    state.waiting.append(parsed)
                 }
             case "approvalResolved":
                 let id = payload?["approvalID"]?.stringValue
-                waiting.removeAll { $0.id == id }
+                state.waiting.removeAll { $0.id == id }
             case "reconnecting":
-                stickyToolMood = nil
-                stickyToolTitle = nil
-                stickyToolBanner = nil
-                recoveryTitle = "Reconnecting…"
-                recoveryMarquee = "Reconnecting to model…"
+                state.stickyToolMood = nil
+                state.stickyToolTitle = nil
+                state.stickyToolBanner = nil
+                state.recoveryTitle = "Reconnecting…"
+                state.recoveryMarquee = "Reconnecting to model…"
             case "waitingForNetwork":
-                stickyToolMood = nil
-                stickyToolTitle = nil
-                stickyToolBanner = nil
-                recoveryTitle = "Waiting for Network…"
-                recoveryMarquee = "Waiting for Network…"
+                state.stickyToolMood = nil
+                state.stickyToolTitle = nil
+                state.stickyToolBanner = nil
+                state.recoveryTitle = "Waiting for Network…"
+                state.recoveryMarquee = "Waiting for Network…"
             case "error":
                 if let msg = payload?["message"]?.stringValue, !msg.isEmpty {
-                    lastError = compact(msg, tail: false, maxChars: 160)
+                    state.lastError = compact(msg, tail: false, maxChars: 160)
                 }
             case "finished":
-                failed = payload?["reason"]?.stringValue == "failed"
-                turnOpen = false
-                thinking = ""
-                messageText = ""
-                activeTools.removeAll()
-                stickyToolMood = nil
-                stickyToolTitle = nil
-                stickyToolBanner = nil
-                waiting.removeAll()
+                state.failed = payload?["reason"]?.stringValue == "failed"
+                state.turnOpen = false
+                state.thinking = ""
+                state.messageText = ""
+                state.activeTools.removeAll()
+                state.stickyToolMood = nil
+                state.stickyToolTitle = nil
+                state.stickyToolBanner = nil
+                state.waiting.removeAll()
             case TaskEvent.stateKind:
-                if let state = payload?["state"]?.stringValue.flatMap(TaskState.init(rawValue:)), state.isTerminal {
-                    if turnOpen, state == .failed || state == .interrupted {
-                        failed = true
+                if let taskState = payload?["state"]?.stringValue.flatMap(TaskState.init(rawValue:)), taskState.isTerminal {
+                    if state.turnOpen, taskState == .failed || taskState == .interrupted {
+                        state.failed = true
                     }
-                    turnOpen = false
-                    thinking = ""
-                    messageText = ""
-                    activeTools.removeAll()
-                    stickyToolMood = nil
-                    stickyToolTitle = nil
-                    stickyToolBanner = nil
-                    waiting.removeAll()
+                    state.turnOpen = false
+                    state.thinking = ""
+                    state.messageText = ""
+                    state.activeTools.removeAll()
+                    state.stickyToolMood = nil
+                    state.stickyToolTitle = nil
+                    state.stickyToolBanner = nil
+                    state.waiting.removeAll()
                 }
             default:
                 break
             }
         }
+    }
 
-        let isWorking = record.summary.isWorking
-        let hasWaiting = isWorking && !waiting.isEmpty
-        let title = String(record.summary.displayTitle.prefix(80))
-        let id = record.sessionID ?? record.summary.id.uuidString
+    private static func buildSnapshot(
+        from state: IncrementalState,
+        id: String,
+        title: String,
+        projectName: String?,
+        isWorking: Bool
+    ) -> PetHUDSessionState {
+        let hasWaiting = isWorking && !state.waiting.isEmpty
 
         let mood: PetHUDMood
         let activityTitle: String
@@ -266,7 +393,7 @@ final class PetHUDRuntimeBridge {
         var completedAt: Double?
 
         if isWorking {
-            if let approval = waiting.last {
+            if let approval = state.waiting.last {
                 mood = .needsInput
                 if let question = approval.questionText {
                     activityTitle = "Question"
@@ -275,37 +402,37 @@ final class PetHUDRuntimeBridge {
                     activityTitle = approval.tool.isEmpty ? "Approval Required" : "Approval: \(approval.tool)"
                     marquee = approval.detail.isEmpty ? (approval.tool.isEmpty ? "Waiting for approval" : approval.tool) : approval.detail
                 }
-            } else if let rTitle = recoveryTitle {
+            } else if let rTitle = state.recoveryTitle {
                 mood = .retrying
                 activityTitle = rTitle
-                marquee = recoveryMarquee ?? title
-            } else if !activeTools.isEmpty {
-                let latest = activeTools.last!
-                mood = activeTools.count > 1 ? .waitingTool : (isFileEditTool(latest.name) ? .typing : .toolUse)
-                activityTitle = activeTools.count == 1 ? "Executing tool…" : "Executing \(activeTools.count) tools…"
+                marquee = state.recoveryMarquee ?? title
+            } else if !state.activeTools.isEmpty {
+                let latest = state.activeTools.last!
+                mood = state.activeTools.count > 1 ? .waitingTool : (isFileEditTool(latest.name) ? .typing : .toolUse)
+                activityTitle = state.activeTools.count == 1 ? "Executing tool…" : "Executing \(state.activeTools.count) tools…"
                 marquee = latest.text
-            } else if let stickyMood = stickyToolMood {
+            } else if let stickyMood = state.stickyToolMood {
                 mood = stickyMood
-                activityTitle = stickyToolTitle ?? "Executing tool…"
-                marquee = stickyToolBanner ?? title
-            } else if !messageText.isEmpty {
+                activityTitle = state.stickyToolTitle ?? "Executing tool…"
+                marquee = state.stickyToolBanner ?? title
+            } else if !state.messageText.isEmpty {
                 mood = .happy
                 activityTitle = "Replying…"
-                marquee = messageText
+                marquee = state.messageText
             } else {
                 mood = .thinking
                 activityTitle = "Thinking…"
-                marquee = thinking.isEmpty ? title : thinking
+                marquee = state.thinking.isEmpty ? title : state.thinking
             }
-        } else if failed {
+        } else if state.failed {
             mood = .sad
             activityTitle = "Failed"
-            marquee = lastError ?? "Turn failed"
+            marquee = state.lastError ?? "Turn failed"
         } else {
             mood = .idle
             activityTitle = "Done"
-            marquee = lastCompletedReply.isEmpty ? title : lastCompletedReply
-            completedAt = lastEventAt
+            marquee = state.lastCompletedReply.isEmpty ? title : state.lastCompletedReply
+            completedAt = state.lastEventAt
         }
 
         return PetHUDSessionState(
@@ -315,13 +442,13 @@ final class PetHUDRuntimeBridge {
             mood: mood,
             activityTitle: activityTitle,
             marqueeText: marquee,
-            runningTools: activeTools.count,
+            runningTools: state.activeTools.count,
             waitingApproval: hasWaiting,
             isWorking: isWorking,
-            isFailed: !isWorking && failed,
+            isFailed: !isWorking && state.failed,
             completedAt: completedAt,
-            updatedAt: lastEventAt,
-            pendingApproval: hasWaiting ? waiting.last : nil
+            updatedAt: state.lastEventAt,
+            pendingApproval: hasWaiting ? state.waiting.last : nil
         )
     }
 

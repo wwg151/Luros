@@ -51,8 +51,10 @@ actor PetHUDStateTracker {
     private let dataRoot: URL
     private var sessions: [String: MutableSession] = [:]
     private var flushTask: Task<Void, Never>?
+    private var flushDeadline: TimeInterval?
     private var lastWriteTime: TimeInterval = 0
     private static let throttleInterval: TimeInterval = 0.2
+    private static let streamingInterval: TimeInterval = 0.5
     private static let maxTrackedSessions = 16
 
     init(root: URL) {
@@ -88,6 +90,8 @@ actor PetHUDStateTracker {
         let now = Date().timeIntervalSince1970
         var session = await ensureSession(sessionID, existing: sessions[sessionID], now: now)
 
+        let previousMood = session.mood
+        let wasWorking = session.isWorking
         var immediate = false
         switch kind {
         case "prompt", "steer", "messageStarted":
@@ -314,7 +318,12 @@ actor PetHUDStateTracker {
         session.updatedAt = now
         sessions[sessionID] = session
         pruneIfNeeded()
-        scheduleFlush(immediate: immediate)
+        // Only repeated excerpt updates take the slower path. A transition
+        // to a new mood or work state must not wait behind a text flush.
+        let streaming = (kind == "thinking" || kind == "text")
+            && session.mood == previousMood && session.isWorking == wasWorking
+        let streamTransition = (kind == "thinking" || kind == "text") && !streaming
+        scheduleFlush(immediate: immediate || streamTransition, streaming: streaming)
     }
 
     private func ensureSession(_ id: String, existing: MutableSession?, now: Double) async -> MutableSession {
@@ -347,25 +356,37 @@ actor PetHUDStateTracker {
         }
     }
 
-    private func scheduleFlush(immediate: Bool) {
+    private func scheduleFlush(immediate: Bool, streaming: Bool = false) {
         let now = Date().timeIntervalSince1970
-        if immediate || (now - lastWriteTime) >= Self.throttleInterval {
+        let interval = streaming ? Self.streamingInterval : Self.throttleInterval
+        let due = lastWriteTime + interval
+        if immediate || now >= due {
             flushTask?.cancel()
-            flushTask = nil
-            writeSnapshot()
+            flushFromTimer()
             return
         }
-        guard flushTask == nil else { return }
-        let delay = max(0.05, Self.throttleInterval - (now - lastWriteTime))
+        // An existing earlier flush can cover this update. Never delay a
+        // pending ordinary update to wait for the slower text cadence.
+        if let flushDeadline, flushDeadline <= due { return }
+        flushTask?.cancel()
+        flushDeadline = due
+        let delay = max(0.05, due - now)
         flushTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-            guard !Task.isCancelled else { return }
-            await self?.flushFromTimer()
+            await self?.flushIfTimerIsCurrent()
         }
+    }
+
+    private func flushIfTimerIsCurrent() {
+        // Check after the actor hop as well: a critical event may already
+        // have canceled this timer and scheduled another one.
+        guard !Task.isCancelled else { return }
+        flushFromTimer()
     }
 
     private func flushFromTimer() {
         flushTask = nil
+        flushDeadline = nil
         writeSnapshot()
     }
 
