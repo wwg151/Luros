@@ -22,7 +22,7 @@ final class PetHUDRuntimeBridge {
         var stickyToolBanner: String?
         var thinking: String = ""
         var messageText: String = ""
-        var lastCompletedReply: String = ""
+        var lastCompletedReply: String?
         var lastError: String?
         var recoveryTitle: String?
         var recoveryMarquee: String?
@@ -37,10 +37,26 @@ final class PetHUDRuntimeBridge {
         var cachedSnapshot: PetHUDSessionState?
     }
 
+    private struct EventActivity {
+        var count = 0
+        var newest = Date.distantPast
+    }
+
+    private struct Publication: Equatable, Sendable {
+        let states: [PetHUDSessionState]
+        let replayingIDs: Set<String>
+        let inactiveOutsideSnapshot: [String: Double]
+    }
+
     private weak var runtime: ChatRuntime?
     private var projectNames: [String: String] = [:]
     private var cache: [UUID: IncrementalState] = [:]
-    private var lastPublishedStates: [PetHUDSessionState]?
+    private var eventActivity: [UUID: EventActivity] = [:]
+    private var desiredPublication: Publication?
+    private var published: Publication?
+    private var writing = false
+    private var retryScheduled = false
+    private var retryDelay: TimeInterval = 0.25
     private var isScheduled = false
     private var lastLook = Date.distantPast
     private let writer = DispatchQueue(label: "com.fluoxetine.luros.pethud.writer", qos: .utility)
@@ -85,98 +101,145 @@ final class PetHUDRuntimeBridge {
 
     private func publish() {
         guard let runtime, runtime.isReconciled else { return }
-        let activeCount = runtime.records.values.count { $0.summary.isWorking }
+        cache = cache.filter { runtime.records[$0.key] != nil }
+        eventActivity = eventActivity.filter { runtime.records[$0.key] != nil }
+
+        var activeCount = 0
+        var replayingIDs = Set<String>()
+        var inactive: [String: Double] = [:]
+        var ranked: [(record: ChatRecord, id: String, updatedAt: Double)] = []
+        for record in runtime.records.values {
+            if record.summary.isWorking { activeCount += 1 }
+            let id = record.sessionID ?? record.summary.id.uuidString
+            if record.replay != nil {
+                replayingIDs.insert(id)
+            } else if record.isListedInWidgets {
+                let updatedAt = activityTime(for: record)
+                ranked.append((record, id, updatedAt))
+                if !record.summary.isWorking {
+                    inactive[id] = max(inactive[id] ?? updatedAt, updatedAt)
+                }
+            }
+        }
+
         PetHUDController.shared.handleActiveWorkCountChanged(activeCount)
 
-        // Prune deleted conversations so cache stays bounded.
-        if cache.count > runtime.records.count {
-            let liveIDs = Set(runtime.records.keys)
-            cache = cache.filter { liveIDs.contains($0.key) }
+        // Rank by the same timestamp the HUD sees. A turn may finish long
+        // after the reader last interacted with its conversation.
+        ranked.sort { lhs, rhs in
+            if lhs.updatedAt != rhs.updatedAt { return lhs.updatedAt > rhs.updatedAt }
+            return lhs.id < rhs.id
         }
-
-        let replayingIDs = Set(
-            runtime.records.values
-                .filter { $0.replay != nil }
-                .compactMap { $0.sessionID ?? $0.summary.id.uuidString }
-        )
-
-        // Only the top 16 sessions ever reach the HUD. Pre-rank working chats
-        // first, then most recently touched, so archived histories are skipped.
-        let candidates = runtime.records.values
-            .filter { $0.isListedInWidgets && $0.replay == nil }
-            .sorted { lhs, rhs in
-                if lhs.summary.isWorking != rhs.summary.isWorking {
-                    return lhs.summary.isWorking
-                }
-                if lhs.summary.lastInteraction != rhs.summary.lastInteraction {
-                    return lhs.summary.lastInteraction > rhs.summary.lastInteraction
-                }
-                return lhs.summary.id.uuidString < rhs.summary.id.uuidString
-            }
-            .prefix(24)
-
-        let items = candidates
-            .map { record -> PetHUDSessionState in
-                let project = record.summary.projectName.map { projectNames[$0] ?? $0 }
-                return sessionState(for: record, projectName: project)
-            }
-            .sorted { lhs, rhs in
-                if lhs.updatedAt != rhs.updatedAt {
-                    return lhs.updatedAt > rhs.updatedAt
-                }
-                return lhs.id < rhs.id
-            }
-            .prefix(16)
-
-        let states = Array(items)
-        if states == lastPublishedStates, replayingIDs.isEmpty {
-            return
+        let states = ranked.prefix(16).map { item in
+            inactive.removeValue(forKey: item.id)
+            let project = item.record.summary.projectName.map { projectNames[$0] ?? $0 }
+            return sessionState(for: item.record, projectName: project, updatedAt: item.updatedAt)
         }
-        lastPublishedStates = states
+        desiredPublication = Publication(states: states, replayingIDs: replayingIDs, inactiveOutsideSnapshot: inactive)
+        startWriteIfNeeded(refreshReplay: !replayingIDs.isEmpty)
+    }
 
+    private func activityTime(for record: ChatRecord) -> Double {
+        let key = record.summary.id
+        let events = record.events
+        var activity = eventActivity[key] ?? EventActivity()
+        if activity.count > events.count {
+            activity = EventActivity()
+            eventActivity[key] = activity
+        }
+        if activity.count < events.count {
+            // Only look at timestamps; derive mood and excerpts for the
+            // chosen sessions alone. Subsequent looks read only new dates.
+            for event in events[activity.count...] {
+                activity.newest = max(activity.newest, event.time)
+            }
+            activity.count = events.count
+            eventActivity[key] = activity
+        }
+        return max(record.summary.lastInteraction, activity.newest).timeIntervalSince1970
+    }
+
+    private func startWriteIfNeeded(refreshReplay: Bool = false) {
+        guard !writing, !retryScheduled, let publication = desiredPublication,
+              publication != published || refreshReplay else { return }
+        writing = true
         let url = DataFolder.app.root.appendingPathComponent(PetHUDPaths.stateFileName)
         let now = Date().timeIntervalSince1970
-        writer.async {
-            // Merge with any newer background updates written by `lurosd-session`.
-            var mergedByID = Dictionary(states.map { ($0.id, $0) }) { first, _ in first }
-            // persisted-read: pet-state.json is transient live telemetry; unreadable data is simply overwritten.
-            if let existingData = try? Data(contentsOf: url),
-               let existing = try? JSONDecoder().decode(PetHUDStateSnapshot.self, from: existingData)
-            {
-                for bg in existing.sessions {
-                    if replayingIDs.contains(bg.id) {
-                        mergedByID[bg.id] = bg
-                    } else if let local = mergedByID[bg.id] {
-                        if bg.updatedAt > local.updatedAt + 0.3 {
-                            mergedByID[bg.id] = bg
-                        }
-                    } else if bg.isWorking || bg.waitingApproval {
-                        mergedByID[bg.id] = bg
-                    }
-                }
-            }
-
-            let snapshot = PetHUDStateSnapshot(
-                updatedAt: now,
-                sessions: Array(mergedByID.values.sorted { $0.updatedAt > $1.updatedAt }.prefix(16))
-            )
-            guard let encoded = try? JSONEncoder().encode(snapshot) else { return }
-            do {
-                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try encoded.write(to: url, options: .atomic)
-                _ = app_notify_post(PetHUDPaths.stateChangedNotification)
-            } catch {
-                // Ignore transient write errors
+        writer.async { [weak self] in
+            let success = Self.write(publication, to: url, now: now)
+            DispatchQueue.main.async { [weak self] in
+                self?.writeFinished(publication, success: success)
             }
         }
     }
 
-    private func sessionState(for record: ChatRecord, projectName: String?) -> PetHUDSessionState {
+    private func writeFinished(_ publication: Publication, success: Bool) {
+        writing = false
+        if success {
+            published = publication
+            retryDelay = 0.25
+            startWriteIfNeeded()
+        } else {
+            // Retry even if the last event was terminal and no more changes
+            // arrive. A queued retry always writes the newest desired state.
+            published = nil
+            retryScheduled = true
+            let delay = retryDelay
+            retryDelay = min(8, retryDelay * 2)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self else { return }
+                self.retryScheduled = false
+                self.startWriteIfNeeded()
+            }
+        }
+    }
+
+    private nonisolated static func write(_ publication: Publication, to url: URL, now: Double) -> Bool {
+        // Merge with any newer background updates written by `lurosd-session`.
+        var mergedByID = Dictionary(publication.states.map { ($0.id, $0) }) { first, _ in first }
+        // persisted-read: pet-state.json is transient live telemetry; unreadable data is simply overwritten.
+        if let existingData = try? Data(contentsOf: url),
+           let existing = try? JSONDecoder().decode(PetHUDStateSnapshot.self, from: existingData)
+        {
+            for bg in existing.sessions {
+                if publication.replayingIDs.contains(bg.id) {
+                    mergedByID[bg.id] = bg
+                } else if let local = mergedByID[bg.id] {
+                    if bg.updatedAt > local.updatedAt + 0.3 {
+                        mergedByID[bg.id] = bg
+                    }
+                } else if bg.isWorking || bg.waitingApproval {
+                    // A known terminal state outside the top 16 must still
+                    // displace its previous working or waiting state on disk.
+                    if let inactiveAt = publication.inactiveOutsideSnapshot[bg.id], bg.updatedAt <= inactiveAt {
+                        continue
+                    }
+                    mergedByID[bg.id] = bg
+                }
+            }
+        }
+
+        let ordered = mergedByID.values.sorted { lhs, rhs in
+            if lhs.updatedAt != rhs.updatedAt { return lhs.updatedAt > rhs.updatedAt }
+            return lhs.id < rhs.id
+        }
+        let snapshot = PetHUDStateSnapshot(updatedAt: now, sessions: Array(ordered.prefix(16)))
+        do {
+            let encoded = try JSONEncoder().encode(snapshot)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try encoded.write(to: url, options: .atomic)
+            _ = app_notify_post(PetHUDPaths.stateChangedNotification)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func sessionState(for record: ChatRecord, projectName: String?, updatedAt: Double) -> PetHUDSessionState {
         let key = record.summary.id
         let isWorking = record.summary.isWorking
         let title = String(record.summary.displayTitle.prefix(80))
         let id = record.sessionID ?? key.uuidString
-        let interactionAt = record.summary.lastInteraction.timeIntervalSince1970
         let events = record.events
 
         var state = cache[key] ?? IncrementalState()
@@ -185,28 +248,22 @@ final class PetHUDRuntimeBridge {
             || state.lastTitle != title
             || state.lastProjectName != projectName
             || state.lastSessionID != id
+            || state.lastEventAt != updatedAt
 
         if state.scannedCount > events.count {
-            // History was rewound or replaced; rebuild from the tail turns.
             state = IncrementalState()
             dirty = true
         }
+        state.lastEventAt = updatedAt
 
-        if state.scannedCount == 0, !events.isEmpty {
-            let start = Self.coldScanStart(in: events)
-            state.lastEventAt = interactionAt
+        if state.scannedCount < events.count {
+            let cold = state.scannedCount == 0
+            let start = cold ? Self.coldScanStart(in: events) : state.scannedCount
             Self.consume(events[start...], into: &state)
-            state.scannedCount = events.count
-            dirty = true
-        } else if state.scannedCount < events.count {
-            if interactionAt > state.lastEventAt {
-                state.lastEventAt = interactionAt
+            if cold, state.lastCompletedReply == nil {
+                state.lastCompletedReply = Self.replyBefore(start, in: events)
             }
-            Self.consume(events[state.scannedCount...], into: &state)
             state.scannedCount = events.count
-            dirty = true
-        } else if interactionAt > state.lastEventAt {
-            state.lastEventAt = interactionAt
             dirty = true
         }
 
@@ -248,11 +305,47 @@ final class PetHUDRuntimeBridge {
         return 0
     }
 
+    /// Find the latest reply in the skipped prefix. Only replay its own
+    /// chunks, not the old tools, approvals or reasoning between them.
+    private static func replyBefore(_ end: Int, in events: [TaskEvent]) -> String? {
+        guard let last = events[..<end].lastIndex(where: { replyChunk($0) != nil }) else { return nil }
+        var start = last
+        while start > 0, replyChunk(events[start])?.isDelta != false {
+            let previous = events[start - 1]
+            switch previous.kind {
+            case "prompt", "steer", "messageStarted", "messageDiscarded", "finished":
+                break
+            case TaskEvent.stateKind where previous.payload?["state"]?.stringValue.flatMap(TaskState.init(rawValue:))?.isTerminal == true:
+                break
+            default:
+                start -= 1
+                continue
+            }
+            break
+        }
+        var text = ""
+        for event in events[start...last] {
+            if let chunk = replyChunk(event) {
+                text = appendReply(chunk, to: text)
+            }
+        }
+        return text
+    }
+
+    private static func replyChunk(_ event: TaskEvent) -> (text: String, isDelta: Bool)? {
+        guard event.kind == "text" || event.kind == "message",
+              let text = event.payload?["text"]?.stringValue ?? event.payload?["delta"]?.stringValue,
+              !text.isEmpty else { return nil }
+        return (text, event.kind == "text" || event.payload?["delta"]?.stringValue != nil)
+    }
+
+    private static func appendReply(_ chunk: (text: String, isDelta: Bool), to current: String) -> String {
+        compact(chunk.isDelta ? current + chunk.text : chunk.text, tail: true, maxChars: 220)
+    }
+
     private static func consume(_ slice: ArraySlice<TaskEvent>, into state: inout IncrementalState) {
         for event in slice {
             let payload = event.payload
-            let ts = event.time.timeIntervalSince1970
-            if ts > state.lastEventAt { state.lastEventAt = ts }
 
             switch event.kind {
             case "prompt", "steer", "messageStarted":
@@ -279,11 +372,8 @@ final class PetHUDRuntimeBridge {
                 state.stickyToolBanner = nil
                 state.recoveryTitle = nil
             case "text", "message":
-                if let text = payload?["text"]?.stringValue ?? payload?["delta"]?.stringValue, !text.isEmpty {
-                    let isDelta = (payload?["delta"]?.stringValue != nil) || event.kind == "text"
-                    state.messageText = isDelta
-                        ? compact(state.messageText + text, tail: true, maxChars: 220)
-                        : compact(text, tail: true, maxChars: 220)
+                if let chunk = replyChunk(event) {
+                    state.messageText = appendReply(chunk, to: state.messageText)
                     state.lastCompletedReply = state.messageText
                 }
                 state.stickyToolMood = nil
@@ -431,7 +521,8 @@ final class PetHUDRuntimeBridge {
         } else {
             mood = .idle
             activityTitle = "Done"
-            marquee = state.lastCompletedReply.isEmpty ? title : state.lastCompletedReply
+            let reply = state.lastCompletedReply ?? ""
+            marquee = reply.isEmpty ? title : reply
             completedAt = state.lastEventAt
         }
 

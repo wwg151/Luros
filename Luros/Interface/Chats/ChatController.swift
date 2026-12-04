@@ -78,10 +78,28 @@ final class ChatController: UIViewController {
     /// a fast reply has brought its message to the top of the visible area,
     /// or the reader dragged, until the next turn.
     private var followedTurn: UUID?
+    private struct TodoFileStamp: Equatable {
+        let device: NSNumber
+        let inode: NSNumber
+        let modified: Date
+        let size: NSNumber
+
+        init?(_ url: URL) {
+            guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+                  let device = attrs[.systemNumber] as? NSNumber,
+                  let inode = attrs[.systemFileNumber] as? NSNumber,
+                  let modified = attrs[.modificationDate] as? Date,
+                  let size = attrs[.size] as? NSNumber else { return nil }
+            self.device = device
+            self.inode = inode
+            self.modified = modified
+            self.size = size
+        }
+    }
+
     private struct TodoCache {
         let sessionID: String
-        let modified: Date?
-        let size: UInt64
+        let stamp: TodoFileStamp
         let list: TodoList
     }
 
@@ -1012,19 +1030,19 @@ final class ChatController: UIViewController {
             // `Todos.json` synchronously on the main thread every batch.
             if let sessionID = runtime.records[chat.id]?.sessionID {
                 let todoURL = DataFolder.app.root.appendingPathComponent("Todos.json")
-                let attrs = try? FileManager.default.attributesOfItem(atPath: todoURL.path)
-                let modified = attrs?[.modificationDate] as? Date
-                let size = (attrs?[.size] as? NSNumber)?.uint64Value ?? 0
+                let stamp = TodoFileStamp(todoURL)
                 let list: TodoList
-                if let cached = todoCache,
-                   cached.sessionID == sessionID,
-                   cached.modified == modified,
-                   cached.size == size
+                if let stamp, let cached = todoCache,
+                   cached.sessionID == sessionID, cached.stamp == stamp
                 {
                     list = cached.list
                 } else {
-                    list = TodoStore(root: DataFolder.app.root).list(for: sessionID)
-                    todoCache = TodoCache(sessionID: sessionID, modified: modified, size: size, list: list)
+                    todoCache = nil
+                    let loaded = try? TodoStore(root: DataFolder.app.root).readList(for: sessionID)
+                    list = loaded ?? TodoList()
+                    if let loaded, let stamp, TodoFileStamp(todoURL) == stamp {
+                        todoCache = TodoCache(sessionID: sessionID, stamp: stamp, list: loaded)
+                    }
                 }
                 let shown = TodoListHiding.isHidden(list, for: sessionID) ? TodoList() : list
                 composer.todoPanel.show(shown, for: sessionID)
