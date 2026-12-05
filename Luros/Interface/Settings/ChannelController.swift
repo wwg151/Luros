@@ -432,40 +432,14 @@ final class ChannelController: TableController {
             field.autocapitalizationType = .none
         }
         alert.addTextField { field in
+            // iOS gives a secure field the system keyboard and refuses every
+            // third-party one to it, so the AppSecret is a plain field: the
+            // reader's own keyboard works here, and what they type is visible
+            // in this alert, which closes the moment they tap Connect.
             field.placeholder = "AppSecret"
             field.accessibilityLabel = "AppSecret"
-            field.isSecureTextEntry = true
             field.autocorrectionType = .no
             field.autocapitalizationType = .none
-
-            let toggle = UIButton(type: .system)
-            toggle.frame.size = CGSize(width: 44, height: 32)
-            toggle.setImage(UIImage(systemName: "eye"), for: .normal)
-            toggle.accessibilityLabel = String(localized: "Show AppSecret")
-            toggle.addAction(UIAction { [weak field, weak toggle] _ in
-                guard let field, let toggle else { return }
-                let text = field.text
-                let selection = field.selectedTextRange.map {
-                    (field.offset(from: field.beginningOfDocument, to: $0.start),
-                     field.offset(from: field.beginningOfDocument, to: $0.end))
-                }
-                // iOS chooses eligible keyboards when the field takes focus.
-                let wasEditing = field.isFirstResponder
-                if wasEditing { field.resignFirstResponder() }
-                field.isSecureTextEntry.toggle()
-                field.text = text
-                if wasEditing { field.becomeFirstResponder() }
-                if let (start, end) = selection,
-                   let from = field.position(from: field.beginningOfDocument, offset: start),
-                   let to = field.position(from: field.beginningOfDocument, offset: end) {
-                    field.selectedTextRange = field.textRange(from: from, to: to)
-                }
-                let hidden = field.isSecureTextEntry
-                toggle.setImage(UIImage(systemName: hidden ? "eye" : "eye.slash"), for: .normal)
-                toggle.accessibilityLabel = hidden ? String(localized: "Show AppSecret") : String(localized: "Hide AppSecret")
-            }, for: .touchUpInside)
-            field.rightView = toggle
-            field.rightViewMode = .always
         }
         alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
         alert.addAction(UIAlertAction(title: String(localized: "Connect"), style: .default) { [weak self, weak alert] _ in
