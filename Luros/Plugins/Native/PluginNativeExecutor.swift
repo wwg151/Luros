@@ -1,4 +1,5 @@
 import LurosCore
+import LurosProtocol
 import ObjectiveC.runtime
 import UIKit
 
@@ -252,7 +253,7 @@ final class PluginNativeExecutor {
         }
         var error: NSString?
         let object = PluginNativeExceptionGuard.catching({
-            cls.alloc().init()
+            cls.init()
         }, error: &error)
         if let error { throw LurosError(.internal, String(error)) }
         guard let createdObject = object as? NSObject else {
@@ -386,7 +387,7 @@ final class PluginNativeExecutor {
         } else {
             throw LurosError(.badRequest, "Unknown or mismatched anchor")
         }
-        constraint.priority = UILayoutPriority(obj["priority"]?.doubleValue ?? 1000)
+        constraint.priority = UILayoutPriority(Float(obj["priority"]?.doubleValue ?? 1000))
         constraint.isActive = obj["active"]?.boolValue ?? true
         constraints.append((pluginID, constraint))
         view.translatesAutoresizingMaskIntoConstraints = false
@@ -477,8 +478,7 @@ final class PluginNativeExecutor {
             } else {
                 recognizer = UIPanGestureRecognizer()
             }
-            let action = UIAction { action in
-                guard let gesture = action.sender as? UIGestureRecognizer else { return }
+            let proxy = GestureProxy { gesture in
                 var payload: [String: JSONValue] = ["state": .string(Self.stateName(gesture.state))]
                 if let pan = gesture as? UIPanGestureRecognizer {
                     let translation = pan.translation(in: view)
@@ -486,9 +486,12 @@ final class PluginNativeExecutor {
                 }
                 fire(.object(payload))
             }
-            recognizer.addAction(action)
+            recognizer.addTarget(proxy, action: #selector(GestureProxy.fire(_:)))
             view.addGestureRecognizer(recognizer)
-            remove = { view.removeGestureRecognizer(recognizer) }
+            remove = {
+                _ = proxy
+                view.removeGestureRecognizer(recognizer)
+            }
         case "valueChanged":
             guard let handle = handleJSON(obj), let control = resolve(handle) as? UIControl else {
                 throw LurosError(.badRequest, "Missing handle")
@@ -556,7 +559,7 @@ final class PluginNativeExecutor {
         if let handle = handleJSON(obj), let object = resolve(handle) {
             target = object
         } else if let className = obj["class"]?.stringValue, let cls = NSClassFromString(className) {
-            target = cls
+            target = unsafeBitCast(cls, to: NSObject.self)
         } else {
             throw LurosError(.badRequest, "Missing handle or class")
         }
@@ -581,7 +584,7 @@ final class PluginNativeExecutor {
                 let arg = args.first?.doubleValue ?? 0
                 unsafeBitCast(imp, to: (@convention(c) (AnyObject, Selector, Double) -> Void).self)(target, selector, arg)
             default:
-                error = "Unsupported signature \(signature)"
+                error = NSString(string: "Unsupported signature \(signature)")
             }
             return NSObject()
         }, error: &error)
@@ -624,6 +627,14 @@ final class PluginNativeExecutor {
         }
         return .object(["ok": .bool(true)])
     }
+}
+
+/// Gesture target that forwards recognizer callbacks to a closure. Retained by
+/// the subscription's remove closure (recognizers do not retain their target).
+private final class GestureProxy: NSObject {
+    private let handler: (UIGestureRecognizer) -> Void
+    init(handler: @escaping (UIGestureRecognizer) -> Void) { self.handler = handler }
+    @objc func fire(_ gesture: UIGestureRecognizer) { handler(gesture) }
 }
 
 /// KVO bridge that forwards changes to a closure.

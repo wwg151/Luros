@@ -53,7 +53,7 @@ final class PluginAppExecutorClient: @unchecked Sendable {
             let alive = running
             lock.unlock()
             guard alive else { return }
-            guard let connected = connect() else {
+            guard let connected = openSocket() else {
                 sleep(2)
                 continue
             }
@@ -75,7 +75,7 @@ final class PluginAppExecutorClient: @unchecked Sendable {
         }
     }
 
-    private func connect() -> Int32? {
+    private func openSocket() -> Int32? {
         let path = PluginPaths.socketPath(uid: geteuid())
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }

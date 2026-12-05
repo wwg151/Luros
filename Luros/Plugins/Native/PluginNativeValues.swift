@@ -232,7 +232,8 @@ enum PluginNativeValues {
                 path.move(to: CGPoint(x: args[0], y: args[1]))
             case "lineTo" where args.count >= 2:
                 path.addLine(to: CGPoint(x: args[0], y: args[1]))
-            case "curveTo", "cubicTo" where args.count >= 6:
+            case "curveTo", "cubicTo":
+                guard args.count >= 6 else { continue }
                 path.addCurve(
                     to: CGPoint(x: args[4], y: args[5]),
                     controlPoint1: CGPoint(x: args[0], y: args[1]),
