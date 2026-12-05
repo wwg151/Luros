@@ -51,6 +51,7 @@ final class SettingsViewController: TableController {
         case storage
         /// Settings ▸ Other: the WeChat ClawBot channel.
         case weChat
+        case qq
         case git
         /// Settings ▸ About: the icon, the slogan and what names this build.
         case about
@@ -75,6 +76,7 @@ final class SettingsViewController: TableController {
             case .templates: "templates"
             case .storage: "storage"
             case .weChat: "weChat"
+            case .qq: "qq"
             case .git: "git"
             case .about: "about"
             case .pluginRow: nil
@@ -131,6 +133,7 @@ final class SettingsViewController: TableController {
                     ? String(localized: "On")
                     : String(localized: "Off")
                 case .weChat: channelSummary
+                case .qq: qqSummary
                 case .memories: memorySummary
                 case .plugins: pluginSummary
                 default: nil
@@ -150,6 +153,7 @@ final class SettingsViewController: TableController {
     @objc private dynamic var memorySummary: String?
     /// Whether the WeChat channel is on, as the background service has it.
     @objc private dynamic var channelSummary: String?
+    private var qqSummary: String?
     private var pluginSummary: String?
     private var loader: Task<Void, Never>?
 
@@ -238,9 +242,12 @@ final class SettingsViewController: TableController {
     /// that changes it is the one that knows, and this row follows.
     private func loadChannelSummary() {
         Task { [weak self] in
-            let state = try? await LurosService.app.channelStatus()
-            guard let self, let state else { return }
-            channelSummary = state.enabled ? String(localized: "On") : String(localized: "Off")
+            async let weChat = try? LurosService.app.channelStatus()
+            async let qq = try? LurosService.app.channelStatus(kind: .qqClawBot)
+            let (weChatState, qqState) = await (weChat, qq)
+            guard let self else { return }
+            channelSummary = weChatState.map { $0.enabled ? String(localized: "On") : String(localized: "Off") }
+            qqSummary = qqState.map { $0.enabled ? String(localized: "On") : String(localized: "Off") }
             updateRows()
         }
     }
@@ -250,7 +257,7 @@ final class SettingsViewController: TableController {
         case .chat: [.preferences, .desktopPet]
         case .agent: [.modelProviders, .defaultModels, .permissionMode, .promptInjection, .memories, .skills, .plugins]
         case .environment: [.toolchain, .sdks, .developmentTools, .apps, .templates]
-        case .other: [.storage, .git, .weChat]
+        case .other: [.storage, .git, .weChat, .qq]
         case .about: [.about]
         }
         let mutations = PluginUISlotManager.shared.snapshot.settingsMutations
@@ -360,6 +367,7 @@ final class SettingsViewController: TableController {
         case .templates: (.templates, String(localized: "Templates"))
         case .storage: (.storage, String(localized: "Storage"))
         case .weChat: (.channel, String(localized: "WeChat ClawBot"))
+        case .qq: (.channel, String(localized: "QQ ClawBot"))
         case .git: (.git, String(localized: "Git"))
         case .about: (.about, String(localized: "About"))
         case .pluginRow: (.plugins, "")
@@ -410,6 +418,7 @@ final class SettingsViewController: TableController {
         case .templates: page = TemplatesController()
         case .storage: page = StorageController()
         case .weChat: page = ChannelController()
+        case .qq: page = ChannelController(kind: .qqClawBot)
         case .git: page = GitSettingsController()
         case .about: page = AboutViewController()
         case .pluginRow: return

@@ -19,6 +19,7 @@ final class ChannelController: TableController {
 
     private enum Row: Hashable {
         case status
+        case enabled
         case scan
         case code
         case signIn
@@ -41,6 +42,11 @@ final class ChannelController: TableController {
         self?.cell(in: table, content: row)
     }
 
+    private let kind: ChannelKind?
+    private var isQQ: Bool { kind == .qqClawBot }
+    private var qrTitle: String {
+        isQQ ? String(localized: "QQ sign-in code") : String(localized: "WeChat sign-in code")
+    }
     private var state: ChannelState?
     private var poll: Task<Void, Never>?
     private lazy var qrView: UIImageView = {
@@ -48,7 +54,7 @@ final class ChannelController: TableController {
         view.contentMode = .scaleAspectFit
         view.translatesAutoresizingMaskIntoConstraints = false
         view.isAccessibilityElement = true
-        view.accessibilityLabel = String(localized: "WeChat sign-in code")
+        view.accessibilityLabel = qrTitle
         return view
     }()
     private lazy var qrCell: UITableViewCell = {
@@ -75,7 +81,8 @@ final class ChannelController: TableController {
         return cell
     }()
 
-    init() {
+    init(kind: ChannelKind? = nil) {
+        self.kind = kind
         super.init(style: .insetGrouped)
     }
 
@@ -86,12 +93,21 @@ final class ChannelController: TableController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = String(localized: "WeChat ClawBot")
+        title = isQQ ? String(localized: "QQ ClawBot") : String(localized: "WeChat ClawBot")
         navigationItem.backButtonDisplayMode = .minimal
         dataSource.headerTitle = { section in
             section == .conversations ? String(localized: "Conversations") : nil
         }
+        let isQQ = self.isQQ
         dataSource.footerTitle = { section in
+            if isQQ {
+                switch section {
+                case .weChat:
+                    return String(localized: "Scan with QQ to link your bot. Only the account that links it can send messages to Luros.")
+                case .conversations:
+                    return String(localized: "QQ supports private text messages and replies. Confirm requests that need approval in Luros.")
+                }
+            }
             switch section {
             case .weChat:
                 // What a phone can type, where the reader is looking when they
@@ -129,8 +145,13 @@ final class ChannelController: TableController {
         // and the app's own language goes with it too, so a reply reads the
         // way this page does.
         Task {
-            await ChannelModelList.pushIfChanged()
-            await ChannelLanguage.pushIfChanged()
+            if isQQ {
+                guard let status = try? await LurosService.app.channelStatus(kind: kind), status.kind == .qqClawBot else { return }
+                _ = try? await LurosService.app.channelConfigure(language: ChannelLanguage.current, kind: kind)
+            } else {
+                await ChannelModelList.pushIfChanged()
+                await ChannelLanguage.pushIfChanged()
+            }
         }
     }
 
@@ -161,7 +182,9 @@ final class ChannelController: TableController {
 
     private func load() async {
         do {
-            apply(try await LurosService.app.channelStatus())
+            let state = try await LurosService.app.channelStatus(kind: kind)
+            guard state.kind == (kind ?? .weChatClawBot) else { return }
+            apply(state)
         } catch {
             // The background service is not there yet (or was restarted);
             // the next second tries again.
@@ -191,11 +214,19 @@ final class ChannelController: TableController {
             if state.phase == .needsCode {
                 rows.append(.code)
             }
+            if isQQ {
+                if state.account != nil {
+                    rows.append(contentsOf: [.enabled, .signOut])
+                } else {
+                    rows.append(state.phase == .starting || state.phase == .waitingForScan ? .signOut : .signIn)
+                }
+                return rows
+            }
             rows.append(state.phase == .signedIn || state.phase == .failed ? .signOut : .signIn)
             return rows
         case .conversations:
             guard state != nil else { return [] }
-            return [.project, .approvalMode]
+            return isQQ ? [.project] : [.project, .approvalMode]
         }
     }
 
@@ -216,6 +247,8 @@ final class ChannelController: TableController {
             case .signedIn: return String(localized: "Signed in")
             case .failed: return String(localized: "Sign-in failed")
             }
+        case .enabled:
+            return state.enabled ? String(localized: "On") : String(localized: "Off")
         case .scan:
             return state.account.map { String(localized: "Signed in as \($0)") }
         case .code, .signIn, .signOut:
@@ -234,14 +267,14 @@ final class ChannelController: TableController {
         case .scan:
             qrView.image = content.qr.flatMap(Self.qrImage)
             return qrCell
-        case .status, .code, .project, .approvalMode, .signIn, .signOut:
+        case .status, .enabled, .code, .project, .approvalMode, .signIn, .signOut:
             let cell = tableView.dequeueReusableCell(withIdentifier: "row")
                 ?? UITableViewCell(style: .value1, reuseIdentifier: "row")
             var configuration = UIListContentConfiguration.valueCell()
             configuration.text = title(of: content.row)
             configuration.secondaryText = content.detail
             switch content.row {
-            case .status: configuration.leadingGlyph(.live)
+            case .status, .enabled: configuration.leadingGlyph(.live)
             case .code: configuration.leadingGlyph(.code)
             case .project: configuration.leadingGlyph(.folder)
             case .approvalMode: configuration.leadingGlyph(.permissionMode)
@@ -266,7 +299,8 @@ final class ChannelController: TableController {
     private func title(of row: Row) -> String {
         switch row {
         case .status: String(localized: "Status")
-        case .scan: String(localized: "Scan this code with WeChat")
+        case .enabled: String(localized: "Enabled")
+        case .scan: isQQ ? String(localized: "Scan this code with QQ") : String(localized: "Scan this code with WeChat")
         case .code: String(localized: "Enter the number WeChat shows")
         case .signIn: String(localized: "Sign In")
         case .signOut: String(localized: "Sign Out")
@@ -313,18 +347,23 @@ final class ChannelController: TableController {
             // second phone scanning a 240-point code off this one is easier
             // the bigger it is drawn.
             if let qr = content.qr, let image = Self.qrImage(qr) {
-                present(UINavigationController(rootViewController: QRCodeController(image: image)), animated: true)
+                present(UINavigationController(rootViewController: QRCodeController(image: image, codeTitle: qrTitle)), animated: true)
             }
         case .status:
             break
+        case .enabled:
+            guard let state else { return }
+            run { [kind, enabled = !state.enabled] in
+                try await LurosService.app.channelConfigure(enabled: enabled, kind: kind)
+            }
         case .code:
             askForNumber()
         case .signIn:
-            run { try await LurosService.app.channelSignIn() }
+            run { [kind] in try await LurosService.app.channelSignIn(kind: kind) }
         case .signOut:
-            run { try await LurosService.app.channelSignOut() }
+            run { [kind] in try await LurosService.app.channelSignOut(kind: kind) }
         case .project:
-            chooseProject()
+            chooseProject(from: tableView.cellForRow(at: indexPath))
         case .approvalMode:
             chooseApprovalMode()
         }
@@ -362,17 +401,23 @@ final class ChannelController: TableController {
         present(alert, animated: true)
     }
 
-    private func chooseProject() {
+    private func chooseProject(from cell: UITableViewCell?) {
         let sheet = UIAlertController(title: String(localized: "Project"), message: nil, preferredStyle: .actionSheet)
+        let kind = self.kind
         sheet.addAction(UIAlertAction(title: String(localized: "General Chat"), style: .default) { [weak self] _ in
-            self?.run { try await LurosService.app.channelConfigure(clearsProject: true) }
+            self?.run { try await LurosService.app.channelConfigure(clearsProject: true, kind: kind) }
         })
         for name in Self.projectNames() {
             sheet.addAction(UIAlertAction(title: name, style: .default) { [weak self] _ in
-                self?.run { try await LurosService.app.channelConfigure(projectName: name) }
+                self?.run { try await LurosService.app.channelConfigure(projectName: name, kind: kind) }
             })
         }
         sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        if let popover = sheet.popoverPresentationController {
+            let anchor: UIView = cell.map { $0 as UIView } ?? tableView
+            popover.sourceView = anchor
+            popover.sourceRect = anchor.bounds
+        }
         present(sheet, animated: true)
     }
 
@@ -423,10 +468,10 @@ final class QRCodeController: UIViewController, UIScrollViewDelegate {
     private let scrollView = UIScrollView()
     private let imageView = UIImageView()
 
-    init(image: UIImage) {
+    init(image: UIImage, codeTitle: String) {
         self.image = image
         super.init(nibName: nil, bundle: nil)
-        title = String(localized: "WeChat sign-in code")
+        title = codeTitle
         navigationItem.rightBarButtonItem = UIBarButtonItem(
             title: String(localized: "Done"),
             primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
@@ -451,7 +496,7 @@ final class QRCodeController: UIViewController, UIScrollViewDelegate {
         imageView.image = image
         imageView.contentMode = .scaleAspectFit
         imageView.isAccessibilityElement = true
-        imageView.accessibilityLabel = String(localized: "WeChat sign-in code")
+        imageView.accessibilityLabel = title
         imageView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(imageView)
         let visible = scrollView.frameLayoutGuide

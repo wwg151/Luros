@@ -518,6 +518,17 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   `Lurosd/Dispatch/<Domain>Handler.swift` (and `CallerPolicy` if a worker may
   call it); and this list. A worker-served operation is then a case in that
   worker's handler.
+- **QQ ClawBot** is a separate Settings ▸ Other channel. Its native transport
+  follows `openclaw-qqbot@2.0.4` and its QR connector; it does not run Node.js
+  or an OpenClaw process. The root host keeps its credential in its private
+  state directory. The QR binding must return an owner OpenID; only that
+  user's C2C text messages are accepted. Its own conversation goes through
+  the app dispatcher with confirmation enabled, screen consent required and
+  unlock disabled. QQ never resolves approvals or transfers attachments.
+  Replies are matched to the originating prompt UUID and task, not just a
+  conversation. The optional `kind` on status, sign-in, sign-out and configure
+  defaults to WeChat when absent; verification codes and plugin pushes still
+  use WeChat only.
 - **A chat channel belongs to the session host, not to a worker**
   (`Lurosd/Session/Channel/WeChatChannel.swift`; the wire in
   `Operations/Channel.swift`, the page in `Interface/Settings/ChannelController.swift`).

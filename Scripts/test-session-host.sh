@@ -150,6 +150,8 @@ sources=(
     "$root/Lurosd/Session/Agent/AgentPublishRules.swift"
     "$root/Lurosd/Session/Notice/AgentNotices.swift"
     "$root/Lurosd/Session/Patience.swift"
+    "$root/Lurosd/Session/Channel/QQBotTransport.swift"
+    "$root/Tests/SessionHost/QQBotChecks.swift"
     "$root/Tests/SessionHost/AgentNoticeChecks.swift"
     "$root/Tests/SessionHost/AgentOpenChecks.swift"
     "$root/Tests/SessionHost/AgentHostRunChecks.swift"

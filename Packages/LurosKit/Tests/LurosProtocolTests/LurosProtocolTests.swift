@@ -164,6 +164,20 @@ final class OperationTableTests: XCTestCase {
         try WireRequest(request).decode(R.self)
     }
 
+    func testChannelSelectorIsBackwardCompatible() throws {
+        let legacy = Data("{}".utf8)
+        XCTAssertNil(try JSONCoding.decode(ChannelStatusRequest.self, from: legacy).kind)
+        XCTAssertNil(try JSONCoding.decode(ChannelSignInRequest.self, from: legacy).kind)
+        XCTAssertNil(try JSONCoding.decode(ChannelSignOutRequest.self, from: legacy).kind)
+        XCTAssertNil(try JSONCoding.decode(ChannelConfigureRequest.self, from: legacy).kind)
+        XCTAssertEqual(try request(for: ChannelStatusRequest(kind: .qqClawBot)).kind, .qqClawBot)
+        XCTAssertEqual(try request(for: ChannelSignInRequest(kind: .qqClawBot)).kind, .qqClawBot)
+        XCTAssertEqual(try request(for: ChannelSignOutRequest(kind: .qqClawBot)).kind, .qqClawBot)
+        let settings = try request(for: ChannelConfigureRequest(projectName: "Sandbox", kind: .qqClawBot))
+        XCTAssertEqual(settings.kind, .qqClawBot)
+        XCTAssertEqual(settings.projectName, "Sandbox")
+    }
+
     func testEnvelopeRoundTrip() throws {
         let request = try WireRequest(BuildStartRequest(projectID: "p1", configuration: .release))
         XCTAssertEqual(request.operation, .buildStart)

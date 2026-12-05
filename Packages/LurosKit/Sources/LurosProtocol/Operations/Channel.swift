@@ -1,23 +1,16 @@
 import LurosCore
 import Foundation
 
-// The chat channels Luros can be reached through: Settings ▸ Plugins signs
-// one in, and its messages run as conversations of a project the reader picks.
-//
-// One channel for now — WeChat, through the ClawBot plugin's iLink bot API
-// (`LurosCore/Ilink`). The session host owns it (`Lurosd/Session/Channel`):
-// the sign-in, the long poll, and the conversation each WeChat peer talks in.
-// The app only reads its state and gives it instructions; no token is ever
-// part of a request or a reply.
-//
-// What a peer's message becomes: a user message in a conversation of the
-// chosen project (a temporary chat when none is chosen), run like any other
-// turn; the reply is what that turn wrote. Approvals are never given from
-// WeChat — a turn that needs one waits for the app, and says so.
+// The chat channels Luros can be reached through: Settings ▸ Other signs
+// them in, and the session host owns their credentials and connections.
+// An absent selector means WeChat for compatibility with older clients.
+// QQ uses a separate binding and only accepts text from its bound owner.
+// No bot credentials are part of a request or reply.
 
 public enum ChannelKind: String, Codable, Sendable, CaseIterable {
     /// WeChat's ClawBot plugin, text in and out.
     case weChatClawBot
+    case qqClawBot
 }
 
 /// The names a channel writes into the protocol: `AgentOpenRequest.origin`
@@ -26,6 +19,7 @@ public enum ChannelKind: String, Codable, Sendable, CaseIterable {
 /// app alike.
 public enum ChatChannel: Sendable {
     public static let weChat = "wechat"
+    public static let qq = "qq"
 }
 
 /// Where a channel is in its life.
@@ -103,7 +97,9 @@ public struct ChannelState: Codable, Sendable, Equatable {
 public struct ChannelStatusRequest: OperationRequest {
     public typealias Response = ChannelState
     public static let operation = AppOperation.channelStatus
-    public init() {}
+    /// Absent on older clients; defaults to WeChat in the host.
+    public var kind: ChannelKind?
+    public init(kind: ChannelKind? = nil) { self.kind = kind }
 }
 
 /// Starts (or restarts) the sign-in: a code to scan, and the poll behind it.
@@ -111,7 +107,9 @@ public struct ChannelStatusRequest: OperationRequest {
 public struct ChannelSignInRequest: OperationRequest {
     public typealias Response = ChannelState
     public static let operation = AppOperation.channelSignIn
-    public init() {}
+    /// Absent on older clients; defaults to WeChat in the host.
+    public var kind: ChannelKind?
+    public init(kind: ChannelKind? = nil) { self.kind = kind }
 }
 
 /// The number WeChat showed on the phone, typed in while signing in.
@@ -129,6 +127,7 @@ public struct ChannelVerifyCodeRequest: OperationRequest {
 public struct ChannelConfigureRequest: OperationRequest {
     public typealias Response = ChannelState
     public static let operation = AppOperation.channelConfigure
+    public var kind: ChannelKind?
     public var enabled: Bool?
     public var projectName: String?
     public var approvalMode: ApprovalMode?
@@ -150,7 +149,8 @@ public struct ChannelConfigureRequest: OperationRequest {
         approvalMode: ApprovalMode? = nil,
         enabledModels: [String: [String]]? = nil,
         language: String? = nil,
-        clearsProject: Bool? = nil
+        clearsProject: Bool? = nil,
+        kind: ChannelKind? = nil
     ) {
         self.enabled = enabled
         self.projectName = projectName
@@ -158,6 +158,7 @@ public struct ChannelConfigureRequest: OperationRequest {
         self.enabledModels = enabledModels
         self.language = language
         self.clearsProject = clearsProject
+        self.kind = kind
     }
 }
 
@@ -166,7 +167,9 @@ public struct ChannelConfigureRequest: OperationRequest {
 public struct ChannelSignOutRequest: OperationRequest {
     public typealias Response = ChannelState
     public static let operation = AppOperation.channelSignOut
-    public init() {}
+    /// Absent on older clients; defaults to WeChat in the host.
+    public var kind: ChannelKind?
+    public init(kind: ChannelKind? = nil) { self.kind = kind }
 }
 
 /// One message a plugin asks the signed-in channel to send — the task
@@ -257,14 +260,13 @@ public struct ChannelSendResult: Codable, Sendable, Equatable {
 }
 
 public extension LurosService {
-    func channelStatus() async throws -> ChannelState {
-        try await send(ChannelStatusRequest())
+    func channelStatus(kind: ChannelKind? = nil) async throws -> ChannelState {
+        try await send(ChannelStatusRequest(kind: kind))
     }
 
-    /// Starts the sign-in; the page then polls `channelStatus()` for the
-    /// code's state.
-    func channelSignIn() async throws -> ChannelState {
-        try await send(ChannelSignInRequest())
+    /// Starts the sign-in; the page then polls the code's state.
+    func channelSignIn(kind: ChannelKind? = nil) async throws -> ChannelState {
+        try await send(ChannelSignInRequest(kind: kind))
     }
 
     func channelVerifyCode(_ code: String) async throws -> ChannelState {
@@ -278,7 +280,8 @@ public extension LurosService {
         approvalMode: ApprovalMode? = nil,
         enabledModels: [String: [String]]? = nil,
         language: String? = nil,
-        clearsProject: Bool? = nil
+        clearsProject: Bool? = nil,
+        kind: ChannelKind? = nil
     ) async throws -> ChannelState {
         try await send(ChannelConfigureRequest(
             enabled: enabled,
@@ -286,12 +289,13 @@ public extension LurosService {
             approvalMode: approvalMode,
             enabledModels: enabledModels,
             language: language,
-            clearsProject: clearsProject
+            clearsProject: clearsProject,
+            kind: kind
         ))
     }
 
-    func channelSignOut() async throws -> ChannelState {
-        try await send(ChannelSignOutRequest())
+    func channelSignOut(kind: ChannelKind? = nil) async throws -> ChannelState {
+        try await send(ChannelSignOutRequest(kind: kind))
     }
 
     /// Sends one message through Luros's own WeChat sign-in, for a plugin's

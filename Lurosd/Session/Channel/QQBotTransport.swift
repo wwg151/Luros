@@ -62,10 +62,12 @@ struct QQBotTransport: Sendable {
         }
     }
 
-    private final class NoRedirects: NSObject, URLSessionTaskDelegate {
-        func urlSession(
-            _: URLSession, task _: URLSessionTask,
-            willPerformHTTPRedirection _: HTTPURLResponse, newRequest _: URLRequest
+    private final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+        @objc dynamic func urlSession(
+            _: URLSession,
+            task _: URLSessionTask,
+            willPerformHTTPRedirection _: HTTPURLResponse,
+            newRequest _: URLRequest,
         ) async -> URLRequest? { nil }
     }
 

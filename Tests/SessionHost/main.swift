@@ -1637,6 +1637,10 @@ do {
     await expectErrorAsync("a project ID with a slash", code: .badRequest) { _ = try await reloaded.state(of: changed, kind: .build, project: "../x") }
 }
 
+// MARK: - QQ gateway (QQBotChecks.swift)
+
+try qqBotChecks()
+
 // MARK: - Agent notices (AgentNoticeChecks.swift)
 
 await agentNoticeChecks()

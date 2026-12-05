@@ -14,12 +14,14 @@ enum ChannelHandler: DomainHandler {
     static func handle(_ request: HostRequest, host: SessionHost) async -> HostReply {
         switch request.operation {
         case .channelStatus:
-            return await request.serve(ChannelStatusRequest.self) { _ in
-                await host.channels.state()
+            return await request.serve(ChannelStatusRequest.self) { status in
+                if status.kind == .qqClawBot { return await host.qqChannel.state() }
+                return await host.channels.state()
             }
         case .channelSignIn:
-            return await request.serve(ChannelSignInRequest.self) { _ in
-                await host.channels.signIn()
+            return await request.serve(ChannelSignInRequest.self) { signIn in
+                if signIn.kind == .qqClawBot { return try await host.qqChannel.signIn() }
+                return await host.channels.signIn()
             }
         case .channelVerifyCode:
             return await request.serve(ChannelVerifyCodeRequest.self) { code in
@@ -28,6 +30,12 @@ enum ChannelHandler: DomainHandler {
         case .channelConfigure:
             return await request.serve(ChannelConfigureRequest.self) { change in
                 let project = try ChannelProjects.resolve(home: host.home, name: change.projectName)
+                if change.kind == .qqClawBot {
+                    return try await host.qqChannel.configure(
+                        enabled: change.enabled, project: project,
+                        clearsProject: change.clearsProject == true, language: change.language
+                    )
+                }
                 return await host.channels.configure(
                     enabled: change.enabled,
                     projectName: project,
@@ -38,8 +46,9 @@ enum ChannelHandler: DomainHandler {
                 )
             }
         case .channelSignOut:
-            return await request.serve(ChannelSignOutRequest.self) { _ in
-                await host.channels.signOut()
+            return await request.serve(ChannelSignOutRequest.self) { signOut in
+                if signOut.kind == .qqClawBot { return try await host.qqChannel.signOut() }
+                return await host.channels.signOut()
             }
         case .channelSend:
             return await request.serve(ChannelSendRequest.self) { push in
