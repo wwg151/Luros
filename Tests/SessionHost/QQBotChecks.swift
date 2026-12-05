@@ -31,6 +31,15 @@ func qqBotChecks() throws {
           "opt-in also admits a separate sender when a paired owner exists")
     let oldState = try JSONDecoder().decode(ChannelState.self, from: Data(#"{"kind":"qqClawBot","phase":"off","enabled":false,"approvalMode":"confirm","listening":false}"#.utf8))
     check(oldState.qqAllowsUnpairedDMs == nil, "old hosts need not send the QQ DM policy")
+    check(oldState.qqOpenID == nil, "an older host's state carries no paired OpenID")
+    let paired = ChannelState(kind: .qqClawBot, phase: .signedIn, enabled: true, qqOpenID: "owner")
+    let pairedRoundTrip = try JSONDecoder().decode(ChannelState.self, from: JSONEncoder().encode(paired))
+    check(pairedRoundTrip.qqOpenID == "owner", "the page receives the paired account's OpenID")
+    check(QQBotTransport.APIError(status: 400, code: 11244, message: "主动消息发送失败").detail
+            == "11244: 主动消息发送失败",
+          "a platform refusal keeps its own code and message")
+    check(QQBotTransport.APIError(status: 502, code: nil, message: "Bad Gateway").detail == "HTTP 502: Bad Gateway",
+          "a refusal with no platform code keeps the HTTP status")
     let request = ChannelConfigureRequest(kind: .qqClawBot, qqAllowsUnpairedDMs: false)
     let roundTrip = try JSONDecoder().decode(ChannelConfigureRequest.self, from: JSONEncoder().encode(request))
     check(roundTrip.kind == .qqClawBot && roundTrip.qqAllowsUnpairedDMs == false,

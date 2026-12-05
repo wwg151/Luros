@@ -53,6 +53,10 @@ public struct ChannelState: Codable, Sendable, Equatable {
     public var qqPairingCommand: String?
     /// Nil on older hosts and other channels; only true permits unpaired QQ senders.
     public var qqAllowsUnpairedDMs: Bool?
+    /// The paired QQ account's OpenID, shown on the page read-only: a plugin
+    /// that talks to the bot with its own AppID and AppSecret needs it, and
+    /// there is nowhere else on the device to read it. Nil until paired.
+    public var qqOpenID: String?
     /// The bot it is signed in as (`ilink_bot_id`), shown on the page.
     public var account: String?
     /// `Projects/<name>` the conversations live in; nil for a temporary chat.
@@ -82,7 +86,8 @@ public struct ChannelState: Codable, Sendable, Equatable {
         signedInAt: Date? = nil,
         lastMessageAt: Date? = nil,
         qqPairingCommand: String? = nil,
-        qqAllowsUnpairedDMs: Bool? = nil
+        qqAllowsUnpairedDMs: Bool? = nil,
+        qqOpenID: String? = nil
     ) {
         self.kind = kind
         self.phase = phase
@@ -90,6 +95,7 @@ public struct ChannelState: Codable, Sendable, Equatable {
         self.qrContent = qrContent
         self.qqPairingCommand = qqPairingCommand
         self.qqAllowsUnpairedDMs = qqAllowsUnpairedDMs
+        self.qqOpenID = qqOpenID
         self.account = account
         self.projectName = projectName
         self.approvalMode = approvalMode
@@ -199,8 +205,10 @@ public struct ChannelSignOutRequest: OperationRequest {
 }
 
 /// One plugin notification to the signed-in bot's latest eligible thread.
-/// WeChat requires a thread token; QQ requires a recent message from the
-/// paired private account. The result reports when delivery was not possible.
+/// WeChat requires a thread token. QQ answers with a passive reply carrying
+/// the latest private message's id when there is one, and with a proactive
+/// message of the bot's own otherwise, so a bot allowed to send one is not
+/// held to a recent chat. The result reports when delivery was not possible.
 public struct ChannelSendRequest: OperationRequest {
     public typealias Response = ChannelSendResult
     public static let operation = AppOperation.channelSend

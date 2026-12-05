@@ -29,6 +29,7 @@ final class ChannelController: TableController {
         case manualSignIn
         case pair
         case qqUnpairedDMs
+        case qqOpenID
         case signOut
         case project
         case approvalMode
@@ -205,7 +206,9 @@ final class ChannelController: TableController {
         if state.kind == .qqClawBot {
             if state.account != nil {
                 if state.qqPairingCommand != nil { rows.append(.pair) }
-                rows.append(contentsOf: [.enabled, .signOut])
+                rows.append(.enabled)
+                if state.qqOpenID != nil { rows.append(.qqOpenID) }
+                rows.append(.signOut)
             } else if state.phase == .starting || state.phase == .waitingForScan {
                 rows.append(.signOut)
             } else {
@@ -244,6 +247,8 @@ final class ChannelController: TableController {
             return state.enabled ? String(localized: "On") : String(localized: "Off")
         case .scan:
             return state.account.map { String(localized: "Signed in as \($0)") }
+        case .qqOpenID:
+            return state.qqOpenID
         case .code, .signIn, .manualSignIn, .pair, .signOut, .commands:
             return nil
         case .qqUnpairedDMs:
@@ -284,7 +289,8 @@ final class ChannelController: TableController {
             cell.contentConfiguration = configuration
             cell.selectionStyle = .none
             return cell
-        case .status, .enabled, .code, .project, .approvalMode, .signIn, .manualSignIn, .pair, .signOut, .qqUnpairedDMs:
+        case .status, .enabled, .code, .project, .approvalMode, .signIn, .manualSignIn, .pair, .signOut, .qqUnpairedDMs,
+             .qqOpenID:
             let cell = tableView.dequeueReusableCell(withIdentifier: "row")
                 ?? UITableViewCell(style: .value1, reuseIdentifier: "row")
             var configuration = UIListContentConfiguration.valueCell()
@@ -292,7 +298,7 @@ final class ChannelController: TableController {
             configuration.secondaryText = content.detail
             switch content.row {
             case .status, .enabled: configuration.leadingGlyph(.live)
-            case .code: configuration.leadingGlyph(.code)
+            case .code, .qqOpenID: configuration.leadingGlyph(.code)
             case .project: configuration.leadingGlyph(.folder)
             case .approvalMode, .qqUnpairedDMs: configuration.leadingGlyph(.permissionMode)
             // A sign-in and a sign-out are buttons laid across the row, not
@@ -323,6 +329,7 @@ final class ChannelController: TableController {
         case .signIn: String(localized: "Sign In")
         case .manualSignIn: String(localized: "Connect with AppID and AppSecret")
         case .pair: String(localized: "Pair QQ account")
+        case .qqOpenID: String(localized: "QQ OpenID")
         case .qqUnpairedDMs: String(localized: "QQ DMs Without Pairing")
         case .signOut: String(localized: "Sign Out")
         case .project: String(localized: "Project")
@@ -389,6 +396,8 @@ final class ChannelController: TableController {
             if let command = states[kind]?.qqPairingCommand { showQQPairing(command) }
         case .signOut:
             run(for: kind) { try await LurosService.app.channelSignOut(kind: kind) }
+        case .qqOpenID:
+            if let openID = states[kind]?.qqOpenID { showQQOpenID(openID) }
         case .qqUnpairedDMs:
             chooseUnpairedDMs(from: tableView.cellForRow(at: indexPath))
         case .project:
@@ -467,6 +476,20 @@ final class ChannelController: TableController {
                 try await LurosService.app.channelSignInQQ(appID: appID, appSecret: secret)
             }
         })
+        present(alert, animated: true)
+    }
+
+    /// The paired account's OpenID, read-only: a plugin that signs in to the
+    /// bot with its own AppID and AppSecret fills this in, and there is no
+    /// other place on the device to read it.
+    private func showQQOpenID(_ openID: String) {
+        let alert = UIAlertController(title: title(of: .qqOpenID), message: openID, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "Copy"), style: .default) { _ in
+            UIPasteboard.general.setItems([["public.utf8-plain-text": openID]], options: [
+                .localOnly: true, .expirationDate: Date().addingTimeInterval(300),
+            ])
+        })
+        alert.addAction(UIAlertAction(title: String(localized: "Done"), style: .cancel))
         present(alert, animated: true)
     }
 

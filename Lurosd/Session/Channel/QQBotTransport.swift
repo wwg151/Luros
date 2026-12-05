@@ -24,6 +24,25 @@ struct QQBotTransport: Sendable {
     enum Failure: Error { case response, binding, disconnected }
     enum Poll { case pending, expired, bound(Credential) }
 
+    /// A refusal from the platform itself, kept as it came: a plugin shows
+    /// the code and the message, so a missing permission reads differently
+    /// from a rate limit or an expired reply window.
+    struct APIError: Error, Sendable, Equatable {
+        /// The HTTP status; 0 when no response arrived.
+        let status: Int
+        /// The platform's own error code, when it gave one.
+        let code: Int?
+        /// The platform's own message, verbatim.
+        let message: String
+
+        /// One line for `ChannelSendResult.detail`: the platform's code and
+        /// message, or the HTTP status when it gave neither.
+        var detail: String {
+            if let code { return "\(code): \(message)" }
+            return status > 0 ? "HTTP \(status): \(message)" : message
+        }
+    }
+
     struct Frame: Decodable {
         struct Body: Decodable {
             struct Author: Decodable {
@@ -149,6 +168,25 @@ struct QQBotTransport: Sendable {
         }
     }
 
+    /// A proactive C2C message: no `msg_id`, so no recent private message
+    /// from the account is needed. QQ grants it only to a bot with the
+    /// permission and rates it on its own; a refusal is thrown as `APIError`
+    /// carrying the platform's code and message, never folded into a local one.
+    func sendProactive(_ text: String, owner: String, token: String) async throws -> String? {
+        guard Self.validOwner(owner) else {
+            throw APIError(status: 0, code: nil, message: "The paired QQ OpenID is not valid.")
+        }
+        var sent: String?
+        for part in Self.replyChunks(text) {
+            try Task.checkCancellation()
+            let body = try await post(api.appendingPathComponent("v2/users/\(owner)/messages"), token: token, json: [
+                "content": part, "msg_type": 0,
+            ])
+            if let id = body["id"] as? String, !id.isEmpty { sent = id }
+        }
+        return sent
+    }
+
     static func replyChunks(_ text: String) -> [String] {
         var remaining = text[...]
         var parts: [String] = []
@@ -190,5 +228,37 @@ struct QQBotTransport: Sendable {
               let result = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { throw Failure.response }
         return result
+    }
+
+    /// A POST that keeps the platform's own refusal: a message endpoint
+    /// answers a refusal with a JSON body carrying `code` and `message`, and
+    /// that pair is what a plugin has to see.
+    private func post(_ url: URL, token: String, json: [String: Any]) async throws -> [String: Any] {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+        request.httpMethod = "POST"
+        request.setValue("QQBot \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: json)
+        let (data, response) = try await http.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        var body: [String: Any]?
+        if data.count <= 256 * 1024 {
+            body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        }
+        guard (200..<300).contains(status) else {
+            throw APIError(status: status,
+                           code: (body?["code"] as? Int) ?? (body?["err_code"] as? Int),
+                           message: (body?["message"] as? String) ?? (body?["err_msg"] as? String)
+                               ?? "HTTP \(status)")
+        }
+        guard let body else {
+            throw APIError(status: status, code: nil, message: "The reply was not JSON.")
+        }
+        // Some endpoints answer 200 with the refusal in the body alone.
+        if let code = body["code"] as? Int, code != 0 {
+            throw APIError(status: status, code: code,
+                           message: (body["message"] as? String) ?? "The platform refused the message.")
+        }
+        return body
     }
 }

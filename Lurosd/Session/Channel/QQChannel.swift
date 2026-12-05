@@ -88,7 +88,8 @@ actor QQChannel {
                             account: record.credential?.appID, projectName: record.projectName,
                             approvalMode: approvalMode, listening: listening, signedInAt: record.signedInAt,
                             lastMessageAt: lastMessageAt, qqPairingCommand: pairing?.command,
-                            qqAllowsUnpairedDMs: record.allowsUnpairedDMs == true)
+                            qqAllowsUnpairedDMs: record.allowsUnpairedDMs == true,
+                            qqOpenID: record.credential?.owner)
     }
 
     func resume() {
@@ -578,14 +579,9 @@ actor QQChannel {
         guard let owner = record.credential?.owner else {
             return .failed(line("Connect QQ and pair your account in Luros first.", "请先在 Luros 连接 QQ 并配对账号。"))
         }
-        guard phase == .signedIn, listening else {
-            return .failed(line("QQ is not connected. Try again when it reconnects.", "QQ 尚未连接，请在重新连接后重试。"))
-        }
-        guard let inbox = ownerInbox, inbox.sender == owner, inbox.expiresAt > Date() else {
-            return .failed(line("No recent paired QQ chat. Send the bot a private message first.", "没有近期的已配对 QQ 会话，请先给机器人发一条私聊消息。"))
-        }
-        guard pushDelivery == nil, turn == nil, submission == nil, deliveries.isEmpty else {
-            return .failed(line("QQ is busy sending a reply or notification. Try again shortly.", "QQ 正在处理回复或通知，请稍后重试。"))
+        guard pushDelivery == nil else {
+            return .failed(line("QQ is busy sending a reply or notification. Try again shortly.",
+                                "QQ 正在处理回复或通知，请稍后重试。"))
         }
         let body = WeChatChannel.pushBody(title: push.title, text: push.text, content: push.content)
         guard !body.isEmpty else {
@@ -594,16 +590,49 @@ actor QQChannel {
         // One message leaves room for ordinary replies under QQ's passive-reply quota.
         let text = body.count > 1500 ? String(body.prefix(1499)) + "…" : body
         let current = generation
+        // A recent private message from the paired account is the safest
+        // route: a passive reply carries its msg_id. Without one — or while a
+        // turn is running — the bot sends a proactive message of its own,
+        // which QQ counts separately and a bot with the permission may send
+        // outside the reply window. A paired OpenID is all either needs.
+        let replyTo: (messageID: String, expiresAt: Date)?
+        if let inbox = ownerInbox, inbox.sender == owner, inbox.expiresAt > Date() {
+            replyTo = (messageID: inbox.messageID, expiresAt: inbox.expiresAt)
+        } else {
+            replyTo = nil
+        }
+        let passive = replyTo != nil && phase == .signedIn && listening
+            && turn == nil && submission == nil && deliveries.isEmpty
         let delivery = Task<ChannelSendResult, Never> {
+            if let replyTo, passive {
+                do {
+                    try await deliver(text, to: replyTo.messageID, sender: owner, generation: current,
+                                      pushExpiresAt: replyTo.expiresAt)
+                    return ChannelSendResult(ok: true, detail: line("Sent", "已发送"))
+                } catch is CancellationError {
+                    // The conversation moved on; a proactive message needs no window.
+                } catch {
+                    NSLog("QQ ClawBot: a passive notification failed (%@)",
+                          String(describing: type(of: error)))
+                }
+            }
             do {
-                try await deliver(text, to: inbox.messageID, sender: owner, generation: current,
-                                  pushExpiresAt: inbox.expiresAt)
-                return ChannelSendResult(ok: true, detail: line("Sent", "已发送"))
+                guard let credential = record.credential else { throw CancellationError() }
+                let token = try await accessToken(credential, generation: current)
+                try check(current)
+                let id = try await transport.sendProactive(text, owner: owner, token: token)
+                return ChannelSendResult(ok: true, detail: line("Sent", "已发送"), messageID: id)
             } catch is CancellationError {
-                return .failed(line("The QQ conversation changed or is busy. Try again.", "QQ 会话已变更或正忙，请重试。"))
+                return .failed(line("The QQ settings changed while sending. Try again.",
+                                    "QQ 设置在发送过程中发生了变化，请重试。"))
+            } catch let error as QQBotTransport.APIError {
+                // The platform's own code and message, kept as they came: a
+                // missing permission, a rate limit and an expired window read
+                // differently, and a plugin shows this line as it is.
+                return .failed(line("QQ refused the notification: ", "QQ 拒绝发送：") + error.detail)
             } catch {
-                return .failed(line("QQ could not deliver the notification. Send the bot a new private message and try again.",
-                                    "QQ 未能送达通知，请给机器人发一条新的私聊消息后重试。"))
+                return .failed(line("QQ could not deliver the notification. Check the connection and try again.",
+                                    "QQ 未能送达通知，请检查连接后重试。"))
             }
         }
         pushDelivery = delivery
