@@ -141,6 +141,9 @@ public struct PluginManifest: Codable, Sendable, Hashable {
     public var ui: PluginUIManifest?
     public var settings: [PluginSettingDescriptor]?
     public var contributes: PluginContributes?
+    /// Opt-in capabilities the plugin asks for, e.g. `["native"]`. Granting is
+    /// per-plugin and reversible; absent means the declarative surface only.
+    public var capabilities: [String]?
 
     public init(
         schemaVersion: Int = 1,
@@ -155,7 +158,8 @@ public struct PluginManifest: Codable, Sendable, Hashable {
         main: String? = "backend.js",
         ui: PluginUIManifest? = nil,
         settings: [PluginSettingDescriptor]? = nil,
-        contributes: PluginContributes? = nil
+        contributes: PluginContributes? = nil,
+        capabilities: [String]? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.id = id
@@ -170,6 +174,7 @@ public struct PluginManifest: Codable, Sendable, Hashable {
         self.ui = ui
         self.settings = settings
         self.contributes = contributes
+        self.capabilities = capabilities
     }
 
     public static func isValidID(_ id: String) -> Bool {
@@ -229,19 +234,24 @@ public struct PluginStateEntry: Codable, Sendable, Hashable {
     public var sourceURL: String?
     public var installedVersion: String?
     public var config: [String: JSONValue]
+    /// Whether the user granted this plugin the `native` capability. Reversible
+    /// from Settings; revoking restores everything the plugin injected/hooked.
+    public var nativeGranted: Bool?
 
     public init(
         id: String,
         enabled: Bool = true,
         sourceURL: String? = nil,
         installedVersion: String? = nil,
-        config: [String: JSONValue] = [:]
+        config: [String: JSONValue] = [:],
+        nativeGranted: Bool? = nil
     ) {
         self.id = id
         self.enabled = enabled
         self.sourceURL = sourceURL
         self.installedVersion = installedVersion
         self.config = config
+        self.nativeGranted = nativeGranted
     }
 
     public init(from decoder: Decoder) throws {
@@ -251,6 +261,7 @@ public struct PluginStateEntry: Codable, Sendable, Hashable {
         sourceURL = try container.decodeIfPresent(String.self, forKey: .sourceURL)
         installedVersion = try container.decodeIfPresent(String.self, forKey: .installedVersion)
         config = try container.decodeIfPresent([String: JSONValue].self, forKey: .config) ?? [:]
+        nativeGranted = try container.decodeIfPresent(Bool.self, forKey: .nativeGranted)
     }
 }
 
@@ -270,6 +281,9 @@ public struct PluginCatalogSource: Codable, Sendable, Hashable, Identifiable {
 public struct PluginRegistryState: Codable, @unchecked Sendable {
     public var plugins: PreservedList<PluginStateEntry>
     public var sources: PreservedList<PluginCatalogSource>
+    /// Global kill switch for the `native` capability. Nil means on; turning it
+    /// off restores every plugin's injected views, hooks and observers.
+    public var nativeMasterEnabled: Bool?
 
     public init(
         plugins: PreservedList<PluginStateEntry> = PreservedList(),
@@ -279,11 +293,15 @@ public struct PluginRegistryState: Codable, @unchecked Sendable {
                 url: PluginPaths.defaultCatalogURL,
                 isDefault: true
             ),
-        ])
+        ]),
+        nativeMasterEnabled: Bool? = nil
     ) {
         self.plugins = plugins
         self.sources = sources
+        self.nativeMasterEnabled = nativeMasterEnabled
     }
+
+    public var nativeMasterOn: Bool { nativeMasterEnabled ?? true }
 
     public var hasEnabledPlugins: Bool {
         plugins.items.contains { $0.enabled }
@@ -575,6 +593,44 @@ public struct PluginRPCResponse: Codable, Sendable {
         self.result = result
         self.error = error
     }
+}
+
+// MARK: - Native capability reverse channel
+
+/// The opt-in capability that unlocks `ctx.native.*`. Declared in the manifest,
+/// granted per-plugin by the user, revocable from Settings.
+public enum PluginNativeCapability {
+    public static let native = "native"
+}
+
+/// Method names on the same length-prefixed plugin socket. `registerAppExecutor`
+/// upgrades a connection to a persistent bidirectional one; the host then sends
+/// `native.exec` / `native.requestGrant` requests down it and the app answers
+/// with response frames, while the app pushes `native.event` requests up it.
+public enum PluginNativeRPC {
+    public static let registerAppExecutor = "registerAppExecutor"
+    public static let exec = "native.exec"
+    public static let event = "native.event"
+    public static let requestGrant = "native.requestGrant"
+}
+
+/// Executor operations carried by `native.exec`.
+public enum PluginNativeOp {
+    public static let query = "query"
+    public static let tree = "tree"
+    public static let create = "create"
+    public static let set = "set"
+    public static let add = "add"
+    public static let remove = "remove"
+    public static let constrain = "constrain"
+    public static let animate = "animate"
+    public static let subscribe = "subscribe"
+    public static let unsubscribe = "unsubscribe"
+    public static let invoke = "invoke"
+    public static let hook = "hook"
+    public static let unhook = "unhook"
+    public static let release = "release"
+    public static let restore = "restore"
 }
 
 // MARK: - Declarative Native UI Slots
