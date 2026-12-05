@@ -185,6 +185,39 @@ final class PluginStore: @unchecked Sendable {
         entry.enabled = enabled
         state.upsert(entry)
         try writeStateUnlocked(state)
+        if !enabled { onNativeRestore?(id) }
+    }
+
+    // MARK: Native capability governance
+
+    /// Set by the app to the executor's restore; nil in the standalone host.
+    /// `nil` argument restores every plugin (master switch off).
+    var onNativeRestore: ((String?) -> Void)?
+
+    var nativeMasterEnabled: Bool { readState().nativeMasterOn }
+
+    func setNativeMasterEnabled(_ enabled: Bool) throws {
+        lock.lock()
+        var state = readStateUnlocked()
+        state.nativeMasterEnabled = enabled
+        try writeStateUnlocked(state)
+        lock.unlock()
+        if !enabled { onNativeRestore?(nil) }
+    }
+
+    func nativeGranted(pluginID: String) -> Bool {
+        readState().entry(for: pluginID)?.nativeGranted == true
+    }
+
+    func setNativeGranted(_ granted: Bool, pluginID: String) throws {
+        lock.lock()
+        var state = readStateUnlocked()
+        var entry = state.entry(for: pluginID) ?? PluginStateEntry(id: pluginID, enabled: true)
+        entry.nativeGranted = granted
+        state.upsert(entry)
+        try writeStateUnlocked(state)
+        lock.unlock()
+        if !granted { onNativeRestore?(pluginID) }
     }
 
     func updateConfig(_ config: [String: JSONValue], for id: String) throws {
@@ -247,6 +280,7 @@ final class PluginStore: @unchecked Sendable {
         var state = readStateUnlocked()
         state.remove(id: id)
         try writeStateUnlocked(state)
+        onNativeRestore?(id)
     }
 
     func installFromZip(data: Data, expectedSHA256: String? = nil, sourceURL: String? = nil, enable: Bool = true) throws -> PluginManifest {

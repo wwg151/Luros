@@ -12,6 +12,7 @@ import LurosProtocol
 /// (`mobile` or `root`) on every accepted connection.
 final class PluginHostServer: @unchecked Sendable {
     private let engine: PluginRuntimeEngine
+    let nativeBridge = PluginNativeBridge()
     private let uid: UInt32
     private let socketDir: String
     private let socketPath: String
@@ -43,6 +44,11 @@ final class PluginHostServer: @unchecked Sendable {
         }
 
         engine.startIfNeeded()
+        engine.isStandaloneHost = true
+        engine.nativeBridge = nativeBridge
+        nativeBridge.onEvent = { [weak engine] pluginID, subID, payload in
+            engine?.notifyNativeEvent(pluginID: pluginID, subID: subID, payload: payload)
+        }
         registerStateObserver()
         startAcceptLoop()
 
@@ -143,12 +149,22 @@ final class PluginHostServer: @unchecked Sendable {
     }
 
     private func handleConnection(fd: Int32) {
-        defer { close(fd) }
         guard let reqData = Self.readFrame(fd: fd),
               let req = try? JSONDecoder().decode(PluginRPCRequest.self, from: reqData)
         else {
+            close(fd)
             return
         }
+        if req.method == PluginNativeRPC.registerAppExecutor {
+            // Upgrade to a persistent bidirectional connection; the bridge owns
+            // the fd from here and closes it on detach.
+            nativeBridge.attach(fd: fd)
+            if let ack = try? JSONEncoder().encode(PluginRPCResponse(id: req.id, result: .object(["ok": .bool(true)]))) {
+                Self.writeFrame(fd: fd, payload: ack)
+            }
+            return
+        }
+        defer { close(fd) }
 
         let sem = DispatchSemaphore(value: 0)
         var response = PluginRPCResponse(id: req.id, error: "Internal error")
