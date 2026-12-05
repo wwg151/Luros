@@ -839,16 +839,24 @@ actor QQChannel {
         }
         let passive = replyTo != nil && phase == .signedIn && listening
             && turn == nil && submission == nil && deliveries.isEmpty
+        let useChinese = record.language?.hasPrefix("zh") == true
         let delivery = Task<ChannelSendResult, Never> {
             var passiveFailure: QQBotTransport.APIError?
             var imageFailure: String?
             func sentText(_ id: String?) -> ChannelSendResult {
-                let detail = imageFailure.map { line("Image failed (\($0)); sent text instead.", "图片发送失败（\($0)），已改发文字") }
-                    ?? line("Sent", "已发送")
+                let detail: String
+                if let imageFailure {
+                    detail = useChinese ? "图片发送失败（\(imageFailure)），已改发文字"
+                        : "Image failed (\(imageFailure)); sent text instead."
+                } else {
+                    detail = useChinese ? "已发送" : "Sent"
+                }
                 return ChannelSendResult(ok: true, detail: detail, messageID: id)
             }
             func failedText(_ reason: String) -> ChannelSendResult {
-                .failed(imageFailure.map { line("Image failed (\($0)); text failed (\(reason)).", "图片发送失败（\($0)），文字也未发送（\(reason)）") } ?? reason)
+                guard let imageFailure else { return .failed(reason) }
+                return .failed(useChinese ? "图片发送失败（\(imageFailure)），文字也未发送（\(reason)）"
+                               : "Image failed (\(imageFailure)); text failed (\(reason)).")
             }
             do {
                 guard let credential = record.credential else { throw CancellationError() }
