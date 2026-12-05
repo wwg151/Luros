@@ -40,6 +40,8 @@ actor QQChannel {
     private var submission: Task<Void, Never>?
     private var turnTimeout: Task<Void, Never>?
     private var deliveries: [UUID: Task<Void, Never>] = [:]
+    private var pushDelivery: Task<ChannelSendResult, Never>?
+    private var ownerInbox: (sender: String, messageID: String, expiresAt: Date)?
     private var socket: URLSessionWebSocketTask?
     private var generation = UUID()
     private var phase: ChannelPhase = .off
@@ -186,6 +188,9 @@ actor QQChannel {
         turnTimeout = nil
         for delivery in deliveries.values { delivery.cancel() }
         deliveries.removeAll()
+        pushDelivery?.cancel()
+        pushDelivery = nil
+        ownerInbox = nil
         socket?.cancel(with: .goingAway, reason: nil)
         socket = nil
         listening = false
@@ -241,6 +246,8 @@ actor QQChannel {
                 guard current == generation, !Task.isCancelled else { return }
                 if listening { delay = 2 }
                 listening = false
+                ownerInbox = nil
+                pushDelivery?.cancel()
                 pairing = nil
                 phase = .starting
                 token = nil
@@ -393,6 +400,10 @@ actor QQChannel {
         recentIDs.append(id)
         if recentIDs.count > 256 { recentIDs.removeFirst() }
         lastMessageAt = Date()
+        // Guest chats may receive their own replies, never task results.
+        if sender == record.credential?.owner {
+            ownerInbox = (sender, id, Date().addingTimeInterval(240))
+        }
         if text == "/help" {
             sendReply(line("/help — Show this guide.\nSend a private text message to chat with Luros. If Luros asks for approval, respond in the Luros app.",
                            "/help — 显示本说明。\n发送私聊文字消息即可与 Luros 对话。如需批准，请在 Luros App 中处理。"), to: id, sender: sender)
@@ -554,15 +565,69 @@ actor QQChannel {
     }
 
     private func reply(_ text: String, to id: String, sender: String, generation current: UUID) async {
-        guard current == generation, canReply(to: sender), let credential = record.credential else { return }
+        guard current == generation, canReply(to: sender) else { return }
         do {
-            let token = try await accessToken(credential, generation: current)
-            try check(current)
-            guard canReply(to: sender) else { return }
-            try await transport.send(text, owner: sender, replyTo: id, token: token)
+            try await deliver(text, to: id, sender: sender, generation: current)
         } catch {
             if current == generation { NSLog("QQ ClawBot: unable to deliver a reply") }
         }
+    }
+
+    private func deliver(_ text: String, to id: String, sender: String, generation current: UUID,
+                         pushExpiresAt: Date? = nil) async throws {
+        try check(current)
+        guard canReply(to: sender), let credential = record.credential else { throw CancellationError() }
+        let token = try await accessToken(credential, generation: current)
+        try check(current)
+        guard canReply(to: sender) else { throw CancellationError() }
+        if let pushExpiresAt {
+            guard phase == .signedIn, listening, record.credential?.owner == sender,
+                  pushExpiresAt > Date(), ownerInbox?.messageID == id,
+                  turn == nil, submission == nil, deliveries.isEmpty
+            else { throw CancellationError() }
+        }
+        try await transport.send(text, owner: sender, replyTo: id, token: token)
+    }
+
+    func sendPush(_ push: ChannelSendRequest) async -> ChannelSendResult {
+        guard record.enabled else {
+            return .failed(line("The QQ channel is off. Enable it in Settings.", "QQ 通道未开启，请在设置中开启。"))
+        }
+        guard let owner = record.credential?.owner else {
+            return .failed(line("Connect QQ and pair your account in Luros first.", "请先在 Luros 连接 QQ 并配对账号。"))
+        }
+        guard phase == .signedIn, listening else {
+            return .failed(line("QQ is not connected. Try again when it reconnects.", "QQ 尚未连接，请在重新连接后重试。"))
+        }
+        guard let inbox = ownerInbox, inbox.sender == owner, inbox.expiresAt > Date() else {
+            return .failed(line("No recent paired QQ chat. Send the bot a private message first.", "没有近期的已配对 QQ 会话，请先给机器人发一条私聊消息。"))
+        }
+        guard pushDelivery == nil, turn == nil, submission == nil, deliveries.isEmpty else {
+            return .failed(line("QQ is busy sending a reply or notification. Try again shortly.", "QQ 正在处理回复或通知，请稍后重试。"))
+        }
+        let body = WeChatChannel.pushBody(title: push.title, text: push.text, content: push.content)
+        guard !body.isEmpty else {
+            return .failed(line("There is nothing to send.", "没有要发送的内容。"))
+        }
+        // One message leaves room for ordinary replies under QQ's passive-reply quota.
+        let text = body.count > 1500 ? String(body.prefix(1499)) + "…" : body
+        let current = generation
+        let delivery = Task<ChannelSendResult, Never> {
+            do {
+                try await deliver(text, to: inbox.messageID, sender: owner, generation: current,
+                                  pushExpiresAt: inbox.expiresAt)
+                return ChannelSendResult(ok: true, detail: line("Sent", "已发送"))
+            } catch is CancellationError {
+                return .failed(line("The QQ conversation changed or is busy. Try again.", "QQ 会话已变更或正忙，请重试。"))
+            } catch {
+                return .failed(line("QQ could not deliver the notification. Send the bot a new private message and try again.",
+                                    "QQ 未能送达通知，请给机器人发一条新的私聊消息后重试。"))
+            }
+        }
+        pushDelivery = delivery
+        let result = await delivery.value
+        if current == generation { pushDelivery = nil }
+        return result
     }
 
     private func line(_ english: String, _ chinese: String) -> String {

@@ -6,10 +6,9 @@ import LurosCore
 import LurosProtocol
 import Network
 
-/// One push a plugin asks Luros's own WeChat sign-in to send (the task
-/// scheduler's WeChat channel): the notification it would read, and the task
-/// it is about.
+/// One notification a plugin asks a signed-in ClawBot channel to deliver.
 struct PluginChannelPush: Sendable, Equatable {
+    var channel: String
     var title: String
     var text: String
     var content: String
@@ -1023,10 +1022,10 @@ final class PluginJSContext: @unchecked Sendable {
         // A channel push: answered `{ ok, detail }`, never thrown, so the
         // plugin reads why a message did not go (the channel off, no
         // sign-in, no conversation yet, or the platform's refusal).
-        let channelSendBlock: @convention(block) (String, String, String, String, String, Double, JSValue, JSValue) -> Void = {
-            [weak self] (title: String, text: String, content: String, task: String, status: String, at: Double, resolve: JSValue, reject: JSValue) in
+        let channelSendBlock: @convention(block) (String, String, String, String, String, String, Double, JSValue, JSValue) -> Void = {
+            [weak self] (channel: String, title: String, text: String, content: String, task: String, status: String, at: Double, resolve: JSValue, reject: JSValue) in
             guard let self, !self.disposed else { return }
-            let push = PluginChannelPush(title: title, text: text, content: content, task: task, status: status, at: at)
+            let push = PluginChannelPush(channel: channel, title: title, text: text, content: content, task: task, status: status, at: at)
             let callback = self.onChannelSend
             Task.detached {
                 let result = await callback(push)
@@ -1047,7 +1046,7 @@ final class PluginJSContext: @unchecked Sendable {
         }
         ctx.setObject(triggerAgentBlock, forKeyedSubscript: "__lurosTriggerAgent" as NSString)
         ctx.setObject(notifyBlock, forKeyedSubscript: "__lurosNotify" as NSString)
-        ctx.setObject(channelSendBlock, forKeyedSubscript: "__lurosSendToWeChat" as NSString)
+        ctx.setObject(channelSendBlock, forKeyedSubscript: "__lurosSendToChannel" as NSString)
         ctx.setObject(startHttpBlock, forKeyedSubscript: "__lurosStartHttpServer" as NSString)
 
         // Storage
@@ -1264,12 +1263,13 @@ final class PluginJSContext: @unchecked Sendable {
             }
         };
 
-        // A push through Luros's own WeChat sign-in: `{ title, text,
+        // A push through a ClawBot channel: `{ title, text,
         // content, task, status, at }` in, `{ ok, detail }` back.
-        globalThis.__lurosWeChatPush = function(spec) {
+        globalThis.__lurosChannelPush = function(channel, spec) {
             var s = spec || {};
             return new Promise(function(resolve, reject) {
-                __lurosSendToWeChat(
+                __lurosSendToChannel(
+                    channel,
                     String(s.title || ''),
                     String(s.text || ''),
                     String(s.content || ''),
@@ -1467,14 +1467,14 @@ final class PluginJSContext: @unchecked Sendable {
                     __lurosNotify(String(o.title || ''), String(o.body || ''));
                 },
                 sendToWeChat: function(spec) {
-                    return __lurosWeChatPush(spec);
+                    return __lurosChannelPush('wechat', spec);
+                },
+                sendToQQ: function(spec) {
+                    return __lurosChannelPush('qq', spec);
                 },
                 sendToChannel: function(spec) {
                     var s = spec || {};
-                    if (String(s.channel || 'wechat').toLowerCase() !== 'wechat') {
-                        return Promise.resolve({ ok: false, detail: 'Only the wechat channel is supported.' });
-                    }
-                    return __lurosWeChatPush(s);
+                    return __lurosChannelPush(String(s.channel || 'wechat').trim().toLowerCase(), s);
                 }
             },
             fs: {

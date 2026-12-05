@@ -338,7 +338,7 @@ actor WeChatChannel {
 
     /// What a push reads: its title, then the short text, or the whole
     /// content when there is no short text.
-    private static func pushBody(title: String, text: String, content: String?) -> String {
+    static func pushBody(title: String, text: String, content: String?) -> String {
         let head = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let short = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let full = (content ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

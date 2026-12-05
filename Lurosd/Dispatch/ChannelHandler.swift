@@ -2,11 +2,9 @@ import LurosCore
 import LurosProtocol
 import Foundation
 
-/// Settings ▸ Plugins: the WeChat ClawBot channel. The host holds it
-/// (`Session/Channel/WeChatChannel`), so this handler is only the wire's way
-/// in: read its state, start a sign-in, hand it the number WeChat showed,
-/// change where its conversations run, sign out, or send one message a
-/// plugin asked for (the task scheduler's WeChat channel).
+/// Settings ▸ Plugins: the host owns the WeChat and QQ ClawBot channels.
+/// This handler routes status, sign-in, settings and plugin notifications.
+/// The verification-code operation remains WeChat-only.
 ///
 /// The project a request names is checked here, before the channel keeps it:
 /// a name nothing is stored under would open a conversation nowhere.
@@ -57,12 +55,14 @@ enum ChannelHandler: DomainHandler {
             }
         case .channelSend:
             return await request.serve(ChannelSendRequest.self) { push in
-                guard push.channel == ChatChannel.weChat
-                    || push.channel == ChannelKind.weChatClawBot.rawValue
-                else {
+                switch push.channel {
+                case ChatChannel.weChat, ChannelKind.weChatClawBot.rawValue:
+                    return await host.weChatChannel.sendPush(push)
+                case ChatChannel.qq, ChannelKind.qqClawBot.rawValue:
+                    return await host.qqChannel.sendPush(push)
+                default:
                     return .failed("“\(push.channel)” is not a channel Luros can send through.")
                 }
-                return await host.weChatChannel.sendPush(push)
             }
         default:
             return request.fail(LurosError(.badRequest, "\(request.operation.rawValue) is not a channel operation"))

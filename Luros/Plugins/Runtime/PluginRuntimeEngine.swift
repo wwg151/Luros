@@ -409,7 +409,7 @@ final class PluginRuntimeEngine: @unchecked Sendable {
                 guard let self else {
                     return .failed("The plugin host has shut down.")
                 }
-                return await self.sendToWeChat(push)
+                return await self.sendToChannel(push)
             }
         )
     }
@@ -496,14 +496,11 @@ final class PluginRuntimeEngine: @unchecked Sendable {
         recordPetBubble(PluginPetBubble(pluginID: pluginID, text: text, duration: 5.0))
     }
 
-    /// A plugin's push through Luros's own WeChat sign-in: the session host
-    /// holds the credential and the last thread, so the push is one
-    /// `channelSend` there, answered with what happened so the plugin can
-    /// log it. Never a silent success.
-    private func sendToWeChat(_ push: PluginChannelPush) async -> ChannelSendResult {
+    /// The host owns the signed-in channel and its most recent eligible thread.
+    private func sendToChannel(_ push: PluginChannelPush) async -> ChannelSendResult {
         do {
             return try await LurosService.app.channelSend(
-                channel: ChatChannel.weChat,
+                channel: push.channel,
                 title: push.title,
                 text: push.text,
                 content: push.content.isEmpty ? nil : push.content,

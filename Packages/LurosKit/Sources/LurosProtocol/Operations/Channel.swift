@@ -198,19 +198,14 @@ public struct ChannelSignOutRequest: OperationRequest {
     public init(kind: ChannelKind? = nil) { self.kind = kind }
 }
 
-/// One message a plugin asks the signed-in channel to send — the task
-/// scheduler's WeChat push — to the phone that wrote to the bot last, in
-/// that phone's last thread.
-///
-/// WeChat takes a bot's message only from a phone that has written to it
-/// first, and a thread's token expires, so the answer says what happened
-/// rather than the call failing silently: the channel is off, Luros is not
-/// signed in, no phone has written yet, or the platform refused it.
+/// One plugin notification to the signed-in bot's latest eligible thread.
+/// WeChat requires a thread token; QQ requires a recent message from the
+/// paired private account. The result reports when delivery was not possible.
 public struct ChannelSendRequest: OperationRequest {
     public typealias Response = ChannelSendResult
     public static let operation = AppOperation.channelSend
 
-    /// `ChatChannel.weChat`; the one channel a push goes through today.
+    /// `ChatChannel.weChat` (default) or `ChatChannel.qq`.
     public var channel: String
     public var title: String
     /// The short body, at most a few hundred characters: what a
