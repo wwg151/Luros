@@ -287,7 +287,7 @@ final class PluginsController: TableController, UIDocumentPickerDelegate {
 
     override func tableView(_: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch sections[section] {
-        case .runtime: return 3
+        case .runtime: return 2
         case .installed: return max(1, summaries.count)
         case .store:
             if catalogLoading && catalogItems.isEmpty { return 1 }
@@ -329,27 +329,12 @@ final class PluginsController: TableController, UIDocumentPickerDelegate {
                 }
                 cell.accessoryType = .none
                 cell.selectionStyle = .none
-            } else if indexPath.row == 1 {
+            } else {
                 config.text = String(localized: "Reload All Plugins")
                 config.image = UIImage(systemName: "arrow.clockwise")
                 config.textProperties.color = .tintColor
                 cell.accessoryType = .none
                 cell.selectionStyle = .default
-            } else {
-                config.text = String(localized: "Native Capability")
-                config.secondaryText = String(localized: "Allow granted plugins to inspect and modify the interface")
-                cell.accessoryType = .none
-                cell.selectionStyle = .none
-                let toggle = UISwitch()
-                toggle.isOn = PluginStore.shared.readState().nativeMasterOn
-                toggle.accessibilityLabel = String(localized: "Native Capability")
-                toggle.addAction(UIAction { [weak toggle] _ in
-                    guard let toggle else { return }
-                    try? PluginStore.shared.setNativeMasterEnabled(toggle.isOn)
-                }, for: .valueChanged)
-                cell.accessoryView = toggle
-                cell.contentConfiguration = config
-                return cell
             }
             cell.contentConfiguration = config
             cell.accessoryView = nil
@@ -518,7 +503,6 @@ final class PluginDetailController: TableController {
     private enum Section {
         case overview
         case settings
-        case native
         case actions
     }
 
@@ -550,11 +534,7 @@ final class PluginDetailController: TableController {
     }
 
     private var sections: [Section] {
-        var list: [Section] = [.overview]
-        if !settingsDescriptors.isEmpty { list.append(.settings) }
-        if summary.manifest.capabilities?.contains(PluginNativeCapability.native) == true { list.append(.native) }
-        list.append(.actions)
-        return list
+        settingsDescriptors.isEmpty ? [.overview, .actions] : [.overview, .settings, .actions]
     }
 
     override func numberOfSections(in _: UITableView) -> Int {
@@ -565,7 +545,6 @@ final class PluginDetailController: TableController {
         switch sections[section] {
         case .overview: summary.lastError == nil ? 4 : 5
         case .settings: settingsDescriptors.count
-        case .native: 1
         case .actions: summary.hasUI ? 5 : 4
         }
     }
@@ -574,7 +553,6 @@ final class PluginDetailController: TableController {
         switch sections[section] {
         case .overview: String(localized: "Information")
         case .settings: String(localized: "Configuration")
-        case .native: String(localized: "Native Access")
         case .actions: String(localized: "Actions")
         }
     }
@@ -633,25 +611,6 @@ final class PluginDetailController: TableController {
             }
             return cell
 
-        case .native:
-            let cell = UITableViewCell(style: .value1, reuseIdentifier: nil)
-            var config = UIListContentConfiguration.cell()
-            config.text = String(localized: "Grant Native Access")
-            config.secondaryText = String(localized: "Inspect, modify, animate and hook. Revoking restores everything.")
-            config.secondaryTextProperties.numberOfLines = 2
-            cell.contentConfiguration = config
-            cell.selectionStyle = .none
-            let toggle = UISwitch()
-            toggle.isOn = PluginStore.shared.nativeGranted(pluginID: summary.manifest.id)
-            toggle.accessibilityLabel = String(localized: "Grant Native Access")
-            toggle.addAction(UIAction { [weak self, weak toggle] _ in
-                guard let self, let toggle else { return }
-                try? PluginStore.shared.setNativeGranted(toggle.isOn, pluginID: self.summary.manifest.id)
-                self.onChanged()
-            }, for: .valueChanged)
-            cell.accessoryView = toggle
-            return cell
-
         case .actions:
             let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
             var config = UIListContentConfiguration.cell()
@@ -692,9 +651,6 @@ final class PluginDetailController: TableController {
             let desc = settingsDescriptors[indexPath.row]
             guard desc.type != .boolean else { return }
             editSetting(desc)
-
-        case .native:
-            break
 
         case .actions:
             let row = summary.hasUI ? indexPath.row : indexPath.row + 1

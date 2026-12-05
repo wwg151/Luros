@@ -51,16 +51,6 @@ final class PluginGlobalUIEngine {
         guard !started else { return }
         started = true
         UIViewController.installPluginGlobalLifecycleHooks()
-        PluginAppExecutorClient.shared.start()
-        PluginStore.shared.onNativeRestore = { pluginID in
-            Task { @MainActor in
-                if let pluginID {
-                    PluginNativeExecutor.shared.restore(pluginID: pluginID)
-                } else {
-                    PluginNativeExecutor.shared.restoreAll()
-                }
-            }
-        }
 
         NotificationCenter.default.addObserver(
             forName: .lurosPluginUISlotsDidChange,
@@ -100,7 +90,6 @@ final class PluginGlobalUIEngine {
 
     func reapplyAll() {
         let snapshot = PluginUISlotManager.shared.snapshot
-        PluginNativeExecutor.shared.sweepRestores()
         restoreAllPatchedViews()
         restoreAllPatchedFooters()
         restoreAllPatchedBarMenus()
