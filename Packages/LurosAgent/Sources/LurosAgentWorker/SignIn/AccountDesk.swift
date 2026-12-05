@@ -364,7 +364,16 @@ public actor AccountDesk {
         let stored = await Set(store.providerIds())
         var targets: [(provider: AgentProvider, accountID: String)] = []
         if let single = request.provider {
-            targets = Self.accountIDs(of: single, stored: stored).map { (single, $0) }
+            if let requestedAccount = request.accountID?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !requestedAccount.isEmpty
+            {
+                let resolved = AccountIDs.resolved(requestedAccount, for: single)
+                if AccountIDs.belongs(resolved, to: single), stored.contains(resolved) {
+                    targets = [(single, resolved)]
+                }
+            } else {
+                targets = Self.accountIDs(of: single, stored: stored).map { (single, $0) }
+            }
         } else {
             for listedProvider in AgentProvider.signInOrder {
                 for provider in Self.listed(listedProvider, stored: stored) {

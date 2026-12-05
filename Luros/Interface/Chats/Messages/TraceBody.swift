@@ -150,6 +150,11 @@ final class ToolCallSectionView: UIView {
     /// and the rest of the text is reached by scrolling inside it.
     private let panelScroll = BlockScrollView()
     private let panelLabel = UILabel()
+    private let measuring: Bool
+    private let maximumBlockHeight: CGFloat?
+    private var shownSection: ToolCallDetail.Section?
+    private var shownTextSize: UIContentSizeCategory?
+    private var pendingSection: ToolCallDetail.Section?
     /// Copies the block as it reads. A result is what the reader came for, so
     /// it sits in the corner of the box rather than in a menu.
     private let copyButton = UIButton(type: .system)
@@ -159,14 +164,16 @@ final class ToolCallSectionView: UIView {
     /// has a width and something to scroll.
     private var pendingScrollOffset: CGFloat?
     /// Reported as the reader scrolls, so a rebuilt row can come back here.
-    var onBlockScroll: ((CGFloat) -> Void)?
+    @objc dynamic var onBlockScroll: ((CGFloat) -> Void)?
     private var scrollTopPlain: NSLayoutConstraint?
     private var scrollTopCopy: NSLayoutConstraint?
 
     /// `maximumBlockHeight`: the tallest a block is drawn, as aimini's tool
     /// sections are. Nil draws a block as tall as it is, which is what the
     /// trace's page does with the room it has.
-    init(section: ToolCallDetail.Section, maximumBlockHeight: CGFloat? = nil) {
+    init(section: ToolCallDetail.Section, maximumBlockHeight: CGFloat? = nil, measuring: Bool = false) {
+        self.maximumBlockHeight = maximumBlockHeight
+        self.measuring = measuring
         super.init(frame: .zero)
 
         stack.axis = .vertical
@@ -192,6 +199,13 @@ final class ToolCallSectionView: UIView {
         panelScroll.showsVerticalScrollIndicator = maximumBlockHeight != nil
         panelScroll.delegate = panelScroll
         panelScroll.onScrolled = { [weak self] offset in self?.onBlockScroll?(offset) }
+        if !measuring {
+            panelScroll.onInteractionEnded = { [weak self] in
+                guard let self, let section = pendingSection else { return }
+                pendingSection = nil
+                showSection(section)
+            }
+        }
         panelLabel.numberOfLines = 0
         // The text keeps its whole height inside the panel. Without this the
         // cap would compress the label rather than the panel: the text would
@@ -290,6 +304,24 @@ final class ToolCallSectionView: UIView {
     }
 
     func configure(_ section: ToolCallDetail.Section) {
+        let textSize = UIApplication.shared.preferredContentSizeCategory
+        guard section != shownSection || shownTextSize != textSize else {
+            pendingSection = nil
+            return
+        }
+        // Updating the label can resize the scroll content and cancel its
+        // momentum. Keep only the latest value until the gesture settles.
+        if panelScroll.isDragging || panelScroll.isDecelerating {
+            pendingSection = section
+            return
+        }
+        pendingSection = nil
+        showSection(section)
+    }
+
+    private func showSection(_ section: ToolCallDetail.Section) {
+        shownSection = section
+        shownTextSize = UIApplication.shared.preferredContentSizeCategory
         let hasName = section.name?.isEmpty == false
         nameLabel.text = section.name
         nameLabel.isHidden = !hasName
@@ -302,7 +334,11 @@ final class ToolCallSectionView: UIView {
         valueLabel.isHidden = isBlock
         panel.isHidden = !isBlock
         if isBlock {
-            panelLabel.attributedText = Self.blockText(section, kind: kind)
+            if measuring, let maximumBlockHeight {
+                setSizingText(section.value, cappedAt: maximumBlockHeight)
+            } else {
+                panelLabel.attributedText = Self.blockText(section, kind: kind)
+            }
         } else {
             valueLabel.attributedText = Self.lineText(section, kind: kind)
         }
@@ -336,6 +372,24 @@ final class ToolCallSectionView: UIView {
         accessibilityValue = section.value
     }
 
+    /// Measuring only needs enough lines to reach the panel cap. For a log
+    /// with many hard breaks, do not even hand the rest to the sizing label.
+    @objc dynamic private func setSizingText(_ text: String, cappedAt height: CGFloat) {
+        let font = TraceBody.Style.blockFont
+        let lines = Int(ceil(height / font.lineHeight)) + 2
+        var breaks = 0
+        let end = text.prefix(4096).indices.first { index in
+            guard text[index].isNewline else { return false }
+            breaks += 1
+            return breaks == lines
+        }
+        panelLabel.numberOfLines = lines
+        panelLabel.attributedText = NSAttributedString(
+            string: end.map { String(text[..<$0]) } ?? text,
+            attributes: [.font: font],
+        )
+    }
+
     /// A value that is a word or a line, in the face its kind asks for.
     private static func lineText(_ section: ToolCallDetail.Section, kind: ToolCallDetail.Section.Kind) -> NSAttributedString {
         let isMonospaced = kind == .path || kind == .command
@@ -361,27 +415,34 @@ final class ToolCallSectionView: UIView {
                 attributes: [.font: font, .foregroundColor: UIColor.label],
             )
         }
-        let result = NSMutableAttributedString()
-        let lines = section.value.split(separator: "\n", omittingEmptySubsequences: false)
-        for (index, line) in lines.enumerated() {
-            let string = String(line)
+        let result = NSMutableAttributedString(
+            string: section.value,
+            attributes: [.font: font, .foregroundColor: UIColor.label],
+        )
+        let text = section.value as NSString
+        result.beginEditing()
+        defer { result.endEditing() }
+        text.enumerateSubstrings(
+            in: NSRange(location: 0, length: text.length),
+            options: [.byLines, .substringNotRequired],
+        ) { _, line, _, _ in
+            guard line.length > 0 else { return }
+            let first = text.character(at: line.location)
             let colour: UIColor
-            if string.hasPrefix("+++") || string.hasPrefix("---") {
-                colour = .secondaryLabel
-            } else if string.hasPrefix("+") {
-                colour = .systemGreen
-            } else if string.hasPrefix("-") {
-                colour = .systemRed
-            } else if string.hasPrefix("@@") {
+            switch first {
+            case 43, 45: // + or -
+                if line.length >= 3, text.character(at: line.location + 1) == first,
+                   text.character(at: line.location + 2) == first {
+                    colour = .secondaryLabel
+                } else {
+                    colour = first == 43 ? .systemGreen : .systemRed
+                }
+            case 64 where line.length >= 2 && text.character(at: line.location + 1) == 64: // @@
                 colour = .systemTeal
-            } else {
-                colour = .label
+            default:
+                return
             }
-            let isLast = index == lines.count - 1
-            result.append(NSAttributedString(
-                string: isLast ? string : string + "\n",
-                attributes: [.font: font, .foregroundColor: colour],
-            ))
+            result.addAttribute(.foregroundColor, value: colour, range: line)
         }
         return result
     }
@@ -410,9 +471,43 @@ final class ToolCallSectionView: UIView {
 /// the finger over every panel; this one begins to scroll only when there is
 /// something to reach, and leaves the drag to the transcript otherwise.
 final class BlockScrollView: UIScrollView, UIScrollViewDelegate {
-    /// Where the reader has got to, reported so a rebuilt panel can go back
-    /// there instead of showing its first line again.
-    var onScrolled: ((CGFloat) -> Void)?
+    /// A block being dragged or decelerating can be inside the transcript
+    /// even when the transcript's own pan recognizer is idle.
+    @objc dynamic private(set) static weak var activeReader: BlockScrollView?
+
+    @objc dynamic var isReading: Bool {
+        isTracking || isDragging || isDecelerating
+    }
+
+    /// Where the reader has got to, reported so a remounted row can restore it.
+    @objc dynamic var onScrolled: ((CGFloat) -> Void)?
+    @objc dynamic var onInteractionEnded: (() -> Void)?
+
+    func scrollViewWillBeginDragging(_: UIScrollView) {
+        Self.activeReader = self
+    }
+
+    func scrollViewDidEndDragging(_: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate { endReading() }
+    }
+
+    func scrollViewDidEndDecelerating(_: UIScrollView) {
+        endReading()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil {
+            if Self.activeReader === self { Self.activeReader = nil }
+        } else {
+            onInteractionEnded?()
+        }
+    }
+
+    @objc dynamic private func endReading() {
+        if Self.activeReader === self { Self.activeReader = nil }
+        onInteractionEnded?()
+    }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         onScrolled?(scrollView.contentOffset.y)
@@ -422,7 +517,8 @@ final class BlockScrollView: UIScrollView, UIScrollViewDelegate {
     /// fits leaves it to the transcript under it.
     override func layoutSubviews() {
         super.layoutSubviews()
-        isScrollEnabled = contentSize.height > bounds.height + 0.5
+        let next = contentSize.height > bounds.height + 0.5
+        if isScrollEnabled != next { isScrollEnabled = next }
     }
 
     override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {

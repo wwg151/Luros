@@ -40,12 +40,27 @@ final class ChatTraceSteps: UIView {
     /// what is on screen, so a stream grows the last of them in place.
     func show(_ summary: ChatMessage) {
         let steps = Self.drawn(summary).map { Self.paced($0) }
-        guard steps.map(\.id) == order else {
-            rebuild(with: steps)
-            return
+        let nextOrder = steps.map(\.id)
+        if nextOrder != order {
+            reconcile(with: steps, order: nextOrder)
         }
-        for step in steps {
+        for (index, step) in steps.enumerated() {
             let shape = ChatMessageShape(step)
+            // A placeholder and its replacement can share an ID. Reuse the
+            // view only while it can still display that kind of step.
+            let isThought: Bool
+            if case .thinking = step.role {
+                isThought = true
+            } else {
+                isThought = false
+            }
+            if let view = views[step.id], (view is ChatThoughtRow) != isThought {
+                stack.removeArrangedSubview(view)
+                view.removeFromSuperview()
+                let replacement = makeView(for: step)
+                stack.insertArrangedSubview(replacement, at: index)
+                views[step.id] = replacement
+            }
             if shown[step.id] != shape {
                 if let row = views[step.id] as? ChatToolCallRow {
                     row.show(step)
@@ -54,12 +69,8 @@ final class ChatTraceSteps: UIView {
                 }
                 shown[step.id] = shape
             }
-            // What the reader folded or unfolded is not part of the step's
-            // message: a row whose step has not changed still follows
-            // `ChatTraceExpansion`. This view also measures a summary the
-            // list is laying out (`height(for:width:)`), and a row left
-            // folded there would give an opened call no room, so the
-            // transcript clips what the reader just asked to see.
+            // Expansion lives outside the message. A remounted row follows
+            // the current expansion state even if its text is unchanged.
             if let row = views[step.id] as? ChatToolCallRow {
                 row.applyExpansion()
             } else if let row = views[step.id] as? ChatThoughtRow {
@@ -68,34 +79,38 @@ final class ChatTraceSteps: UIView {
         }
     }
 
-    private func rebuild(with steps: [ChatMessage]) {
-        for view in stack.arrangedSubviews {
+    private func reconcile(with steps: [ChatMessage], order nextOrder: [UUID]) {
+        // The common streaming edit is an append. Apply only the changed
+        // positions so that a panel doing a pan or decelerating stays mounted.
+        let edits = nextOrder.difference(from: order).inferringMoves()
+        for edit in edits.removals {
+            guard case let .remove(_, id, movedTo) = edit, let view = views[id] else { continue }
             stack.removeArrangedSubview(view)
-            view.removeFromSuperview()
-        }
-        views.removeAll(keepingCapacity: true)
-        shown.removeAll(keepingCapacity: true)
-        order = steps.map(\.id)
-        for step in steps {
-            let view: UIView
-            switch step.role {
-            case .thinking:
-                let row = ChatThoughtRow(step: step)
-                row.onToggle = { [weak self] in
-                    self?.onExpansionChange?()
-                }
-                view = row
-            default:
-                let row = ChatToolCallRow(step: step)
-                row.onToggle = { [weak self] in
-                    self?.onExpansionChange?()
-                }
-                view = row
+            if movedTo == nil {
+                view.removeFromSuperview()
+                views[id] = nil
+                shown[id] = nil
             }
-            stack.addArrangedSubview(view)
-            views[step.id] = view
-            shown[step.id] = ChatMessageShape(step)
         }
+        for edit in edits.insertions {
+            guard case let .insert(index, id, _) = edit else { continue }
+            let view = views[id] ?? makeView(for: steps[index])
+            stack.insertArrangedSubview(view, at: index)
+            views[id] = view
+        }
+        order = nextOrder
+    }
+
+    private func makeView(for step: ChatMessage) -> UIView {
+        shown[step.id] = ChatMessageShape(step)
+        if case .thinking = step.role {
+            let row = ChatThoughtRow(step: step)
+            row.onToggle = { [weak self] in self?.onExpansionChange?() }
+            return row
+        }
+        let row = ChatToolCallRow(step: step)
+        row.onToggle = { [weak self] in self?.onExpansionChange?() }
+        return row
     }
 
     override func layoutSubviews() {
@@ -139,8 +154,8 @@ final class ChatTraceSteps: UIView {
 
     private static var heights = ChatStepHeights<StepStamp>()
 
-    /// One view per kind of step, out of the hierarchy: a step is measured in
-    /// one of these, never by laying the whole stack out.
+    /// One view per kind of step, kept out of the hierarchy. The tool probe
+    /// measures only enough text to fill its capped viewport.
     private static var sizingCall: ChatToolCallRow?
     private static var sizingThought: ChatThoughtRow?
 
@@ -178,7 +193,7 @@ final class ChatTraceSteps: UIView {
             thought.applyExpansion()
             row = thought
         } else {
-            let call = sizingCall ?? ChatToolCallRow(step: step)
+            let call = sizingCall ?? ChatToolCallRow(step: step, measuring: true)
             sizingCall = call
             call.show(step)
             call.applyExpansion()

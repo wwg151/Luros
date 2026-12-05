@@ -1211,6 +1211,21 @@ final class PluginJSContext: @unchecked Sendable {
         }
         ctx.setObject(httpFetchBlock, forKeyedSubscript: "__lurosHttpFetchAsync" as NSString)
 
+        // Native provider quota refresh (reuses agentProviderQuota manualRefresh & rate limits, never exposes credentials)
+        let quotaRefreshBlock: @convention(block) (JSValue, JSValue, JSValue) -> Void = { [weak self] optsVal, resolve, reject in
+            guard let self else { return }
+            let opts = Self.jsValueToJSONValue(optsVal).objectValue ?? [:]
+            Task.detached(priority: .userInitiated) {
+                let payload = await Self.performQuotaRefresh(options: opts)
+                self.queue.async {
+                    guard !self.disposed else { return }
+                    resolve.call(withArguments: [Self.jsonValueToJSObject(payload)])
+                    _ = reject
+                }
+            }
+        }
+        ctx.setObject(quotaRefreshBlock, forKeyedSubscript: "__lurosQuotaRefreshAsync" as NSString)
+
         // Standard JS shim & `ctx` construction
         let pluginDirPath = record.directory.path
         let dataRootPath = PluginStore.shared.dataRoot.path
@@ -1484,6 +1499,13 @@ final class PluginJSContext: @unchecked Sendable {
                     });
                 }
             },
+            quota: {
+                refresh: function(opts) {
+                    return new Promise(function(resolve, reject) {
+                        __lurosQuotaRefreshAsync(opts || {}, resolve, reject);
+                    });
+                }
+            },
             storage: {
                 get: function(k) { return __lurosStorageGet(String(k)); },
                 set: function(k, v) { __lurosStorageSet(String(k), v === undefined ? null : v); },
@@ -1674,6 +1696,147 @@ final class PluginJSContext: @unchecked Sendable {
             height: dict["height"]?.doubleValue,
             panelID: dict["panelId"]?.stringValue ?? dict["panelID"]?.stringValue
         )
+    }
+
+    // MARK: - Native Quota Refresh
+
+    private struct StoredModelSelection: Decodable {
+        var provider: AgentProvider
+        var storeID: String?
+        var model: String?
+    }
+
+    private static func resolveCurrentChatSelection() -> (chatID: String?, provider: AgentProvider, accountID: String?, model: String?)? {
+        let defaults = UserDefaults(suiteName: "com.fluoxetine.luros") ?? .standard
+        let chatID = defaults.string(forKey: "chat.selectedID")?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let decoder = JSONDecoder()
+        var decoded: StoredModelSelection?
+        if let chatID, !chatID.isEmpty,
+           let data = defaults.data(forKey: "composer.modelSelection.conversation.\(chatID)")
+        {
+            decoded = try? decoder.decode(StoredModelSelection.self, from: data)
+        }
+        if decoded == nil, let data = defaults.data(forKey: "composer.modelSelection") {
+            decoded = try? decoder.decode(StoredModelSelection.self, from: data)
+        }
+        guard let selection = decoded else { return nil }
+        // No store id means the provider's own first account, which the
+        // worker resolves; the app has no table of store ids to look up.
+        let storeID = selection.storeID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (chatID, selection.provider, (storeID?.isEmpty == false) ? storeID : nil, selection.model)
+    }
+
+    private static func performQuotaRefresh(options: [String: JSONValue]) async -> JSONValue {
+        let resolvedChatID: String?
+        let provider: AgentProvider
+        let accountID: String?
+        let model: String?
+
+        if let rawProvider = options["provider"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawProvider.isEmpty
+        {
+            guard let parsed = AgentProvider(rawValue: rawProvider) else {
+                return .object([
+                    "ok": .bool(false),
+                    "outcome": .string(AgentQuotaFetchOutcome.failed.rawValue),
+                    "updated": .bool(false),
+                    "rateLimited": .bool(false),
+                    "error": .string("Unknown provider: \(rawProvider)"),
+                ])
+            }
+            provider = parsed
+            let explicitAccount = (options["accountID"]?.stringValue ?? options["storeID"]?.stringValue)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            accountID = (explicitAccount?.isEmpty == false) ? explicitAccount : nil
+            resolvedChatID = options["chatID"]?.stringValue
+            model = nil
+        } else if let current = resolveCurrentChatSelection() {
+            resolvedChatID = current.chatID
+            provider = current.provider
+            accountID = current.accountID
+            model = current.model
+        } else {
+            return .object([
+                "ok": .bool(false),
+                "outcome": .string(AgentQuotaFetchOutcome.failed.rawValue),
+                "updated": .bool(false),
+                "rateLimited": .bool(false),
+                "error": .string("No active provider selected for the current chat."),
+            ])
+        }
+
+        var base: [String: JSONValue] = [
+            "provider": .string(provider.rawValue),
+        ]
+        if let accountID, !accountID.isEmpty {
+            base["accountID"] = .string(accountID)
+        }
+        if let resolvedChatID, !resolvedChatID.isEmpty {
+            base["chatID"] = .string(resolvedChatID)
+        }
+        if let model, !model.isEmpty {
+            base["model"] = .string(model)
+        }
+
+        do {
+            let response = try await LurosService.app.agentProviderQuota(
+                provider: provider,
+                accountID: accountID,
+                mode: .manualRefresh,
+                foreground: true,
+                force: false,
+            )
+            guard let snapshot = response.quotas.first else {
+                base["ok"] = .bool(false)
+                base["outcome"] = .string(AgentQuotaFetchOutcome.failed.rawValue)
+                base["updated"] = .bool(false)
+                base["rateLimited"] = .bool(false)
+                base["error"] = .string("No signed-in account matched \(provider.rawValue)\(accountID.map { " (\($0))" } ?? "").")
+                return .object(base)
+            }
+
+            let now = Date()
+            let outcome = snapshot.outcome ?? ((snapshot.status == .available || snapshot.status == .exhausted) ? .updated : .failed)
+            let isUpdated = outcome == .updated
+            let isRateLimited = outcome == .rateLimited
+
+            base["ok"] = .bool(isUpdated)
+            base["outcome"] = .string(outcome.rawValue)
+            base["updated"] = .bool(isUpdated)
+            base["rateLimited"] = .bool(isRateLimited)
+            base["status"] = .string(snapshot.status.rawValue)
+            if let encoded = try? JSONValue(encoding: snapshot) {
+                base["snapshot"] = encoded
+            }
+            if isRateLimited {
+                let until = snapshot.manualDebounceUntil ?? snapshot.nextAllowedAt ?? snapshot.circuitBrokenUntil ?? snapshot.cooldownUntil
+                if let until, until > now {
+                    let seconds = max(1, Int(ceil(until.timeIntervalSince(now))))
+                    base["retryAfterSeconds"] = .number(Double(seconds))
+                }
+                if let summary = snapshot.errorSummary, !summary.isEmpty {
+                    base["error"] = .string(summary)
+                }
+            } else if !isUpdated {
+                if let summary = snapshot.errorSummary, !summary.isEmpty {
+                    base["error"] = .string(summary)
+                } else if outcome == .unsupported {
+                    base["error"] = .string("This provider does not support live quota queries.")
+                } else if outcome == .cached {
+                    base["error"] = .string("Returned cached quota without a fresh query.")
+                } else {
+                    base["error"] = .string("Quota query failed.")
+                }
+            }
+            return .object(base)
+        } catch {
+            base["ok"] = .bool(false)
+            base["outcome"] = .string(AgentQuotaFetchOutcome.failed.rawValue)
+            base["updated"] = .bool(false)
+            base["rateLimited"] = .bool(false)
+            base["error"] = .string(error.localizedDescription)
+            return .object(base)
+        }
     }
 
     private static func bootstrapPrefix() -> String? {

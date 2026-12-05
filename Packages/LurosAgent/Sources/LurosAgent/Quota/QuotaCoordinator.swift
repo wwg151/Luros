@@ -105,13 +105,14 @@ public actor QuotaCoordinator {
                 account: account,
                 poolID: poolID,
                 baseURL: baseURL,
+                outcome: .cached,
                 now: now,
             )
         }
 
         // Providers with no public API never hit network.
         if !supportsNetworkQuery(account: account, baseURL: baseURL) {
-            let billing = QuotaAdapters.billingOnlySnapshot(
+            var billing = QuotaAdapters.billingOnlySnapshot(
                 poolID: poolID,
                 provider: account.provider,
                 accountLabel: account.accountLabel,
@@ -126,6 +127,7 @@ public actor QuotaCoordinator {
                 ),
                 secretToScrub: account.credentials.access,
             )
+            billing.outcome = .unsupported
             return billing
         }
 
@@ -141,6 +143,7 @@ public actor QuotaCoordinator {
                             poolID: poolID,
                             baseURL: baseURL,
                             manualDebounceOverride: debounceUntil,
+                            outcome: .rateLimited,
                             now: now,
                         )
                     }
@@ -154,6 +157,7 @@ public actor QuotaCoordinator {
                         poolID: poolID,
                         baseURL: baseURL,
                         nextAllowedOverride: brokenUntil,
+                        outcome: .rateLimited,
                         now: now,
                     )
                 }
@@ -166,6 +170,7 @@ public actor QuotaCoordinator {
                         poolID: poolID,
                         baseURL: baseURL,
                         nextAllowedOverride: brokenUntil,
+                        outcome: .rateLimited,
                         now: now,
                     )
                 }
@@ -176,6 +181,7 @@ public actor QuotaCoordinator {
                         poolID: poolID,
                         baseURL: baseURL,
                         nextAllowedOverride: cooldownUntil,
+                        outcome: .rateLimited,
                         now: now,
                     )
                 }
@@ -204,6 +210,7 @@ public actor QuotaCoordinator {
                             account: account,
                             poolID: poolID,
                             baseURL: baseURL,
+                            outcome: .cached,
                             now: now,
                         )
                     }
@@ -283,16 +290,19 @@ public actor QuotaCoordinator {
         baseURL: String?,
         nextAllowedOverride: Date? = nil,
         manualDebounceOverride: Date? = nil,
+        outcome: AgentQuotaFetchOutcome? = nil,
         now: Date,
     ) -> AgentQuotaSnapshot {
         guard var snap = existing?.snapshot else {
-            return QuotaAdapters.billingOnlySnapshot(
+            var billing = QuotaAdapters.billingOnlySnapshot(
                 poolID: poolID,
                 provider: account.provider,
                 accountLabel: account.accountLabel,
                 baseURL: baseURL,
                 now: now,
             )
+            billing.outcome = outcome
+            return billing
         }
         snap.provider = account.provider
         snap.accountLabel = account.accountLabel ?? snap.accountLabel
@@ -311,6 +321,7 @@ public actor QuotaCoordinator {
             snap.cooldownUntil = cooldownUntil
             snap.nextAllowedAt = snap.nextAllowedAt ?? cooldownUntil
         }
+        snap.outcome = outcome
         return snap
     }
 
@@ -352,6 +363,7 @@ public actor QuotaCoordinator {
                 return now < until ? until : nil
             }
             snap.manualDebounceUntil = mode == .manualRefresh ? now.addingTimeInterval(Self.manualDebounceInterval) : activeManualDebounce
+            snap.outcome = nil
             let pool = PersistedQuotaPool(
                 poolID: poolID,
                 endpointKey: result.endpointKey ?? endpointKey,
@@ -368,7 +380,9 @@ public actor QuotaCoordinator {
                 secretToScrub: account.credentials.access,
                 preserveUsageOnEmptyRefresh: emptyCodexRefresh,
             )
-            return store.pool(for: poolID)?.snapshot ?? snap
+            var out = store.pool(for: poolID)?.snapshot ?? snap
+            out.outcome = (emptyCodexRefresh || out.status == .error) ? .failed : .updated
+            return out
         } catch let error as QuotaAdapterError {
             if case .relayProbeExhausted = error, let endpointKey {
                 store.storeRelayProbe(endpointKey: endpointKey, kind: .unsupported, now: now)
@@ -428,7 +442,13 @@ public actor QuotaCoordinator {
                 circuitBrokenUntil: circuitBrokenUntil,
             )
             store.upsertPool(pool, secretToScrub: account.credentials.access)
-            return store.pool(for: poolID)?.snapshot ?? snap
+            var out = store.pool(for: poolID)?.snapshot ?? snap
+            if case .rateLimited = error {
+                out.outcome = .rateLimited
+            } else {
+                out.outcome = .failed
+            }
+            return out
         } catch {
             let failures = (existing?.consecutiveFailures ?? 0) + 1
             let exponent = min(5, max(0, failures - 1))
@@ -472,7 +492,9 @@ public actor QuotaCoordinator {
                 circuitBrokenUntil: nil,
             )
             store.upsertPool(pool, secretToScrub: account.credentials.access)
-            return store.pool(for: poolID)?.snapshot ?? snap
+            var out = store.pool(for: poolID)?.snapshot ?? snap
+            out.outcome = .failed
+            return out
         }
     }
 
