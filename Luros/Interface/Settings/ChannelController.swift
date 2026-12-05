@@ -330,7 +330,7 @@ final class ChannelController: TableController {
         case .manualSignIn: String(localized: "Connect with AppID and AppSecret")
         case .pair: String(localized: "Pair QQ account")
         case .qqOpenID: String(localized: "QQ OpenID")
-        case .qqUnpairedDMs: String(localized: "QQ DMs Without Pairing")
+        case .qqUnpairedDMs: String(localized: "Skip Pairing")
         case .signOut: String(localized: "Sign Out")
         case .project: String(localized: "Project")
         case .approvalMode: String(localized: "Approval Mode")
@@ -506,7 +506,7 @@ final class ChannelController: TableController {
     private func chooseUnpairedDMs(from cell: UITableViewCell?) {
         let sheet = UIAlertController(
             title: title(of: .qqUnpairedDMs),
-            message: String(localized: "If allowed, anyone who can privately message this QQ bot can start a new temporary chat. Otherwise, only the paired account can chat."),
+            message: String(localized: "Once the QQ bot is connected with a valid AppID and AppSecret, choose Allow to use it without pairing. Anyone who can message the bot can then start their own temporary chat. If not allowed, only the paired account can use the bot."),
             preferredStyle: .actionSheet
         )
         for allowed in [false, true] {
