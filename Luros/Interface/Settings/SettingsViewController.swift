@@ -132,7 +132,7 @@ final class SettingsViewController: TableController {
                 case .promptInjection: Preferences.PromptInjection.enabled
                     ? String(localized: "On")
                     : String(localized: "Off")
-                case .weChat: channelSummary
+                case .weChat: weChatSummary
                 case .qq: qqSummary
                 case .memories: memorySummary
                 case .plugins: pluginSummary
@@ -152,7 +152,7 @@ final class SettingsViewController: TableController {
 
     @objc private dynamic var memorySummary: String?
     /// Whether the WeChat channel is on, as the background service has it.
-    @objc private dynamic var channelSummary: String?
+    @objc private dynamic var weChatSummary: String?
     private var qqSummary: String?
     private var pluginSummary: String?
     private var loader: Task<Void, Never>?
@@ -228,7 +228,7 @@ final class SettingsViewController: TableController {
         dataSource.beginLoad()
         updateRows()
         loadMemorySummary()
-        loadChannelSummary()
+        loadChannelSummaries()
         loadPluginSummary()
     }
 
@@ -238,15 +238,14 @@ final class SettingsViewController: TableController {
         updateRows()
     }
 
-    /// The channel's switch, read from the service that holds it: the page
-    /// that changes it is the one that knows, and this row follows.
-    private func loadChannelSummary() {
+    /// Read both channel switches from the background service.
+    private func loadChannelSummaries() {
         Task { [weak self] in
             async let weChat = try? LurosService.app.channelStatus()
             async let qq = try? LurosService.app.channelStatus(kind: .qqClawBot)
             let (weChatState, qqState) = await (weChat, qq)
             guard let self else { return }
-            channelSummary = weChatState.map { $0.enabled ? String(localized: "On") : String(localized: "Off") }
+            weChatSummary = weChatState.map { $0.enabled ? String(localized: "On") : String(localized: "Off") }
             qqSummary = qqState.map { $0.enabled ? String(localized: "On") : String(localized: "Off") }
             updateRows()
         }
