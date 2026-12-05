@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import LurosProtocol
 import Security
 
 /// Native subset of qqbot-connector 1.2.0 and qqbot-nodejs 1.0.4:
@@ -227,6 +228,61 @@ struct QQBotTransport: Sendable {
         payload["msg_type"] = 0
         payload["content"] = text
         return try await post(payload)
+    }
+
+    func sendImage(_ data: Data?, url: String?, owner: String, token: String) async throws -> String? {
+        guard Self.validOwner(owner) else { throw Failure.response }
+        let base = api.appendingPathComponent("v2/users/\(owner)")
+        return try await Self.sendImage(data, url: url) { endpoint, payload in
+            try await post(base.appendingPathComponent(endpoint), token: token, json: payload)
+        }
+    }
+
+    static func sendImage(_ data: Data?, url: String?,
+                          post: (String, [String: Any]) async throws -> [String: Any]) async throws -> String? {
+        try Task.checkCancellation()
+        let remote: [String: Any]? = validImageURL(url).map { ["file_type": 1, "url": $0, "srv_send_msg": false] }
+        func upload(_ payload: [String: Any]) async throws -> String {
+            try Task.checkCancellation()
+            let response = try await post("files", payload)
+            guard let info = response["file_info"] as? String, !info.isEmpty else {
+                throw ImageError.missingFileInfo
+            }
+            return info
+        }
+        let info: String
+        if let data, !data.isEmpty, data.count <= ChannelSendRequest.imageByteLimit {
+            do {
+                info = try await upload(["file_type": 1, "file_data": data.base64EncodedString(), "srv_send_msg": false])
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // Neither upload publishes a message, so switching sources here is safe.
+                guard let remote else { throw error }
+                info = try await upload(remote)
+            }
+        } else if let remote {
+            info = try await upload(remote)
+        } else {
+            throw ImageError.noSource
+        }
+        try Task.checkCancellation()
+        let response = try await post("messages", ["content": " ", "msg_type": 7, "media": ["file_info": info]])
+        return (response["id"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    enum ImageError: Error { case noSource, missingFileInfo }
+
+    private static func validImageURL(_ address: String?) -> String? {
+        guard let address, address.utf8.count <= 4096, !address.contains("\0"),
+              let url = URLComponents(string: address), url.scheme?.lowercased() == "https",
+              url.user == nil, url.password == nil, url.port == nil || url.port == 443,
+              let host = url.host?.lowercased(), !host.hasSuffix("."),
+              host.range(of: #"^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$"#, options: .regularExpression) != nil,
+              !host.hasSuffix(".local"), !host.hasSuffix(".localhost"), !host.hasSuffix(".internal"),
+              let validated = url.url else { return nil }
+        // Give QQ the public URL; the device makes no request to the supplied host.
+        return validated.absoluteString
     }
 
     static func replyChunks(_ text: String) -> [String] {

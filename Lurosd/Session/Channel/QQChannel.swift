@@ -818,7 +818,8 @@ actor QQChannel {
                                 "QQ 正在处理回复或通知，请稍后重试。"))
         }
         let body = WeChatChannel.pushBody(title: push.title, text: push.text, content: push.content)
-        guard !body.isEmpty else {
+        let hasImage = push.imageData != nil || push.image != nil || push.imageReadFailed == true
+        guard !body.isEmpty || hasImage else {
             return .failed(line("There is nothing to send.", "没有要发送的内容。"))
         }
         // Keep the existing one-message text fallback, but don't cut a Markdown link in half.
@@ -840,18 +841,41 @@ actor QQChannel {
             && turn == nil && submission == nil && deliveries.isEmpty
         let delivery = Task<ChannelSendResult, Never> {
             var passiveFailure: QQBotTransport.APIError?
+            var imageFailure: String?
+            func sentText(_ id: String?) -> ChannelSendResult {
+                let detail = imageFailure.map { line("Image failed (\($0)); sent text instead.", "图片发送失败（\($0)），已改发文字") }
+                    ?? line("Sent", "已发送")
+                return ChannelSendResult(ok: true, detail: detail, messageID: id)
+            }
+            func failedText(_ reason: String) -> ChannelSendResult {
+                .failed(imageFailure.map { line("Image failed (\($0)); text failed (\(reason)).", "图片发送失败（\($0)），文字也未发送（\(reason)）") } ?? reason)
+            }
             do {
                 guard let credential = record.credential else { throw CancellationError() }
                 let token = try await accessToken(credential, generation: current)
                 try check(current)
                 guard record.credential?.owner == owner else { throw CancellationError() }
+                if hasImage {
+                    do {
+                        let id = try await transport.sendImage(push.imageData, url: push.image, owner: owner, token: token)
+                        return ChannelSendResult(ok: true, detail: line("Image sent", "已发送图片"), messageID: id)
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        try check(current)
+                        imageFailure = imageFailureReason(error, localReadFailed: push.imageReadFailed == true)
+                        guard !body.isEmpty else {
+                            return failedText(line("No fallback text was provided.", "未提供备用文字"))
+                        }
+                    }
+                }
                 if let replyTo, passive, phase == .signedIn, listening,
                    replyTo.expiresAt > Date(), ownerInbox?.messageID == replyTo.messageID,
                    turn == nil, submission == nil, deliveries.isEmpty {
                     do {
                         let id = try await transport.sendPush(text, markdown: markdown, owner: owner,
                                                               replyTo: replyTo.messageID, token: token)
-                        return ChannelSendResult(ok: true, detail: line("Sent", "已发送"), messageID: id)
+                        return sentText(id)
                     } catch let error as QQBotTransport.APIError where error.isRejection {
                         passiveFailure = error
                     }
@@ -860,22 +884,41 @@ actor QQChannel {
                 // proactive notification needs no window or message ID.
                 try check(current)
                 let id = try await transport.sendPush(text, markdown: markdown, owner: owner, token: token)
-                return ChannelSendResult(ok: true, detail: line("Sent", "已发送"), messageID: id)
+                return sentText(id)
             } catch is CancellationError {
-                return .failed(line("The QQ settings changed while sending. Try again.",
-                                    "QQ 设置在发送过程中发生了变化，请重试。"))
+                return failedText(line("The QQ settings changed while sending. Try again.",
+                                       "QQ 设置在发送过程中发生了变化，请重试。"))
             } catch let error as QQBotTransport.APIError {
-                return .failed(error.detail)
+                return failedText(error.detail)
             } catch {
-                if let passiveFailure { return .failed(passiveFailure.detail) }
-                return .failed(line("QQ could not deliver the notification. Check the connection and try again.",
-                                    "QQ 未能送达通知，请检查连接后重试。"))
+                if let passiveFailure { return failedText(passiveFailure.detail) }
+                return failedText(line("QQ could not deliver the notification. Check the connection and try again.",
+                                       "QQ 未能送达通知，请检查连接后重试。"))
             }
         }
         pushDelivery = delivery
         let result = await delivery.value
         if current == generation { pushDelivery = nil }
         return result
+    }
+
+    private func imageFailureReason(_ error: Error, localReadFailed: Bool) -> String {
+        if let refusal = error as? QQBotTransport.APIError { return refusal.detail }
+        if let imageError = error as? QQBotTransport.ImageError {
+            switch imageError {
+            case .noSource:
+                return localReadFailed
+                    ? line("The plugin PNG could not be read and no valid HTTPS image URL was available.", "无法读取插件 PNG，也没有有效的 HTTPS 图片直链")
+                    : line("A valid HTTPS image URL is required.", "需要有效的 HTTPS 图片直链")
+            case .missingFileInfo:
+                return line("QQ did not return file_info.", "QQ 未返回 file_info")
+            }
+        }
+        if let network = error as? URLError {
+            // The URL error's description can contain request metadata.
+            return line("Network error \(network.errorCode)", "网络错误 \(network.errorCode)")
+        }
+        return line("QQ could not send the image.", "QQ 未能发送图片")
     }
 
     private func line(_ english: String, _ chinese: String) -> String {

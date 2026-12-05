@@ -164,3 +164,54 @@ func qqPushChecks() async throws {
         check(error.code == .timedOut && requests.count == 1, "an ambiguous timeout must not send a duplicate")
     }
 }
+
+func qqImageChecks() async throws {
+    let png = Data([137, 80, 78, 71, 13, 10, 26, 10, 0])
+    let url = "https://example.com/news.png"
+    let old = try JSONDecoder().decode(ChannelSendRequest.self, from: Data(#"{"channel":"qq","text":"fallback"}"#.utf8))
+    check(old.image == nil && old.imageData == nil && old.imageReadFailed == nil, "old pushes have no image")
+    let request = ChannelSendRequest(channel: "qq", title: "", text: "fallback", image: url, imageData: png)
+    let decoded = try JSONDecoder().decode(ChannelSendRequest.self, from: JSONEncoder().encode(request))
+    check(decoded.image == url && decoded.imageData == png, "the wire carries the URL and bytes without a file path")
+
+    var calls: [(String, [String: Any])] = []
+    let id = try await QQBotTransport.sendImage(png, url: url) { endpoint, payload in
+        calls.append((endpoint, payload))
+        return endpoint == "files" ? ["file_info": "image-token"] : ["id": "sent"]
+    }
+    check(id == "sent" && calls.map { $0.0 } == ["files", "messages"], "local upload sends only one media message")
+    let file = calls.first?.1
+    check(file?["file_type"] as? Int == 1 && file?["srv_send_msg"] as? Bool == false
+          && file?["file_data"] as? String == png.base64EncodedString() && file?["url"] == nil,
+          "local bytes win over the public URL and uploading does not send")
+    let message = calls.last?.1
+    check(message?["msg_type"] as? Int == 7 && message?["content"] as? String == " "
+          && (message?["media"] as? [String: String])?["file_info"] == "image-token"
+          && message?["msg_id"] == nil && message?["msg_seq"] == nil, "the image message is proactive")
+
+    let refusal = QQBotTransport.APIError(status: 400, code: 11244, message: "发送失败")
+    calls = []
+    do {
+        _ = try await QQBotTransport.sendImage(png, url: url) { endpoint, payload in
+            calls.append((endpoint, payload))
+            if calls.count == 1 || endpoint == "messages" { throw refusal }
+            return ["file_info": "url-token"]
+        }
+        check(false, "a refused media message must fail")
+    } catch let error as QQBotTransport.APIError {
+        check(error == refusal && calls.map { $0.0 } == ["files", "files", "messages"],
+              "retry the upload via URL, never retry the image message, preserve the platform error")
+        check(calls.dropFirst().first?.1["url"] as? String == url, "the backup upload passes the HTTPS URL to QQ")
+    }
+
+    calls = []
+    do {
+        _ = try await QQBotTransport.sendImage(nil, url: "file:///tmp/image.png") { endpoint, payload in
+            calls.append((endpoint, payload))
+            return [:]
+        }
+        check(false, "a file URL must not be uploaded")
+    } catch QQBotTransport.ImageError.noSource {
+        check(calls.isEmpty, "a rejected source makes no requests")
+    }
+}

@@ -1641,6 +1641,7 @@ do {
 
 try qqBotChecks()
 try await qqPushChecks()
+try await qqImageChecks()
 
 // MARK: - Agent notices (AgentNoticeChecks.swift)
 

@@ -552,7 +552,10 @@ final class PluginRuntimeEngine: @unchecked Sendable {
                 content: push.content.isEmpty ? nil : push.content,
                 task: push.task.isEmpty ? nil : push.task,
                 status: push.status.isEmpty ? nil : push.status,
-                at: push.at > 0 ? push.at : nil
+                at: push.at > 0 ? push.at : nil,
+                image: push.image,
+                imageData: push.imageData,
+                imageReadFailed: push.imageReadFailed ? true : nil
             )
         } catch {
             return .failed(String(describing: error))

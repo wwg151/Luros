@@ -227,6 +227,11 @@ public struct ChannelSendRequest: OperationRequest {
     public var status: String?
     /// Milliseconds since 1970, as the plugin keeps its times.
     public var at: Double?
+    /// Optional QQ rich media. The app passes bytes, never a filesystem path.
+    public var image: String?
+    public var imageData: Data?
+    public var imageReadFailed: Bool?
+    public static let imageByteLimit = 3 * 1024 * 1024
 
     public init(
         channel: String = ChatChannel.weChat,
@@ -235,7 +240,10 @@ public struct ChannelSendRequest: OperationRequest {
         content: String? = nil,
         task: String? = nil,
         status: String? = nil,
-        at: Double? = nil
+        at: Double? = nil,
+        image: String? = nil,
+        imageData: Data? = nil,
+        imageReadFailed: Bool? = nil
     ) {
         self.channel = channel
         self.title = title
@@ -244,16 +252,14 @@ public struct ChannelSendRequest: OperationRequest {
         self.task = task
         self.status = status
         self.at = at
+        self.image = image
+        self.imageData = imageData
+        self.imageReadFailed = imageReadFailed
     }
 
     private enum CodingKeys: String, CodingKey {
-        case channel
-        case title
-        case text
-        case content
-        case task
-        case status
-        case at
+        case channel, title, text, content, task, status, at
+        case image, imageData, imageReadFailed
     }
 
     public init(from decoder: any Decoder) throws {
@@ -265,6 +271,9 @@ public struct ChannelSendRequest: OperationRequest {
         task = try container.decodeIfPresent(String.self, forKey: .task)
         status = try container.decodeIfPresent(String.self, forKey: .status)
         at = try container.decodeIfPresent(Double.self, forKey: .at)
+        image = try container.decodeIfPresent(String.self, forKey: .image)
+        imageData = try container.decodeIfPresent(Data.self, forKey: .imageData)
+        imageReadFailed = try container.decodeIfPresent(Bool.self, forKey: .imageReadFailed)
     }
 }
 
@@ -344,7 +353,10 @@ public extension LurosService {
         content: String? = nil,
         task: String? = nil,
         status: String? = nil,
-        at: Double? = nil
+        at: Double? = nil,
+        image: String? = nil,
+        imageData: Data? = nil,
+        imageReadFailed: Bool? = nil
     ) async throws -> ChannelSendResult {
         try await send(ChannelSendRequest(
             channel: channel,
@@ -353,7 +365,10 @@ public extension LurosService {
             content: content,
             task: task,
             status: status,
-            at: at
+            at: at,
+            image: image,
+            imageData: imageData,
+            imageReadFailed: imageReadFailed
         ))
     }
 }
