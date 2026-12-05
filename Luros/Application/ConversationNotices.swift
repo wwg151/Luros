@@ -3,10 +3,9 @@ import UserNotifications
 
 /// The banners the session host posts as Luros when a conversation's turn
 /// ends or it waits for a decision (`NoticePoster`, AGENTS.md ▸ The session
-/// host's own work ▸ Notifications). They are for a reader who is elsewhere:
-/// while Luros is in front, none shows, and opening a conversation clears
-/// the ones it left. A tap hands the banner's link to the app's own URL
-/// handling.
+/// host's own work ▸ Notifications). Luros also presents notifications in
+/// the foreground. Opening a conversation clears its delivered notices;
+/// a banner tap hands its link to the app's URL handling.
 @MainActor
 final class ConversationNotices: NSObject, UNUserNotificationCenterDelegate {
     static let shared = ConversationNotices()
@@ -52,10 +51,7 @@ final class ConversationNotices: NSObject, UNUserNotificationCenterDelegate {
         willPresent _: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void,
     ) {
-        DispatchQueue.main.async {
-            let active = UIApplication.shared.applicationState == .active
-            completionHandler(active ? [] : [.banner, .list, .sound])
-        }
+        completionHandler([.banner, .list, .sound])
     }
 
     @objc dynamic nonisolated func userNotificationCenter(

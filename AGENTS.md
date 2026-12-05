@@ -1003,9 +1003,10 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
     `<session>.turn.<n>`, `<session>.approval.<n>` and
     `<session>.notice.<n>`, the thread is the session, and `userInfo`
     `link` is `lurosdev://conversation/<session>`, which a tap hands to
-    `UIApplication.open` (`ConversationNotices`). Banners are for a reader
-    elsewhere: `willPresent` shows nothing while the app is active, opening
-    a conversation (or coming back to it) removes its delivered ones, so
+    `UIApplication.open` (`ConversationNotices`). `willPresent` allows
+    all Luros notifications to appear in the foreground as banner, list
+    and sound, subject to system settings. Opening a conversation (or
+    coming back to it) removes its delivered notices, and so
     does deleting it or its project (a banner left behind would open
     nothing), and the app asks for authorization when the reader first
     sends a message.
