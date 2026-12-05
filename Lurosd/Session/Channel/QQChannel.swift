@@ -1,6 +1,7 @@
 import LurosCore
 import LurosProtocol
 import Foundation
+import Darwin
 
 /// QQ has its own binding and connection. Unpaired senders are opt-in and
 /// get isolated temporary turns. Approvals stay in Luros.
@@ -16,6 +17,23 @@ actor QQChannel {
         // Older records have no mode; keep their Strict behavior.
         var approvalMode: ApprovalMode?
         var allowsUnpairedDMs: Bool?
+        var ownerSessions: [String: Destination]?
+        var modelProvider: AgentProvider?
+        var modelName: String?
+        var effort: AgentReasoningEffort?
+    }
+
+    private struct Destination: Codable {
+        var project: String?
+        var temporaryID: String?
+    }
+
+    private var ownerSessions: [String: Destination] {
+        var sessions = record.ownerSessions ?? [:]
+        if let id = record.sessionID {
+            sessions[id] = Destination(project: record.projectName, temporaryID: record.temporaryID)
+        }
+        return sessions
     }
 
     private var approvalMode: ApprovalMode { record.approvalMode ?? .confirm }
@@ -35,6 +53,7 @@ actor QQChannel {
     private let transport = QQBotTransport()
     private let route: @Sendable (WireRequest) async -> WireReply
     private let selectModel: @Sendable (String?, String?, Bool) async -> ChannelModel?
+    private let listModels: @Sendable () async -> [ChannelModel]
     private var record: Record
     private let unreadable: Bool
     private var lifecycle: Task<Void, Never>?
@@ -58,10 +77,12 @@ actor QQChannel {
 
     init(file: URL, home: String,
          selectModel: @escaping @Sendable (String?, String?, Bool) async -> ChannelModel?,
+         listModels: @escaping @Sendable () async -> [ChannelModel],
          route: @escaping @Sendable (WireRequest) async -> WireReply) {
         self.file = file
         self.home = home
         self.selectModel = selectModel
+        self.listModels = listModels
         self.route = route
         do {
             let data = try Data(contentsOf: file)
@@ -157,6 +178,7 @@ actor QQChannel {
         if let qqAllowsUnpairedDMs { next.allowsUnpairedDMs = qqAllowsUnpairedDMs }
         let project = clearsProject ? nil : project ?? next.projectName
         if project != next.projectName {
+            next.ownerSessions = ownerSessions
             next.projectName = project
             next.sessionID = nil
             next.temporaryID = nil
@@ -405,14 +427,22 @@ actor QQChannel {
         // Some QQ keyboards insert a full-width slash or question mark.
         let command = trimmed.precomposedStringWithCompatibilityMapping
         guard case .help? = ChannelCommands.parse(command) else { return nil }
-        switch language {
-        case "zh-Hant":
-            return "/help、/?  顯示本說明\n\n直接傳送私聊文字即可與 Luros 對話。如需核准，請在 Luros App 中處理。排程任務推播僅傳送給已配對的 QQ 帳號。"
-        case let language? where language.hasPrefix("zh"):
-            return "/help、/?  显示本帮助\n\n直接发送私聊文字即可与 Luros 对话。如需审批，请在 Luros App 中处理。定时任务推送只发送给已配对的 QQ 账号。"
-        default:
-            return "/help, /?  Show this guide\n\nSend a private text message to chat with Luros. Respond to approvals in the Luros app. Scheduled task notifications go only to the paired QQ account."
+        let guide: String
+        if language == "zh-Hant" {
+            guide = "/help、/?  顯示本說明\n\n直接傳送私聊文字即可與 Luros 對話。如需核准，請在 Luros App 中處理。排程任務推播僅傳送給已配對的 QQ 帳號。"
+        } else if language?.hasPrefix("zh") == true {
+            guide = "/help、/?  显示本帮助\n\n直接发送私聊文字即可与 Luros 对话。如需审批，请在 Luros App 中处理。定时任务推送只发送给已配对的 QQ 账号。"
+        } else {
+            guide = "/help, /?  Show this guide\n\nSend a private text message to chat with Luros. Respond to approvals in the Luros app. Scheduled task notifications go only to the paired QQ account."
         }
+        let syntax = "/sessions · /use <number|new> · /current\n/workspace [number] · /model [number|auto] · /effort [lo|mid|hi]\n/send <path>"
+        let note: String
+        switch language {
+        case "zh-Hant": note = "以下命令須配對。/send 僅支援專案內的相對路徑，檔案上限為 3 MiB。"
+        case let language? where language.hasPrefix("zh"): note = "以下命令须配对。/send 仅支持项目内的相对路径，文件上限为 3 MiB。"
+        default: note = "The commands below require pairing. /send accepts project-relative file paths up to 3 MiB."
+        }
+        return guide + "\n\n" + note + "\n" + syntax
     }
 
     private func receive(id: String, text: String, sender: String, generation current: UUID) {
@@ -433,6 +463,20 @@ actor QQChannel {
             sendReply(line("Luros is busy. Try again later.", "Luros 正忙，请稍后再试。"), to: id, sender: sender)
             return
         }
+        if let command = ChannelCommands.parse(text) {
+            guard sender == record.credential?.owner else {
+                sendReply(line("Pair your QQ account to use this command.", "请先配对 QQ 账号，再使用此命令。"), to: id, sender: sender)
+                return
+            }
+            submission = Task {
+                defer { if current == generation { submission = nil } }
+                let result = await run(command, sender: sender, replyID: id, generation: current)
+                if current == generation, sender == record.credential?.owner, let result {
+                    sendReply(result, to: id, sender: sender)
+                }
+            }
+            return
+        }
         let messageID = UUID()
         turn = Turn(messageID: messageID, replyID: id, sender: sender)
         turnTimeout = Task {
@@ -448,6 +492,176 @@ actor QQChannel {
         submission = Task { await submit(text, messageID: messageID, generation: current) }
     }
 
+    private func run(_ command: ChannelCommand, sender: String, replyID: String, generation current: UUID) async -> String? {
+        do {
+            try check(current)
+            guard sender == record.credential?.owner, canReply(to: sender) else { return nil }
+            switch command {
+            case .help:
+                return Self.helpReply(to: "/help", language: record.language)
+            case .sessions:
+                let sessions = ownerSessions
+                let ids = sessions.keys.sorted()
+                guard !ids.isEmpty else { return line("No QQ conversations. Use /use new.", "还没有 QQ 会话。可用 /use 新 新建。") }
+                return ids.enumerated().map { index, id in
+                    "\(index + 1). \(id.prefix(8)) · \(sessions[id]?.project ?? line("Temporary", "临时会话"))\(id == record.sessionID ? " *" : "")"
+                }.joined(separator: "\n")
+            case .current:
+                let id = record.sessionID.map { String($0.prefix(8)) } ?? "—"
+                let project = record.projectName ?? line("Temporary", "临时会话")
+                let model = record.modelName ?? line("Automatic", "自动选择")
+                let effort = record.effort.map(ChannelCommands.effortName) ?? line("Default", "默认")
+                return line("Conversation: \(id) · \(project)\nModel: \(model) · Effort: \(effort)",
+                            "当前会话：\(id) · \(project)\n模型：\(model) · 思考强度：\(effort)")
+            case let .use(argument):
+                let sessions = ownerSessions
+                let ids = sessions.keys.sorted()
+                var next = record
+                next.ownerSessions = sessions
+                if argument.lowercased() == "new" || argument == "新" {
+                    next.sessionID = UUID().uuidString.lowercased()
+                    next.temporaryID = next.projectName == nil ? UUID().uuidString.lowercased() : nil
+                } else {
+                    let matches = ids.filter { $0 == argument || (argument.count >= 6 && $0.hasPrefix(argument.lowercased())) }
+                    let id = ChannelCommands.index(argument).flatMap { ids.indices.contains($0 - 1) ? ids[$0 - 1] : nil }
+                        ?? (matches.count == 1 ? matches.first : nil)
+                    guard let id, let destination = sessions[id] else {
+                        return line("Use /sessions to find a QQ conversation, or /use new.", "请先发 /sessions 查看 QQ 会话，或发 /use 新 新建。")
+                    }
+                    next.sessionID = id
+                    next.projectName = destination.project
+                    next.temporaryID = destination.temporaryID
+                }
+                try save(next)
+                return line("Selected QQ conversation \(next.sessionID?.prefix(8) ?? "—").", "已选中 QQ 会话 \(next.sessionID?.prefix(8) ?? "—")。")
+            case let .workspace(argument):
+                let projects = ChannelDirectory.projects(home: home)
+                guard let argument else {
+                    if projects.isEmpty { return line("No projects in Luros.", "Luros 中还没有项目。") }
+                    return projects.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+                }
+                let target = ChannelCommands.index(argument).flatMap { projects.indices.contains($0 - 1) ? projects[$0 - 1] : nil }
+                    ?? projects.first { $0.caseInsensitiveCompare(argument) == .orderedSame }
+                guard let target else { return line("Project not found. Send /workspace for the list.", "没有找到项目。请发 /workspace 查看列表。") }
+                var next = record
+                if target != next.projectName {
+                    next.ownerSessions = ownerSessions
+                    next.projectName = target
+                    next.sessionID = nil
+                    next.temporaryID = nil
+                    try save(next)
+                }
+                return line("New QQ conversations will use \(target).", "新的 QQ 会话将使用项目 \(target)。")
+            case let .model(argument, effort):
+                if argument?.lowercased() == "auto" {
+                    var next = record
+                    next.modelProvider = nil
+                    next.modelName = nil
+                    next.effort = nil
+                    try save(next)
+                    return line("QQ model selection is automatic again.", "QQ 已恢复自动选择模型。")
+                }
+                let models = await listModels()
+                try check(current)
+                guard sender == record.credential?.owner else { return nil }
+                guard let argument else {
+                    if models.isEmpty { return line("No enabled models in Luros.", "Luros 中没有已启用的模型。") }
+                    return models.enumerated().map { "\($0.offset + 1). \($0.element.label)" }.joined(separator: "\n")
+                }
+                guard let index = ChannelCommands.index(argument), models.indices.contains(index - 1) else {
+                    return line("Use /model to find a model number.", "请发 /model 查看模型序号。")
+                }
+                let strength = effort.flatMap(ChannelCommands.effort)
+                guard effort == nil || strength != nil else { return line("Unknown effort.", "不支持的思考强度。") }
+                let model = models[index - 1]
+                var next = record
+                next.modelProvider = model.provider
+                next.modelName = model.model
+                next.effort = strength
+                try save(next)
+                return line("QQ model: \(model.label).", "QQ 模型已设为 \(model.label)。")
+            case let .effort(argument):
+                guard let argument else {
+                    let effort = record.effort.map(ChannelCommands.effortName) ?? line("Default", "默认")
+                    return line("Effort: \(effort). Use /effort lo, mid, or hi.", "思考强度：\(effort)。可用 /effort lo、mid 或 hi。")
+                }
+                guard let effort = ChannelCommands.effort(argument) else { return line("Unknown effort.", "不支持的思考强度。") }
+                var next = record
+                next.effort = effort
+                try save(next)
+                return line("QQ effort: \(ChannelCommands.effortName(effort)).", "QQ 思考强度已设为 \(ChannelCommands.effortName(effort))。")
+            case let .send(path):
+                return try await sendFile(path, to: sender, replyID: replyID, generation: current)
+            }
+        } catch is CancellationError {
+            return nil
+        } catch let error as QQBotTransport.APIError {
+            let code = error.code.map { String($0) } ?? "HTTP \(error.status)"
+            return line("QQ rejected the file: \(code).", "QQ 拒绝发送文件：\(code)。")
+        } catch {
+            return line("The QQ command could not be completed.", "未能完成 QQ 命令。")
+        }
+    }
+
+    static let fileLimit = 3 * 1024 * 1024 // Keep the Base64 payload below QQ's 5 MB direct-upload limit.
+
+    static func readProjectFile(_ path: String, in root: URL) throws -> (name: String, data: Data) {
+        let parts = path.split(separator: "/").map(String.init)
+        guard let name = parts.last, !path.hasPrefix("/"), !CanonicalPath.containsNUL(path),
+              !parts.contains(".."), !parts.contains(".") else { throw QQBotTransport.Failure.response }
+        // Walk from the filesystem root without following links, even if a
+        // workspace directory is replaced between validation and the read.
+        var fd = Darwin.open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard fd >= 0 else { throw QQBotTransport.Failure.response }
+        defer { Darwin.close(fd) }
+        for component in CanonicalPath.components(root.path).map(String.init) + Array(parts.dropLast()) {
+            let child = openat(fd, component, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard child >= 0 else { throw QQBotTransport.Failure.response }
+            Darwin.close(fd)
+            fd = child
+        }
+        let file = openat(fd, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard file >= 0 else { throw QQBotTransport.Failure.response }
+        let handle = FileHandle(fileDescriptor: file, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(file, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
+              info.st_uid == 501, info.st_nlink == 1, info.st_size <= Self.fileLimit else {
+            throw QQBotTransport.Failure.response
+        }
+        var data = Data()
+        while data.count <= Self.fileLimit {
+            guard let chunk = try handle.read(upToCount: min(65536, Self.fileLimit + 1 - data.count)), !chunk.isEmpty else { break }
+            data.append(chunk)
+        }
+        guard data.count <= Self.fileLimit else { throw QQBotTransport.Failure.response }
+        return (name, data)
+    }
+
+    private func sendFile(_ path: String, to sender: String, replyID: String, generation current: UUID) async throws -> String? {
+        guard let credential = record.credential, credential.owner == sender, let sessionID = record.sessionID,
+              let project = record.projectName, ProjectName.validate(project) == nil,
+              let canonicalHome = CanonicalPath.resolve(home) else {
+            return line("Select a QQ project conversation before sending a file.", "请先选择一个绑定项目的 QQ 会话，再发送文件。")
+        }
+        let root = DataFolder(home: canonicalHome).projects.appendingPathComponent(project, isDirectory: true)
+        let file: (name: String, data: Data)
+        do {
+            file = try Self.readProjectFile(path, in: root)
+        } catch {
+            return line("Use /send with a regular project-relative file up to 3 MiB. Links are not allowed.",
+                        "请用 /send 指定项目内不超过 3 MiB 的普通文件相对路径，不支持链接。")
+        }
+        let token = try await accessToken(credential, generation: current)
+        try check(current)
+        guard record.credential?.owner == sender, record.projectName == project, record.sessionID == sessionID else { return nil }
+        let info = try await transport.uploadFile(file.data, name: file.name, owner: sender, token: token)
+        try check(current)
+        guard record.credential?.owner == sender, record.projectName == project, record.sessionID == sessionID else { return nil }
+        try await transport.sendFile(info, owner: sender, replyTo: replyID, token: token)
+        return nil
+    }
+
     private func submit(_ text: String, messageID: UUID, generation current: UUID) async {
         defer { if current == generation { submission = nil } }
         var stage = "select model"
@@ -460,8 +674,13 @@ actor QQChannel {
             let project = isOwner ? record.projectName : nil
             let savedTemporaryID = isOwner ? record.temporaryID : nil
             let temporaryID = project == nil ? (savedTemporaryID ?? UUID().uuidString.lowercased()) : nil
-            // The saved QQ session carries the conversation, not an automatic model override.
-            let model = await selectModel(project, savedSessionID, isOwner)
+            let effort = isOwner ? record.effort : nil
+            let model: ChannelModel?
+            if isOwner, let provider = record.modelProvider, let name = record.modelName {
+                model = await listModels().first { $0.provider == provider && $0.model == name }
+            } else {
+                model = await selectModel(project, savedSessionID, isOwner)
+            }
             try check(current)
             guard let model else {
                 guard turn?.messageID == messageID else { return }
@@ -478,7 +697,7 @@ actor QQChannel {
             let opened: AgentOpenResponse = try await send(AgentOpenRequest(
                 projectName: project, temporaryID: temporaryID, sessionID: sessionID,
                 provider: model.provider, model: model.model, approvalMode: approvalMode,
-                asksBeforeScreen: true, allowsUnlock: false,
+                asksBeforeScreen: true, allowsUnlock: false, reasoningEffort: effort,
                 title: AgentConversationRules.title(text), origin: ChatChannel.qq
             ))
             try check(current)
@@ -494,7 +713,7 @@ actor QQChannel {
             turn?.taskID = opened.task.taskID
             _ = try await send(AgentPromptRequest(
                 sessionID: opened.sessionID, text: text, messageID: messageID,
-                provider: model.provider, model: model.model,
+                provider: model.provider, model: model.model, reasoningEffort: effort,
                 approvalMode: approvalMode, asksBeforeScreen: true, allowsUnlock: false,
                 source: ChatChannel.qq
             ))

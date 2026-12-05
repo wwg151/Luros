@@ -524,16 +524,20 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   or an OpenClaw process. The root host keeps its credential in its private
   state directory. QR sign-in requires an owner OpenID. Manual AppID and
   AppSecret sign-in verifies the bot with QQ, then accepts a short-lived local
-  pairing command in a private QQ chat to bind its owner. Only that owner's
-  C2C text messages can start a conversation. Its conversation goes through
+  pairing command in a private QQ chat to bind its owner. The owner can
+  start a conversation; when Skip Pairing is enabled, unpaired senders get
+  isolated temporary turns. The owner's conversation goes through
   the app dispatcher with the approval mode chosen in Luros (Strict by
   default), screen consent required and unlock disabled. Each new turn uses
   the current mode. `/help` replies directly in QQ. Approval requests are
-  handled in Luros. QQ does not transfer attachments.
+  handled in Luros. The paired QQ account can list and select its own QQ
+  conversations, choose a project and model, set reasoning effort and send
+  a regular project file (relative path, at most 3 MiB). Guests cannot use
+  these commands. File sends use the official QQ C2C media endpoints.
   Replies are matched to the originating prompt UUID and task, not just a
   conversation. The optional `kind` on status, sign-in, sign-out and configure
-  defaults to WeChat when absent; verification codes and plugin pushes still
-  use WeChat only.
+  defaults to WeChat when absent; verification codes use WeChat only, and
+  QQ task notifications require a paired account.
 - **A chat channel belongs to the session host, not to a worker**
   (`Lurosd/Session/Channel/WeChatChannel.swift`; the wire in
   `Operations/Channel.swift`, the page in `Interface/Settings/ChannelController.swift`).

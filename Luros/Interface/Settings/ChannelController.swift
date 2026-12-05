@@ -262,16 +262,17 @@ final class ChannelController: TableController {
 
     private static var commandGuide: String {
         let shared = String(localized: "/help — Show help in WeChat and QQ.")
-        let weChat = String(localized: """
-        /sessions — every conversation, numbered
-        /use <number> — switch to one; /use new starts one
-        /current — which conversation this phone is in
-        /workspace — the projects; /workspace <number> sets the default
-        /model — the models this device has enabled; /model <number> picks one
-        /effort <lo|mid|hi> — how hard it thinks
-        /send <path> — a file of the project, sent to WeChat
+        let commands = String(localized: """
+        /sessions — list conversations
+        /use <number> — switch conversations; /use new starts one
+        /current — show the current conversation
+        /workspace — list projects; /workspace <number> selects a project
+        /model — list models; /model <number> picks one
+        /effort <lo|mid|hi> — set reasoning effort
+        /send <path> — send a file from the conversation’s project
         """)
-        return shared + "\n\n" + String(localized: "WeChat only") + "\n" + weChat
+        let qq = String(localized: "QQ: These commands require a paired account. /sessions lists only that account’s QQ conversations. /send accepts project-relative files up to 3 MiB.")
+        return shared + "\n\n" + commands + "\n\n" + qq
     }
 
     // MARK: Cells

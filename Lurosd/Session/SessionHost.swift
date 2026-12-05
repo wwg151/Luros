@@ -56,6 +56,8 @@ final class SessionHost: @unchecked Sendable {
     lazy var qqChannel: QQChannel = {
         QQChannel(file: stateDirectory.appendingPathComponent("qq-channel.json"), home: home, selectModel: { [weak self] project, excludedSession, readsHistory in
             await self?.weChatChannel.inheritedModel(projectName: project, excludingSession: excludedSession, readsHistory: readsHistory)
+        }, listModels: { [weak self] in
+            await self?.weChatChannel.models() ?? []
         }) { [weak self] request in
             guard let self else { return .failure(request.requestID, LurosError(.unavailable, "Session host stopped.")) }
             let handled = await Dispatcher.handle(HostRequest(request: request, descriptors: [], caller: .app), host: self)

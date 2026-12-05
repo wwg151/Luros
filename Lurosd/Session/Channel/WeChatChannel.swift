@@ -1286,7 +1286,7 @@ actor WeChatChannel {
     /// models the app offers, not every model a provider lists. A host that
     /// was never told (a channel saved before the app sent the list) still
     /// answers with everything, as it did then.
-    private func models() async -> [ChannelModel] {
+    func models() async -> [ChannelModel] {
         if let modelList, Date().timeIntervalSince(modelList.taken) < 60 {
             return modelList.models
         }

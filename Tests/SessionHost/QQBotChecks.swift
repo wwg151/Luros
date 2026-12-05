@@ -41,6 +41,30 @@ func qqBotChecks() throws {
     for text in ["请解释 /help", "/helpful", "/sessions", "/pair code"] {
         check(QQChannel.helpReply(to: text, language: nil) == nil, "QQ does not intercept \(text) as help")
     }
+    let guide = QQChannel.helpReply(to: "/help", language: "zh-Hans") ?? ""
+    for command in ["/sessions", "/use", "/current", "/workspace", "/model", "/effort", "/send"] {
+        check(guide.contains(command), "QQ help documents \(command)")
+        check(ChannelCommands.parse(command) != nil, "QQ shares parsing for \(command)")
+    }
+    let files = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: files, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: files) }
+    let outside = files.appendingPathComponent("outside.txt")
+    let project = files.appendingPathComponent("project", isDirectory: true)
+    try FileManager.default.createDirectory(at: project, withIntermediateDirectories: false)
+    let bytes = Data("hello".utf8)
+    try bytes.write(to: outside)
+    try bytes.write(to: project.appendingPathComponent("ok.txt"))
+    try FileManager.default.createSymbolicLink(at: project.appendingPathComponent("link.txt"), withDestinationURL: outside)
+    try FileManager.default.createSymbolicLink(at: project.appendingPathComponent("directory-link"), withDestinationURL: files)
+    let canonical = URL(fileURLWithPath: project.resolvingSymlinksInPath().path, isDirectory: true)
+    for path in ["../outside.txt", outside.path, "link.txt", "directory-link/outside.txt", "ok.txt\u{0}ignored"] {
+        check((try? QQChannel.readProjectFile(path, in: canonical)) == nil, "QQ file commands refuse unsafe paths")
+    }
+    if (try FileManager.default.attributesOfItem(atPath: canonical.appendingPathComponent("ok.txt").path)[.ownerAccountID] as? NSNumber)?.intValue == 501 {
+        let accepted = try QQChannel.readProjectFile("ok.txt", in: canonical)
+        check(accepted.name == "ok.txt" && accepted.data == bytes, "QQ can send a regular mobile-owned project file")
+    }
     let oldState = try JSONDecoder().decode(ChannelState.self, from: Data(#"{"kind":"qqClawBot","phase":"off","enabled":false,"approvalMode":"confirm","listening":false}"#.utf8))
     check(oldState.qqAllowsUnpairedDMs == nil, "old hosts need not send the QQ DM policy")
     check(oldState.qqOpenID == nil, "an older host's state carries no paired OpenID")

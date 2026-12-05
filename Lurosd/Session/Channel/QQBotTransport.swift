@@ -168,6 +168,22 @@ struct QQBotTransport: Sendable {
         }
     }
 
+    func uploadFile(_ data: Data, name: String, owner: String, token: String) async throws -> String {
+        guard Self.validOwner(owner) else { throw Failure.response }
+        let body = try await post(api.appendingPathComponent("v2/users/\(owner)/files"), token: token, json: [
+            "file_type": 4, "file_name": name, "file_data": data.base64EncodedString(), "srv_send_msg": false,
+        ])
+        guard let info = body["file_info"] as? String, !info.isEmpty else { throw Failure.response }
+        return info
+    }
+
+    func sendFile(_ info: String, owner: String, replyTo id: String, token: String) async throws {
+        guard Self.validOwner(owner) else { throw Failure.response }
+        _ = try await post(api.appendingPathComponent("v2/users/\(owner)/messages"), token: token, json: [
+            "msg_type": 7, "media": ["file_info": info], "msg_id": id, "msg_seq": Int.random(in: 1...65535),
+        ])
+    }
+
     /// A proactive C2C message: no `msg_id`, so no recent private message
     /// from the account is needed. QQ grants it only to a bot with the
     /// permission and rates it on its own; a refusal is thrown as `APIError`

@@ -5621,84 +5621,166 @@
         }
       }
     },
-    "/sessions — every conversation, numbered\n/use <number> — switch to one; /use new starts one\n/current — which conversation this phone is in\n/workspace — the projects; /workspace <number> sets the default\n/model — the models this device has enabled; /model <number> picks one\n/effort <lo|mid|hi> — how hard it thinks\n/send <path> — a file of the project, sent to WeChat": {
+    "/sessions — list conversations\n/use <number> — switch conversations; /use new starts one\n/current — show the current conversation\n/workspace — list projects; /workspace <number> selects a project\n/model — list models; /model <number> picks one\n/effort <lo|mid|hi> — set reasoning effort\n/send <path> — send a file from the conversation’s project": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "/sessions — كل المحادثات، مرقّمة\n/use <رقم> — الانتقال إلى محادثة؛ /use new يبدأ محادثة جديدة\n/current — المحادثة التي يوجد فيها هذا الهاتف\n/workspace — المشاريع؛ /workspace <رقم> يحدد المشروع الافتراضي\n/model — النماذج المفعّلة على هذا الجهاز؛ /model <رقم> يختار واحدًا\n/effort <lo|mid|hi> — مدى عمق التفكير\n/send <مسار> — إرسال ملف من المشروع إلى WeChat"
+            "value": "/sessions — عرض المحادثات\n/use <رقم> — الانتقال إلى محادثة؛ /use new يبدأ محادثة جديدة\n/current — المحادثة التي يوجد فيها هذا الهاتف\n/workspace — المشاريع؛ /workspace <رقم> يحدد المشروع الافتراضي\n/model — النماذج المفعّلة على هذا الجهاز؛ /model <رقم> يختار واحدًا\n/effort <lo|mid|hi> — مدى عمق التفكير\n/send <مسار> — إرسال ملف من مشروع المحادثة"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "/sessions — alle Unterhaltungen, nummeriert\n/use <Nummer> — zu einer wechseln; /use new startet eine\n/current — in welcher Unterhaltung dieses Telefon ist\n/workspace — die Projekte; /workspace <Nummer> legt das Standardprojekt fest\n/model — die auf diesem Gerät aktivierten Modelle; /model <Nummer> wählt eines\n/effort <lo|mid|hi> — wie stark es nachdenkt\n/send <Pfad> — eine Datei des Projekts, an WeChat gesendet"
+            "value": "/sessions — Unterhaltungen auflisten\n/use <Nummer> — zu einer wechseln; /use new startet eine\n/current — in welcher Unterhaltung dieses Telefon ist\n/workspace — die Projekte; /workspace <Nummer> legt das Standardprojekt fest\n/model — die auf diesem Gerät aktivierten Modelle; /model <Nummer> wählt eines\n/effort <lo|mid|hi> — wie stark es nachdenkt\n/send <Pfad> — eine Datei aus dem Projekt der Unterhaltung senden"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "/sessions — every conversation, numbered\n/use <number> — switch to one; /use new starts one\n/current — which conversation this phone is in\n/workspace — the projects; /workspace <number> sets the default\n/model — the models this device has enabled; /model <number> picks one\n/effort <lo|mid|hi> — how hard it thinks\n/send <path> — a file of the project, sent to WeChat"
+            "value": "/sessions — list conversations\n/use <number> — switch conversations; /use new starts one\n/current — show the current conversation\n/workspace — list projects; /workspace <number> selects a project\n/model — list models; /model <number> picks one\n/effort <lo|mid|hi> — set reasoning effort\n/send <path> — send a file from the conversation’s project"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "/sessions — todas las conversaciones, numeradas\n/use <número> — cambiar a una; /use new inicia otra\n/current — en qué conversación está este teléfono\n/workspace — los proyectos; /workspace <número> fija el predeterminado\n/model — los modelos activados en este dispositivo; /model <número> elige uno\n/effort <lo|mid|hi> — cuánto piensa\n/send <ruta> — un archivo del proyecto, enviado a WeChat"
+            "value": "/sessions — listar conversaciones\n/use <número> — cambiar a una; /use new inicia otra\n/current — en qué conversación está este teléfono\n/workspace — los proyectos; /workspace <número> fija el predeterminado\n/model — los modelos activados en este dispositivo; /model <número> elige uno\n/effort <lo|mid|hi> — cuánto piensa\n/send <ruta> — enviar un archivo del proyecto de la conversación"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "/sessions — toutes les conversations, numérotées\n/use <numéro> — passer à une conversation ; /use new en ouvre une\n/current — la conversation de ce téléphone\n/workspace — les projets ; /workspace <numéro> définit celui par défaut\n/model — les modèles activés sur cet appareil ; /model <numéro> en choisit un\n/effort <lo|mid|hi> — l’intensité de réflexion\n/send <chemin> — un fichier du projet, envoyé à WeChat"
+            "value": "/sessions — lister les conversations\n/use <numéro> — passer à une conversation ; /use new en ouvre une\n/current — la conversation de ce téléphone\n/workspace — les projets ; /workspace <numéro> définit celui par défaut\n/model — les modèles activés sur cet appareil ; /model <numéro> en choisit un\n/effort <lo|mid|hi> — l’intensité de réflexion\n/send <chemin> — envoyer un fichier du projet de la conversation"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "/sessions — tutte le conversazioni, numerate\n/use <numero> — passa a una; /use new ne apre una\n/current — in quale conversazione è questo telefono\n/workspace — i progetti; /workspace <numero> imposta quello predefinito\n/model — i modelli attivi su questo dispositivo; /model <numero> ne sceglie uno\n/effort <lo|mid|hi> — quanto pensa a fondo\n/send <percorso> — un file del progetto, inviato a WeChat"
+            "value": "/sessions — elencare le conversazioni\n/use <numero> — passa a una; /use new ne apre una\n/current — in quale conversazione è questo telefono\n/workspace — i progetti; /workspace <numero> imposta quello predefinito\n/model — i modelli attivi su questo dispositivo; /model <numero> ne sceglie uno\n/effort <lo|mid|hi> — quanto pensa a fondo\n/send <percorso> — inviare un file del progetto della conversazione"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "/sessions — すべての会話を番号付きで表示\n/use <番号> — その会話に切り替え；/use new で新規作成\n/current — この電話がいる会話\n/workspace — プロジェクト一覧；/workspace <番号> で既定を設定\n/model — この端末で有効なモデル；/model <番号> で選択\n/effort <lo|mid|hi> — 思考の強さ\n/send <パス> — プロジェクトのファイルを WeChat へ送信"
+            "value": "/sessions — 会話を一覧表示\n/use <番号> — その会話に切り替え；/use new で新規作成\n/current — この電話がいる会話\n/workspace — プロジェクト一覧；/workspace <番号> で既定を設定\n/model — この端末で有効なモデル；/model <番号> で選択\n/effort <lo|mid|hi> — 思考の強さ\n/send <パス> — 会話のプロジェクト内のファイルを送信"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "/sessions — 모든 대화를 번호와 함께 표시\n/use <번호> — 해당 대화로 전환; /use new 로 새로 만들기\n/current — 이 번호가 있는 대화\n/workspace — 프로젝트 목록; /workspace <번호> 로 기본 설정\n/model — 이 기기에서 켜 둔 모델; /model <번호> 로 선택\n/effort <lo|mid|hi> — 생각 강도\n/send <경로> — 프로젝트의 파일을 위챗으로 보내기"
+            "value": "/sessions — 대화 목록 표시\n/use <번호> — 해당 대화로 전환; /use new 로 새로 만들기\n/current — 이 번호가 있는 대화\n/workspace — 프로젝트 목록; /workspace <번호> 로 기본 설정\n/model — 이 기기에서 켜 둔 모델; /model <번호> 로 선택\n/effort <lo|mid|hi> — 생각 강도\n/send <경로> — 대화 프로젝트의 파일 보내기"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "/sessions — todas as conversas, numeradas\n/use <número> — mudar para uma; /use new inicia outra\n/current — em qual conversa este telefone está\n/workspace — os projetos; /workspace <número> define o padrão\n/model — os modelos ativados neste aparelho; /model <número> escolhe um\n/effort <lo|mid|hi> — o quanto ele pensa\n/send <caminho> — um arquivo do projeto, enviado ao WeChat"
+            "value": "/sessions — listar conversas\n/use <número> — mudar para uma; /use new inicia outra\n/current — em qual conversa este telefone está\n/workspace — os projetos; /workspace <número> define o padrão\n/model — os modelos ativados neste aparelho; /model <número> escolhe um\n/effort <lo|mid|hi> — o quanto ele pensa\n/send <caminho> — enviar um arquivo do projeto da conversa"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "/sessions — все беседы, с номерами\n/use <номер> — перейти к беседе; /use new — начать новую\n/current — в какой беседе этот телефон\n/workspace — проекты; /workspace <номер> задаёт проект по умолчанию\n/model — модели, включённые на этом устройстве; /model <номер> — выбрать\n/effort <lo|mid|hi> — насколько глубоко думать\n/send <путь> — файл проекта, отправленный в WeChat"
+            "value": "/sessions — показать список бесед\n/use <номер> — перейти к беседе; /use new — начать новую\n/current — в какой беседе этот телефон\n/workspace — проекты; /workspace <номер> задаёт проект по умолчанию\n/model — модели, включённые на этом устройстве; /model <номер> — выбрать\n/effort <lo|mid|hi> — насколько глубоко думать\n/send <путь> — отправить файл из проекта беседы"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "/sessions — mọi cuộc trò chuyện, có số\n/use <số> — chuyển sang một cuộc; /use new mở cuộc mới\n/current — điện thoại này đang ở cuộc nào\n/workspace — các dự án; /workspace <số> đặt dự án mặc định\n/model — các mô hình đã bật trên máy này; /model <số> để chọn\n/effort <lo|mid|hi> — mức suy nghĩ\n/send <đường dẫn> — gửi một tệp của dự án sang WeChat"
+            "value": "/sessions — liệt kê cuộc trò chuyện\n/use <số> — chuyển sang một cuộc; /use new mở cuộc mới\n/current — điện thoại này đang ở cuộc nào\n/workspace — các dự án; /workspace <số> đặt dự án mặc định\n/model — các mô hình đã bật trên máy này; /model <số> để chọn\n/effort <lo|mid|hi> — mức suy nghĩ\n/send <đường dẫn> — gửi tệp từ dự án của cuộc trò chuyện"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "/sessions — 列出所有会话并编号\n/use <序号> — 切换到某个会话；/use new 新建一个\n/current — 当前这个号码在哪个会话\n/workspace — 列出项目；/workspace <序号> 设定默认项目\n/model — 列出本机已启用的模型；/model <序号> 选择\n/effort <lo|mid|hi> — 思考强度\n/send <路径> — 把这个项目里的文件发到微信"
+            "value": "/sessions — 列出会话\n/use <序号> — 切换到某个会话；/use new 新建一个\n/current — 当前这个号码在哪个会话\n/workspace — 列出项目；/workspace <序号> 设定默认项目\n/model — 列出本机已启用的模型；/model <序号> 选择\n/effort <lo|mid|hi> — 思考强度\n/send <路径> — 发送会话项目中的文件"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "/sessions — 列出所有對話並編號\n/use <編號> — 切換到某個對話；/use new 新建一個\n/current — 目前這個號碼在哪個對話\n/workspace — 列出專案；/workspace <編號> 設定預設專案\n/model — 列出本機已啟用的模型；/model <編號> 選擇\n/effort <lo|mid|hi> — 思考強度\n/send <路徑> — 把這個專案裡的檔案傳到微信"
+            "value": "/sessions — 列出對話\n/use <編號> — 切換到某個對話；/use new 新建一個\n/current — 目前這個號碼在哪個對話\n/workspace — 列出專案；/workspace <編號> 設定預設專案\n/model — 列出本機已啟用的模型；/model <編號> 選擇\n/effort <lo|mid|hi> — 思考強度\n/send <路徑> — 傳送對話專案中的檔案"
+          }
+        }
+      }
+    },
+    "QQ: These commands require a paired account. /sessions lists only that account’s QQ conversations. /send accepts project-relative files up to 3 MiB.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ: تتطلب هذه الأوامر حسابًا مقترنًا. يعرض /sessions محادثات QQ لهذا الحساب فقط. يقبل /send مسارات نسبية داخل المشروع حتى 3 MiB."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ: Diese Befehle erfordern ein gekoppeltes Konto. /sessions zeigt nur dessen QQ-Unterhaltungen. /send akzeptiert projektbezogene Pfade und Dateien bis 3 MiB."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ: These commands require a paired account. /sessions lists only that account’s QQ conversations. /send accepts project-relative files up to 3 MiB."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ: Estos comandos requieren una cuenta vinculada. /sessions muestra solo las conversaciones de QQ de esa cuenta. /send acepta rutas relativas al proyecto y archivos de hasta 3 MiB."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ: Ces commandes nécessitent un compte associé. /sessions ne liste que les conversations QQ de ce compte. /send accepte des chemins relatifs au projet et des fichiers de 3 Mio au maximum."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ: Questi comandi richiedono un account abbinato. /sessions mostra solo le conversazioni QQ di quell’account. /send accetta percorsi relativi al progetto e file fino a 3 MiB."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ：これらのコマンドにはペアリングが必要です。/sessions はそのアカウントの QQ 会話のみ表示します。/send はプロジェクト内の相対パスと 3 MiB 以下のファイルに対応します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ: 이 명령을 사용하려면 계정을 페어링해야 합니다. /sessions는 해당 계정의 QQ 대화만 표시합니다. /send는 프로젝트 상대 경로와 최대 3 MiB의 파일을 지원합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ: Esses comandos exigem uma conta pareada. /sessions lista apenas as conversas do QQ dessa conta. /send aceita caminhos relativos ao projeto e arquivos de até 3 MiB."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ: Для этих команд нужен привязанный аккаунт. /sessions показывает только его беседы QQ. /send принимает относительные пути внутри проекта и файлы до 3 МиБ."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ: Các lệnh này yêu cầu tài khoản đã ghép nối. /sessions chỉ liệt kê cuộc trò chuyện QQ của tài khoản đó. /send chấp nhận đường dẫn tương đối trong dự án và tệp tối đa 3 MiB."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ：这些命令需要配对账号。/sessions 只列出该账号的 QQ 会话。/send 仅支持项目内的相对路径，文件上限为 3 MiB。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ：這些命令需要配對帳號。/sessions 只列出該帳號的 QQ 對話。/send 僅支援專案內的相對路徑，檔案上限為 3 MiB。"
           }
         }
       }
