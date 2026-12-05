@@ -5,12 +5,12 @@ func qqBotChecks() throws {
     let copilot = AgentAccount(provider: .githubCopilot, method: .deviceCode, signedIn: false, models: ["default"])
     let noModels = AgentAccount(provider: .openAICompatible, method: .apiKey, signedIn: true, models: [])
     let signedIn = AgentAccount(provider: .openAI, method: .apiKey, signedIn: true,
-                                models: ["", "example-model"], storeID: "openai-api-key#2")
-    check(QQChannel.firstSignedInModel([copilot, noModels, signedIn]) ==
-          AgentModelSelection(provider: .openAI, model: "example-model", accountID: "openai-api-key#2"),
-          "QQ falls back to a signed-in model and preserves its account")
-    check(QQChannel.firstSignedInModel([copilot, noModels]) == nil,
-          "QQ cannot fall back to an unsigned account or one without models")
+                                models: ["model-10", "model-2"], storeID: "openai-api-key#2")
+    let candidates = WeChatChannel.channelModels(from: [copilot, noModels, signedIn])
+    check(candidates.map(\.model) == ["model-2", "model-10"],
+          "both channels fall back to the same sorted signed-in models")
+    check(WeChatChannel.channelModels(from: [copilot, noModels]).isEmpty,
+          "the shared model list excludes unsigned accounts and accounts without models")
 
     func frame(_ json: String) throws -> QQBotTransport.Frame {
         try JSONDecoder().decode(QQBotTransport.Frame.self, from: Data(json.utf8))

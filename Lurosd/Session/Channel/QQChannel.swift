@@ -34,6 +34,7 @@ actor QQChannel {
     private let home: String
     private let transport = QQBotTransport()
     private let route: @Sendable (WireRequest) async -> WireReply
+    private let selectModel: @Sendable (String?, String?, Bool) async -> ChannelModel?
     private var record: Record
     private let unreadable: Bool
     private var lifecycle: Task<Void, Never>?
@@ -55,9 +56,12 @@ actor QQChannel {
     private var sequence: Int?
     private var awaitingHeartbeat = false
 
-    init(file: URL, home: String, route: @escaping @Sendable (WireRequest) async -> WireReply) {
+    init(file: URL, home: String,
+         selectModel: @escaping @Sendable (String?, String?, Bool) async -> ChannelModel?,
+         route: @escaping @Sendable (WireRequest) async -> WireReply) {
         self.file = file
         self.home = home
+        self.selectModel = selectModel
         self.route = route
         do {
             let data = try Data(contentsOf: file)
@@ -441,7 +445,8 @@ actor QQChannel {
             let project = isOwner ? record.projectName : nil
             let savedTemporaryID = isOwner ? record.temporaryID : nil
             let temporaryID = project == nil ? (savedTemporaryID ?? UUID().uuidString.lowercased()) : nil
-            let model = try await modelForTurn(sessionID: savedSessionID, project: project, readsHistory: isOwner)
+            // The saved QQ session carries the conversation, not an automatic model override.
+            let model = await selectModel(project, savedSessionID, isOwner)
             try check(current)
             guard let model else {
                 guard turn?.messageID == messageID else { return }
@@ -458,7 +463,7 @@ actor QQChannel {
             let opened: AgentOpenResponse = try await send(AgentOpenRequest(
                 projectName: project, temporaryID: temporaryID, sessionID: sessionID,
                 provider: model.provider, model: model.model, approvalMode: approvalMode,
-                asksBeforeScreen: true, allowsUnlock: false, accountID: model.accountID,
+                asksBeforeScreen: true, allowsUnlock: false,
                 title: AgentConversationRules.title(text), origin: ChatChannel.qq
             ))
             try check(current)
@@ -474,6 +479,7 @@ actor QQChannel {
             turn?.taskID = opened.task.taskID
             _ = try await send(AgentPromptRequest(
                 sessionID: opened.sessionID, text: text, messageID: messageID,
+                provider: model.provider, model: model.model,
                 approvalMode: approvalMode, asksBeforeScreen: true, allowsUnlock: false,
                 source: ChatChannel.qq
             ))
@@ -484,30 +490,6 @@ actor QQChannel {
             finishTurn(line("Luros couldn't start this turn. Check the conversation and model settings in Luros.",
                             "Luros 无法开始这轮会话，请在 Luros 中检查会话和模型设置。"))
         }
-    }
-
-    private func modelForTurn(sessionID: String?, project: String?, readsHistory: Bool) async throws -> AgentModelSelection? {
-        let recent = (readsHistory ? ChannelDirectory.storedSessions(home: home) : [])
-            .filter { $0.projectName == project && $0.id != sessionID }
-            .sorted { $0.updatedAt > $1.updatedAt }
-        for id in [sessionID].compactMap({ $0 }) + recent.prefix(10).map(\.id) {
-            if let selection = ChannelDirectory.selection(inSession: id, home: home), !selection.model.isEmpty {
-                return selection
-            }
-        }
-        // An open without a provider defaults to Copilot, even when this
-        // device signs in to a different provider. Resolve an account first.
-        let accounts = try await send(AgentAccountListRequest()).accounts
-        return Self.firstSignedInModel(accounts)
-    }
-
-    static func firstSignedInModel(_ accounts: [AgentAccount]) -> AgentModelSelection? {
-        for account in accounts where account.signedIn {
-            if let model = account.models?.first(where: { !$0.isEmpty }) {
-                return AgentModelSelection(provider: account.provider, model: model, accountID: account.storeID)
-            }
-        }
-        return nil
     }
 
     private func send<Request: OperationRequest>(_ request: Request) async throws -> Request.Response {

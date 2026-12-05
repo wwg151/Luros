@@ -1299,8 +1299,14 @@ actor WeChatChannel {
         guard case let .success(data) = reply.result,
               let answer = try? JSONCoding.decode(AgentAccountListResponse.self, from: data)
         else { return [] }
+        let models = Self.channelModels(from: answer.accounts)
+        modelList = (Date(), models)
+        return models
+    }
+
+    static func channelModels(from accounts: [AgentAccount]) -> [ChannelModel] {
         var models: [ChannelModel] = []
-        for account in answer.accounts where account.signedIn {
+        for account in accounts where account.signedIn {
             for model in account.models ?? [] {
                 models.append(ChannelModel(
                     provider: account.provider,
@@ -1310,7 +1316,6 @@ actor WeChatChannel {
             }
         }
         models.sort { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
-        modelList = (Date(), models)
         return models
     }
 
@@ -1358,19 +1363,20 @@ actor WeChatChannel {
     /// one: what the project's most recent conversation used, else the first
     /// model this device is signed in to. Without one, an open falls to a
     /// provider this device may not be signed in to at all.
-    private func inheritedModel(projectName: String?) async -> (provider: AgentProvider, model: String)? {
-        let recent = ChannelDirectory.storedSessions(home: home)
-            .filter { $0.projectName == projectName }
-            .sorted { $0.updatedAt > $1.updatedAt }
-        for session in recent.prefix(10) {
-            if let pair = ChannelDirectory.model(inSession: session.id, home: home) {
-                return pair
+    func inheritedModel(projectName: String?, excludingSession: String? = nil,
+                        readsHistory: Bool = true) async -> ChannelModel? {
+        if readsHistory {
+            let recent = ChannelDirectory.storedSessions(home: home)
+                .filter { $0.projectName == projectName && $0.id != excludingSession }
+                .sorted { $0.updatedAt > $1.updatedAt }
+            for session in recent.prefix(10) {
+                if let pair = ChannelDirectory.model(inSession: session.id, home: home) {
+                    return ChannelModel(provider: pair.provider, model: pair.model,
+                                        label: "\(pair.provider.rawValue)·\(pair.model)")
+                }
             }
         }
-        for model in await models() {
-            return (model.provider, model.model)
-        }
-        return nil
+        return await models().first
     }
 
     /// `peer` with the model a message from it is sent with: what it chose,
