@@ -1640,6 +1640,7 @@ do {
 // MARK: - QQ gateway (QQBotChecks.swift)
 
 try qqBotChecks()
+try await qqPushChecks()
 
 // MARK: - Agent notices (AgentNoticeChecks.swift)
 

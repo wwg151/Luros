@@ -789,20 +789,21 @@ actor QQChannel {
         }
     }
 
-    private func deliver(_ text: String, to id: String, sender: String, generation current: UUID,
-                         pushExpiresAt: Date? = nil) async throws {
+    private func deliver(_ text: String, to id: String, sender: String, generation current: UUID) async throws {
         try check(current)
         guard canReply(to: sender), let credential = record.credential else { throw CancellationError() }
         let token = try await accessToken(credential, generation: current)
         try check(current)
         guard canReply(to: sender) else { throw CancellationError() }
-        if let pushExpiresAt {
-            guard phase == .signedIn, listening, record.credential?.owner == sender,
-                  pushExpiresAt > Date(), ownerInbox?.messageID == id,
-                  turn == nil, submission == nil, deliveries.isEmpty
-            else { throw CancellationError() }
-        }
         try await transport.send(text, owner: sender, replyTo: id, token: token)
+    }
+
+    static func pushMarkdown(title: String, text: String, content: String?) -> String? {
+        let full = (content ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = full.isEmpty ? text.trimmingCharacters(in: .whitespacesAndNewlines) : full
+        guard !body.isEmpty else { return nil }
+        let head = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return head.isEmpty ? body : head + "\n" + body
     }
 
     func sendPush(_ push: ChannelSendRequest) async -> ChannelSendResult {
@@ -820,8 +821,9 @@ actor QQChannel {
         guard !body.isEmpty else {
             return .failed(line("There is nothing to send.", "没有要发送的内容。"))
         }
-        // One message leaves room for ordinary replies under QQ's passive-reply quota.
+        // Keep the existing one-message text fallback, but don't cut a Markdown link in half.
         let text = body.count > 1500 ? String(body.prefix(1499)) + "…" : body
+        let markdown = Self.pushMarkdown(title: push.title, text: push.text, content: push.content)
         let current = generation
         // A recent private message from the paired account is the safest
         // route: a passive reply carries its msg_id. Without one — or while a
@@ -837,33 +839,35 @@ actor QQChannel {
         let passive = replyTo != nil && phase == .signedIn && listening
             && turn == nil && submission == nil && deliveries.isEmpty
         let delivery = Task<ChannelSendResult, Never> {
-            if let replyTo, passive {
-                do {
-                    try await deliver(text, to: replyTo.messageID, sender: owner, generation: current,
-                                      pushExpiresAt: replyTo.expiresAt)
-                    return ChannelSendResult(ok: true, detail: line("Sent", "已发送"))
-                } catch is CancellationError {
-                    // The conversation moved on; a proactive message needs no window.
-                } catch {
-                    NSLog("QQ ClawBot: a passive notification failed (%@)",
-                          String(describing: type(of: error)))
-                }
-            }
+            var passiveFailure: QQBotTransport.APIError?
             do {
                 guard let credential = record.credential else { throw CancellationError() }
                 let token = try await accessToken(credential, generation: current)
                 try check(current)
-                let id = try await transport.sendProactive(text, owner: owner, token: token)
+                guard record.credential?.owner == owner else { throw CancellationError() }
+                if let replyTo, passive, phase == .signedIn, listening,
+                   replyTo.expiresAt > Date(), ownerInbox?.messageID == replyTo.messageID,
+                   turn == nil, submission == nil, deliveries.isEmpty {
+                    do {
+                        let id = try await transport.sendPush(text, markdown: markdown, owner: owner,
+                                                              replyTo: replyTo.messageID, token: token)
+                        return ChannelSendResult(ok: true, detail: line("Sent", "已发送"), messageID: id)
+                    } catch let error as QQBotTransport.APIError where error.isRejection {
+                        passiveFailure = error
+                    }
+                }
+                // The passive window can close while fetching the token. A
+                // proactive notification needs no window or message ID.
+                try check(current)
+                let id = try await transport.sendPush(text, markdown: markdown, owner: owner, token: token)
                 return ChannelSendResult(ok: true, detail: line("Sent", "已发送"), messageID: id)
             } catch is CancellationError {
                 return .failed(line("The QQ settings changed while sending. Try again.",
                                     "QQ 设置在发送过程中发生了变化，请重试。"))
             } catch let error as QQBotTransport.APIError {
-                // The platform's own code and message, kept as they came: a
-                // missing permission, a rate limit and an expired window read
-                // differently, and a plugin shows this line as it is.
-                return .failed(line("QQ refused the notification: ", "QQ 拒绝发送：") + error.detail)
+                return .failed(error.detail)
             } catch {
+                if let passiveFailure { return .failed(passiveFailure.detail) }
                 return .failed(line("QQ could not deliver the notification. Check the connection and try again.",
                                     "QQ 未能送达通知，请检查连接后重试。"))
             }

@@ -555,7 +555,7 @@ final class PluginRuntimeEngine: @unchecked Sendable {
                 at: push.at > 0 ? push.at : nil
             )
         } catch {
-            return .failed(error.localizedDescription)
+            return .failed(String(describing: error))
         }
     }
 }

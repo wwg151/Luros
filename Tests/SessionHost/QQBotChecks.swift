@@ -95,3 +95,72 @@ func qqBotChecks() throws {
     check(chunks.count == 4 && chunks.last?.last == "…", "long QQ replies are bounded and visibly truncated")
     check(chunks.first?.count == 1500, "QQ reply chunks keep composed characters intact")
 }
+
+func qqPushChecks() async throws {
+    let markdown = "**标题**\n[详情](https://example.com) [🔗帮助](https://example.com/help)"
+    check(QQChannel.pushMarkdown(title: "任务通知", text: "摘要", content: markdown) == "任务通知\n" + markdown,
+          "QQ notifications prefer the full Markdown over the short fallback")
+    check(QQChannel.pushMarkdown(title: "", text: markdown, content: " ") == markdown,
+          "QQ notifications can take Markdown from text when content is empty")
+    check(QQChannel.pushMarkdown(title: "任务通知", text: "", content: nil) == nil,
+          "a title-only QQ notification has no Markdown body")
+
+    var requests: [[String: Any]] = []
+    let proactiveID = try await QQBotTransport.sendPush("摘要", markdown: markdown, replyTo: nil) { payload in
+        requests.append(payload)
+        return "proactive"
+    }
+    check(proactiveID == "proactive" && requests.count == 1, "the accepted Markdown notification is sent once")
+    let proactive = requests.first
+    check(proactive?["msg_type"] as? Int == 2 && proactive?["content"] == nil,
+          "the proactive notification uses only the Markdown body")
+    check(proactive?["msg_id"] == nil && proactive?["msg_seq"] == nil,
+          "the proactive notification does not need an incoming message")
+    check((proactive?["markdown"] as? [String: String])?["content"] ==
+          "**标题**\n[🔗详情](https://example.com) [🔗帮助](https://example.com/help)",
+          "QQ link syntax preserves bold text and does not add a second link marker")
+
+    requests = []
+    let refused = QQBotTransport.APIError(status: 200, code: 123, message: "Markdown 不可用")
+    let passiveID = try await QQBotTransport.sendPush("摘要", markdown: markdown, replyTo: "incoming") { payload in
+        requests.append(payload)
+        if requests.count == 1 { throw refused }
+        return "fallback"
+    }
+    check(passiveID == "fallback" && requests.count == 2, "a QQ refusal retries once as text")
+    check(requests.allSatisfy { $0["msg_id"] as? String == "incoming" }, "both passive requests keep the same reply target")
+    let sequence = requests.first?["msg_seq"] as? Int
+    check(sequence != nil && sequence == requests.last?["msg_seq"] as? Int, "text fallback keeps the passive sequence")
+    check(requests.last?["msg_type"] as? Int == 0 && requests.last?["content"] as? String == "摘要"
+          && requests.last?["markdown"] == nil, "the fallback uses the original plain text payload")
+
+    requests = []
+    let lastError = QQBotTransport.APIError(status: 400, code: 11244, message: "主动消息发送失败")
+    do {
+        _ = try await QQBotTransport.sendPush("摘要", markdown: markdown, replyTo: nil) { payload in
+            requests.append(payload)
+            throw requests.count == 1 ? refused : lastError
+        }
+        check(false, "failed fallback must throw")
+    } catch let error as QQBotTransport.APIError {
+        check(requests.count == 2 && error == lastError, "failed fallback keeps the platform error")
+    }
+
+    requests = []
+    _ = try await QQBotTransport.sendPush("任务通知", markdown: " ", replyTo: nil) { payload in
+        requests.append(payload)
+        return nil
+    }
+    check(requests.count == 1 && requests.first?["msg_type"] as? Int == 0, "blank Markdown goes straight to text")
+
+    requests = []
+    do {
+        _ = try await QQBotTransport.sendPush("摘要", markdown: markdown, replyTo: nil) { payload in
+            requests.append(payload)
+            throw URLError(.timedOut)
+        }
+        check(false, "a timeout must throw")
+    } catch let error as URLError {
+        check(error.code == .timedOut && requests.count == 1, "an ambiguous timeout must not send a duplicate")
+    }
+}
