@@ -61427,84 +61427,84 @@
         }
       }
     },
-    "Once the QQ bot is connected with a valid AppID and AppSecret, choose Allow to use it without pairing. Anyone who can message the bot can then start their own temporary chat. If not allowed, only the paired account can use the bot.": {
+    "Allow lets unpaired users who can message the connected QQ bot start their own temporary chats. Do Not Allow restricts chat to the paired account. Scheduled task notifications are sent only to the paired account. To pair for notifications, choose Do Not Allow, then Pair QQ Account.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "بعد توصيل بوت QQ باستخدام AppID وAppSecret صالحين، اختر «سماح» لاستخدامه دون إقران. يمكن لأي شخص يستطيع مراسلة البوت بدء محادثة مؤقتة خاصة به. إذا لم تسمح بذلك، فلن يتمكن سوى الحساب المقترن من استخدام البوت."
+            "value": "يتيح خيار «سماح» لمن يمكنه مراسلة بوت QQ المتصل بدء محادثة مؤقتة دون إقران. أما خيار «عدم السماح» فيقصر المحادثة على الحساب المقترن. تُرسل إشعارات المهام المجدولة إلى الحساب المقترن فقط. لتلقي الإشعارات، اختر «عدم السماح» ثم أقرن حساب QQ."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sobald der QQ-Bot mit einer gültigen AppID und einem gültigen AppSecret verbunden ist, wähle „Zulassen“, um ihn ohne Kopplung zu nutzen. Alle, die dem Bot Nachrichten senden können, können dann einen eigenen temporären Chat starten. Andernfalls kann nur das gekoppelte Konto den Bot nutzen."
+            "value": "Mit „Zulassen“ können nicht gekoppelte Nutzer, die dem verbundenen QQ-Bot schreiben können, eigene temporäre Chats starten. Andernfalls kann nur das gekoppelte Konto chatten. Benachrichtigungen zu geplanten Aufgaben gehen nur an das gekoppelte Konto. Wähle dafür „Nicht zulassen“ und kopple dann dein QQ-Konto."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Once the QQ bot is connected with a valid AppID and AppSecret, choose Allow to use it without pairing. Anyone who can message the bot can then start their own temporary chat. If not allowed, only the paired account can use the bot."
+            "value": "Allow lets unpaired users who can message the connected QQ bot start their own temporary chats. Do Not Allow restricts chat to the paired account. Scheduled task notifications are sent only to the paired account. To pair for notifications, choose Do Not Allow, then Pair QQ Account."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una vez conectado el bot de QQ con un AppID y un AppSecret válidos, elige «Permitir» para usarlo sin vincularlo. Cualquiera que pueda escribir al bot podrá iniciar su propio chat temporal. De lo contrario, solo podrá usarlo la cuenta vinculada."
+            "value": "«Permitir» deja que quienes puedan escribir al bot de QQ conectado inicien sus propios chats temporales sin vincular su cuenta. «No permitir» limita el chat a la cuenta vinculada. Las notificaciones de tareas programadas solo se envían a la cuenta vinculada. Para recibirlas, elige «No permitir» y vincula tu cuenta de QQ."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une fois le bot QQ connecté avec un AppID et un AppSecret valides, choisissez « Autoriser » pour l’utiliser sans association. Toute personne pouvant lui envoyer un message pourra créer sa propre conversation temporaire. Sinon, seul le compte associé pourra utiliser le bot."
+            "value": "« Autoriser » permet aux personnes non associées qui peuvent écrire au bot QQ connecté de démarrer leur propre conversation temporaire. « Ne pas autoriser » réserve la conversation au compte associé. Les notifications des tâches planifiées sont envoyées uniquement au compte associé. Pour les recevoir, choisissez « Ne pas autoriser », puis associez votre compte QQ."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una volta connesso il bot QQ con AppID e AppSecret validi, scegli «Consenti» per usarlo senza abbinamento. Chiunque possa inviare messaggi al bot potrà avviare una propria chat temporanea. Altrimenti, solo l’account abbinato potrà usare il bot."
+            "value": "«Consenti» permette a chi può scrivere al bot QQ connesso di avviare una propria chat temporanea senza abbinamento. «Non consentire» riserva la chat all’account abbinato. Le notifiche delle attività pianificate vengono inviate solo all’account abbinato. Per riceverle, scegli «Non consentire» e abbina il tuo account QQ."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "有効な AppID と AppSecret で QQ ボットを接続したら、「許可」を選ぶとペアリングせずに使えます。ボットにメッセージを送れる人は誰でも、自分専用の一時チャットを開始できます。許可しない場合は、ペアリング済みのアカウントのみ利用できます。"
+            "value": "「許可」を選ぶと、接続済みの QQ ボットにメッセージを送れる人は、ペアリングなしで自分専用の一時チャットを開始できます。「許可しない」を選ぶと、ペアリング済みのアカウントだけがチャットできます。スケジュール済みタスクの通知はペアリング済みのアカウントにのみ送信されます。通知を受け取るには「許可しない」を選び、QQ アカウントをペアリングしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "유효한 AppID와 AppSecret으로 QQ 봇을 연결한 다음 ‘허용’을 선택하면 페어링 없이 사용할 수 있습니다. 봇에 메시지를 보낼 수 있는 사람은 누구나 자신의 임시 채팅을 시작할 수 있습니다. 허용하지 않으면 페어링된 계정만 봇을 사용할 수 있습니다."
+            "value": "‘허용’을 선택하면 연결된 QQ 봇에 메시지를 보낼 수 있는 미페어링 사용자도 자신의 임시 채팅을 시작할 수 있습니다. ‘허용 안 함’을 선택하면 페어링된 계정만 채팅할 수 있습니다. 예약 작업 알림은 페어링된 계정에만 전송됩니다. 알림을 받으려면 ‘허용 안 함’을 선택한 다음 QQ 계정을 페어링하세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Depois de conectar o bot do QQ com um AppID e um AppSecret válidos, escolha “Permitir” para usá-lo sem pareamento. Qualquer pessoa que possa enviar mensagens ao bot poderá iniciar sua própria conversa temporária. Caso contrário, somente a conta pareada poderá usá-lo."
+            "value": "A opção “Permitir” deixa quem pode enviar mensagens ao bot do QQ conectado iniciar sua própria conversa temporária sem pareamento. “Não permitir” restringe a conversa à conta pareada. As notificações de tarefas agendadas são enviadas somente à conta pareada. Para recebê-las, escolha “Não permitir” e pareie sua conta do QQ."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подключите бота QQ с действительными AppID и AppSecret, затем выберите «Разрешить», чтобы пользоваться им без привязки. Любой, кто может написать боту, сможет начать собственный временный чат. Иначе ботом сможет пользоваться только привязанный аккаунт."
+            "value": "Вариант «Разрешить» позволяет тем, кто может написать подключённому боту QQ, начать свой временный чат без привязки. Если не разрешать, общаться сможет только привязанный аккаунт. Уведомления о запланированных задачах отправляются только на привязанный аккаунт. Чтобы получать их, выберите «Не разрешать» и привяжите аккаунт QQ."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sau khi kết nối bot QQ bằng AppID và AppSecret hợp lệ, hãy chọn “Cho phép” để dùng bot mà không cần ghép nối. Bất kỳ ai có thể gửi tin nhắn cho bot đều có thể mở cuộc trò chuyện tạm thời của riêng mình. Nếu không cho phép, chỉ tài khoản đã ghép nối mới dùng được bot."
+            "value": "Chọn “Cho phép” để người có thể nhắn tin cho bot QQ đã kết nối mở cuộc trò chuyện tạm thời của riêng mình mà không cần ghép nối. Nếu không cho phép, chỉ tài khoản đã ghép nối mới có thể trò chuyện. Thông báo tác vụ theo lịch chỉ được gửi tới tài khoản đã ghép nối. Để nhận thông báo, hãy chọn “Không cho phép”, rồi ghép nối tài khoản QQ."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用有效的 AppID 和 AppSecret 连接 QQ 机器人后，选择「允许」即可跳过配对。能给机器人发消息的人都可以开启自己的临时会话；选择「不允许」时，只有已配对的账号可以使用机器人。"
+            "value": "选择「允许」后，能给已连接的 QQ 机器人发消息的人无需配对，即可开启自己的临时会话；选择「不允许」后，只有已配对的账号可以聊天。定时任务推送只发送给已配对的 QQ 账号。要接收推送，请先选「不允许」，再点「配对 QQ 账号」。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用有效的 AppID 和 AppSecret 連接 QQ 機器人後，選擇「允許」即可略過配對。能傳訊息給機器人的人都可以開啟自己的臨時對話；選擇「不允許」時，只有已配對的帳號可以使用機器人。"
+            "value": "選擇「允許」後，能傳訊息給已連線的 QQ 機器人的人無須配對，即可開啟自己的臨時對話；選擇「不允許」後，只有已配對的帳號可以聊天。排程任務推播只會傳送給已配對的 QQ 帳號。若要接收推播，請先選「不允許」，再點「配對 QQ 帳號」。"
           }
         }
       }

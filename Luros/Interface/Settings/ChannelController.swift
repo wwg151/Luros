@@ -506,7 +506,7 @@ final class ChannelController: TableController {
     private func chooseUnpairedDMs(from cell: UITableViewCell?) {
         let sheet = UIAlertController(
             title: title(of: .qqUnpairedDMs),
-            message: String(localized: "Once the QQ bot is connected with a valid AppID and AppSecret, choose Allow to use it without pairing. Anyone who can message the bot can then start their own temporary chat. If not allowed, only the paired account can use the bot."),
+            message: String(localized: "Allow lets unpaired users who can message the connected QQ bot start their own temporary chats. Do Not Allow restricts chat to the paired account. Scheduled task notifications are sent only to the paired account. To pair for notifications, choose Do Not Allow, then Pair QQ Account."),
             preferredStyle: .actionSheet
         )
         for allowed in [false, true] {
