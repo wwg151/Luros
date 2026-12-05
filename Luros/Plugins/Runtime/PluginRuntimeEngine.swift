@@ -423,6 +423,12 @@ final class PluginRuntimeEngine: @unchecked Sendable {
             onNotify: { [weak self] title, body in
                 self?.postNotification(pluginID: record.manifest.id, title: title, body: body)
             },
+            onChannelSend: { [weak self] push in
+                guard let self else {
+                    return .failed("The plugin host has shut down.")
+                }
+                return await self.sendToWeChat(push)
+            },
             onNativeExec: { [weak self] pluginID, op, params in
                 guard let self else { throw LurosError(.unavailable, "Plugin engine stopped") }
                 if let bridge = self.nativeBridge {
@@ -534,5 +540,25 @@ final class PluginRuntimeEngine: @unchecked Sendable {
     private func postNotification(pluginID: String, title: String, body: String) {
         let text = title.isEmpty ? body : "\(title): \(body)"
         recordPetBubble(PluginPetBubble(pluginID: pluginID, text: text, duration: 5.0))
+    }
+
+    /// A plugin's push through Luros's own WeChat sign-in: the session host
+    /// holds the credential and the last thread, so the push is one
+    /// `channelSend` there, answered with what happened so the plugin can
+    /// log it. Never a silent success.
+    private func sendToWeChat(_ push: PluginChannelPush) async -> ChannelSendResult {
+        do {
+            return try await LurosService.app.channelSend(
+                channel: ChatChannel.weChat,
+                title: push.title,
+                text: push.text,
+                content: push.content.isEmpty ? nil : push.content,
+                task: push.task.isEmpty ? nil : push.task,
+                status: push.status.isEmpty ? nil : push.status,
+                at: push.at > 0 ? push.at : nil
+            )
+        } catch {
+            return .failed(error.localizedDescription)
+        }
     }
 }

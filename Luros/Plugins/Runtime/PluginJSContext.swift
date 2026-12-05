@@ -6,6 +6,18 @@ import LurosCore
 import LurosProtocol
 import Network
 
+/// One push a plugin asks Luros's own WeChat sign-in to send (the task
+/// scheduler's WeChat channel): the notification it would read, and the task
+/// it is about.
+struct PluginChannelPush: Sendable, Equatable {
+    var title: String
+    var text: String
+    var content: String
+    var task: String
+    var status: String
+    var at: Double
+}
+
 /// Isolated `JavaScriptCore` runtime container for a single enabled plugin.
 ///
 /// Every resource created by the plugin (timers, HTTP listeners, registered tools,
@@ -69,6 +81,9 @@ final class PluginJSContext: @unchecked Sendable {
     private let onUIPresent: @Sendable (PluginUIPresentDirective) -> Void
     private let onTriggerAgent: @Sendable (String?, String) -> Void
     private let onNotify: @Sendable (String, String) -> Void
+    /// A plugin's push through Luros's own WeChat sign-in: the session host
+    /// sends it and answers what happened.
+    private let onChannelSend: @Sendable (PluginChannelPush) async -> ChannelSendResult
     private let onNativeExec: @Sendable (String, String, JSONValue) async throws -> JSONValue
     private let onNativeGrant: @Sendable (String) async throws -> Bool
     private var nativeEventHandlers: [String: JSValue] = [:]
@@ -85,6 +100,7 @@ final class PluginJSContext: @unchecked Sendable {
         onUIPresent: @escaping @Sendable (PluginUIPresentDirective) -> Void,
         onTriggerAgent: @escaping @Sendable (String?, String) -> Void,
         onNotify: @escaping @Sendable (String, String) -> Void,
+        onChannelSend: @escaping @Sendable (PluginChannelPush) async -> ChannelSendResult,
         onNativeExec: @escaping @Sendable (String, String, JSONValue) async throws -> JSONValue,
         onNativeGrant: @escaping @Sendable (String) async throws -> Bool
     ) {
@@ -103,6 +119,7 @@ final class PluginJSContext: @unchecked Sendable {
         self.onUIPresent = onUIPresent
         self.onTriggerAgent = onTriggerAgent
         self.onNotify = onNotify
+        self.onChannelSend = onChannelSend
         self.onNativeExec = onNativeExec
         self.onNativeGrant = onNativeGrant
     }
@@ -1072,12 +1089,34 @@ final class PluginJSContext: @unchecked Sendable {
                 callback(title, body)
             }
         }
+        // A channel push: answered `{ ok, detail }`, never thrown, so the
+        // plugin reads why a message did not go (the channel off, no
+        // sign-in, no conversation yet, or the platform's refusal).
+        let channelSendBlock: @convention(block) (String, String, String, String, String, Double, JSValue, JSValue) -> Void = {
+            [weak self] (title: String, text: String, content: String, task: String, status: String, at: Double, resolve: JSValue, reject: JSValue) in
+            guard let self, !self.disposed else { return }
+            let push = PluginChannelPush(title: title, text: text, content: content, task: task, status: status, at: at)
+            let callback = self.onChannelSend
+            Task.detached {
+                let result = await callback(push)
+                self.queue.async {
+                    guard !self.disposed else { return }
+                    let answer = Self.jsonValueToJSObject(.object([
+                        "ok": .bool(result.ok),
+                        "detail": .string(result.detail),
+                    ]))
+                    resolve.call(withArguments: [answer])
+                    _ = reject
+                }
+            }
+        }
         let startHttpBlock: @convention(block) (Int, JSValue) -> Bool = { [weak self] port, handler in
             guard let self, !self.disposed else { return false }
             return self.startHTTPServerOnQueue(port: port, handler: handler)
         }
         ctx.setObject(triggerAgentBlock, forKeyedSubscript: "__lurosTriggerAgent" as NSString)
         ctx.setObject(notifyBlock, forKeyedSubscript: "__lurosNotify" as NSString)
+        ctx.setObject(channelSendBlock, forKeyedSubscript: "__lurosSendToWeChat" as NSString)
         ctx.setObject(startHttpBlock, forKeyedSubscript: "__lurosStartHttpServer" as NSString)
 
         // Storage
@@ -1292,6 +1331,24 @@ final class PluginJSContext: @unchecked Sendable {
             } catch (err) {
                 __lurosNativeReject(callbackID, err && err.message ? String(err.message) : String(err));
             }
+        };
+
+        // A push through Luros's own WeChat sign-in: `{ title, text,
+        // content, task, status, at }` in, `{ ok, detail }` back.
+        globalThis.__lurosWeChatPush = function(spec) {
+            var s = spec || {};
+            return new Promise(function(resolve, reject) {
+                __lurosSendToWeChat(
+                    String(s.title || ''),
+                    String(s.text || ''),
+                    String(s.content || ''),
+                    String(s.task || ''),
+                    String(s.status || ''),
+                    Number(s.at || 0),
+                    resolve,
+                    reject
+                );
+            });
         };
 
         globalThis.__lurosCtx = {
@@ -1533,6 +1590,16 @@ final class PluginJSContext: @unchecked Sendable {
                 notify: function(opts) {
                     var o = opts || {};
                     __lurosNotify(String(o.title || ''), String(o.body || ''));
+                },
+                sendToWeChat: function(spec) {
+                    return __lurosWeChatPush(spec);
+                },
+                sendToChannel: function(spec) {
+                    var s = spec || {};
+                    if (String(s.channel || 'wechat').toLowerCase() !== 'wechat') {
+                        return Promise.resolve({ ok: false, detail: 'Only the wechat channel is supported.' });
+                    }
+                    return __lurosWeChatPush(s);
                 }
             },
             fs: {
