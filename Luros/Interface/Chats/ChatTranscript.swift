@@ -991,7 +991,7 @@ struct ChatTranscript {
         guard let source else { return nil }
         switch source {
         case ChatChannel.weChat: return senderLine(String(localized: "WeChat"))
-        case ChatChannel.qq: return senderLine(String(localized: "QQ"))
+        case ChatChannel.qq: return senderLine(String(localized: "QQ ClawBot"))
         default: return nil
         }
     }
