@@ -4,7 +4,7 @@ import Foundation
 // The chat channels Luros can be reached through: Settings ▸ Other signs
 // them in, and the session host owns their credentials and connections.
 // An absent selector means WeChat for compatibility with older clients.
-// QQ uses a separate binding and only accepts text from its bound owner.
+// QQ uses a separate binding and accepts private text from its bound owner by default.
 // Manual QQ credentials are sent only in sign-in requests from the app.
 
 public enum ChannelKind: String, Codable, Sendable, CaseIterable {
@@ -51,6 +51,8 @@ public struct ChannelState: Codable, Sendable, Equatable {
     public var qrContent: String?
     /// Command shown to the local reader while a manually connected QQ bot awaits pairing.
     public var qqPairingCommand: String?
+    /// Nil on older hosts and other channels; only true permits unpaired QQ senders.
+    public var qqAllowsUnpairedDMs: Bool?
     /// The bot it is signed in as (`ilink_bot_id`), shown on the page.
     public var account: String?
     /// `Projects/<name>` the conversations live in; nil for a temporary chat.
@@ -79,13 +81,15 @@ public struct ChannelState: Codable, Sendable, Equatable {
         listening: Bool = false,
         signedInAt: Date? = nil,
         lastMessageAt: Date? = nil,
-        qqPairingCommand: String? = nil
+        qqPairingCommand: String? = nil,
+        qqAllowsUnpairedDMs: Bool? = nil
     ) {
         self.kind = kind
         self.phase = phase
         self.enabled = enabled
         self.qrContent = qrContent
         self.qqPairingCommand = qqPairingCommand
+        self.qqAllowsUnpairedDMs = qqAllowsUnpairedDMs
         self.account = account
         self.projectName = projectName
         self.approvalMode = approvalMode
@@ -161,6 +165,7 @@ public struct ChannelConfigureRequest: OperationRequest {
     /// daemon's own locale happens to. Nil leaves what it was last told.
     public var language: String?
     public var clearsProject: Bool?
+    public var qqAllowsUnpairedDMs: Bool?
 
     public init(
         enabled: Bool? = nil,
@@ -169,7 +174,8 @@ public struct ChannelConfigureRequest: OperationRequest {
         enabledModels: [String: [String]]? = nil,
         language: String? = nil,
         clearsProject: Bool? = nil,
-        kind: ChannelKind? = nil
+        kind: ChannelKind? = nil,
+        qqAllowsUnpairedDMs: Bool? = nil
     ) {
         self.enabled = enabled
         self.projectName = projectName
@@ -177,6 +183,7 @@ public struct ChannelConfigureRequest: OperationRequest {
         self.enabledModels = enabledModels
         self.language = language
         self.clearsProject = clearsProject
+        self.qqAllowsUnpairedDMs = qqAllowsUnpairedDMs
         self.kind = kind
     }
 }
@@ -305,7 +312,8 @@ public extension LurosService {
         enabledModels: [String: [String]]? = nil,
         language: String? = nil,
         clearsProject: Bool? = nil,
-        kind: ChannelKind? = nil
+        kind: ChannelKind? = nil,
+        qqAllowsUnpairedDMs: Bool? = nil
     ) async throws -> ChannelState {
         try await send(ChannelConfigureRequest(
             enabled: enabled,
@@ -314,7 +322,8 @@ public extension LurosService {
             enabledModels: enabledModels,
             language: language,
             clearsProject: clearsProject,
-            kind: kind
+            kind: kind,
+            qqAllowsUnpairedDMs: qqAllowsUnpairedDMs
         ))
     }
 

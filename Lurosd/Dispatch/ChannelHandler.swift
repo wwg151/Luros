@@ -38,7 +38,7 @@ enum ChannelHandler: DomainHandler {
                     return try await host.qqChannel.configure(
                         enabled: change.enabled, project: project,
                         clearsProject: change.clearsProject == true, language: change.language,
-                        approvalMode: change.approvalMode
+                        approvalMode: change.approvalMode, qqAllowsUnpairedDMs: change.qqAllowsUnpairedDMs
                     )
                 }
                 return await host.weChatChannel.configure(

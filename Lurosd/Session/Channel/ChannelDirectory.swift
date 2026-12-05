@@ -113,6 +113,13 @@ enum ChannelDirectory {
     /// from its `session.json`: the model half of `ProviderConfiguration`,
     /// whichever case it was written as.
     static func model(inSession id: String, home: String) -> (provider: AgentProvider, model: String)? {
+        guard let selection = selection(inSession: id, home: home),
+              selection.accountID.map({ AgentAccountID.number(of: $0) == nil }) ?? true
+        else { return nil }
+        return (selection.provider, selection.model)
+    }
+
+    static func selection(inSession id: String, home: String) -> AgentModelSelection? {
         let file = DataFolder(home: home).sessions
             .appendingPathComponent(id, isDirectory: true)
             .appendingPathComponent("session.json")
@@ -123,20 +130,20 @@ enum ChannelDirectory {
         else { return nil }
         let body = entry.value as? [String: Any] ?? [:]
         let model = body["model"] as? String
+        guard let model else { return nil }
         switch entry.key {
         case "githubCopilot":
-            return model.map { (.githubCopilot, $0) }
+            return AgentModelSelection(provider: .githubCopilot, model: model)
         case "openAICompatible":
-            return model.map { (.openAICompatible, $0) }
+            return AgentModelSelection(provider: .openAICompatible, model: model)
         case "anthropic":
-            guard let model else { return nil }
             let oauth = body["oauth"] as? Bool ?? false
-            return (oauth ? .anthropicOAuth : .anthropic, model)
+            return AgentModelSelection(provider: oauth ? .anthropicOAuth : .anthropic, model: model)
         case "stored":
-            guard let store = body["storeID"] as? String, let model,
-                  let provider = provider(forStore: store)
+            guard let store = body["storeID"] as? String,
+                  let provider = provider(forStore: AgentAccountID.base(of: store))
             else { return nil }
-            return (provider, model)
+            return AgentModelSelection(provider: provider, model: model, accountID: store)
         default:
             return nil
         }

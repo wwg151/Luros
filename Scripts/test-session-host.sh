@@ -151,6 +151,8 @@ sources=(
     "$root/Lurosd/Session/Notice/AgentNotices.swift"
     "$root/Lurosd/Session/Patience.swift"
     "$root/Lurosd/Session/Channel/QQBotTransport.swift"
+    "$root/Lurosd/Session/Channel/QQChannel.swift"
+    "$root/Lurosd/Session/Channel/ChannelDirectory.swift"
     "$root/Tests/SessionHost/QQBotChecks.swift"
     "$root/Tests/SessionHost/AgentNoticeChecks.swift"
     "$root/Tests/SessionHost/AgentOpenChecks.swift"

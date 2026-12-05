@@ -28,6 +28,7 @@ final class ChannelController: TableController {
         case signIn
         case manualSignIn
         case pair
+        case qqUnpairedDMs
         case signOut
         case project
         case approvalMode
@@ -110,7 +111,7 @@ final class ChannelController: TableController {
             switch section {
             case .weChat: String(localized: "WeChat ClawBot")
             case .qq: String(localized: "QQ ClawBot")
-            case .commands: String(localized: "Commands")
+            case .commands: String(localized: "WeChat and QQ Commands")
             }
         }
         dataSource.footerTitle = { section in
@@ -122,8 +123,7 @@ final class ChannelController: TableController {
                 and that one is approved here with your passcode.
                 """)
             case .qq:
-                return String(localized: "Scan with QQ to link your bot. Only the account that links it can send messages to Luros.")
-                    + "\n\n" + String(localized: "QQ supports private text messages and replies. Confirm requests that need approval in Luros.")
+                return String(localized: "QQ supports private text messages and replies. Confirm requests that need approval in Luros.")
             case .commands:
                 return nil
             }
@@ -215,7 +215,9 @@ final class ChannelController: TableController {
             if state.phase == .needsCode { rows.append(.code) }
             rows.append(state.phase == .signedIn || state.phase == .failed ? .signOut : .signIn)
         }
-        rows.append(contentsOf: [.project, .approvalMode])
+        rows.append(.project)
+        if state.kind == .qqClawBot { rows.append(.qqUnpairedDMs) }
+        rows.append(.approvalMode)
         return rows
     }
 
@@ -244,6 +246,8 @@ final class ChannelController: TableController {
             return state.account.map { String(localized: "Signed in as \($0)") }
         case .code, .signIn, .manualSignIn, .pair, .signOut, .commands:
             return nil
+        case .qqUnpairedDMs:
+            return unpairedDMTitle(state.qqAllowsUnpairedDMs == true)
         case .project:
             return state.projectName ?? String(localized: "General Chat")
         case .approvalMode:
@@ -262,7 +266,7 @@ final class ChannelController: TableController {
         /effort <lo|mid|hi> — how hard it thinks
         /send <path> — a file of the project, sent to WeChat
         """)
-        return shared + "\n\n" + String(localized: "WeChat ClawBot") + "\n" + weChat
+        return shared + "\n\n" + String(localized: "WeChat only") + "\n" + weChat
     }
 
     // MARK: Cells
@@ -280,7 +284,7 @@ final class ChannelController: TableController {
             cell.contentConfiguration = configuration
             cell.selectionStyle = .none
             return cell
-        case .status, .enabled, .code, .project, .approvalMode, .signIn, .manualSignIn, .pair, .signOut:
+        case .status, .enabled, .code, .project, .approvalMode, .signIn, .manualSignIn, .pair, .signOut, .qqUnpairedDMs:
             let cell = tableView.dequeueReusableCell(withIdentifier: "row")
                 ?? UITableViewCell(style: .value1, reuseIdentifier: "row")
             var configuration = UIListContentConfiguration.valueCell()
@@ -290,7 +294,7 @@ final class ChannelController: TableController {
             case .status, .enabled: configuration.leadingGlyph(.live)
             case .code: configuration.leadingGlyph(.code)
             case .project: configuration.leadingGlyph(.folder)
-            case .approvalMode: configuration.leadingGlyph(.permissionMode)
+            case .approvalMode, .qqUnpairedDMs: configuration.leadingGlyph(.permissionMode)
             // A sign-in and a sign-out are buttons laid across the row, not
             // settings with a value beside them: a glyph would push the word
             // off the centre it is read at.
@@ -319,6 +323,7 @@ final class ChannelController: TableController {
         case .signIn: String(localized: "Sign In")
         case .manualSignIn: String(localized: "Connect with AppID and AppSecret")
         case .pair: String(localized: "Pair QQ account")
+        case .qqUnpairedDMs: String(localized: "QQ DMs Without Pairing")
         case .signOut: String(localized: "Sign Out")
         case .project: String(localized: "Project")
         case .approvalMode: String(localized: "Approval Mode")
@@ -384,6 +389,8 @@ final class ChannelController: TableController {
             if let command = states[kind]?.qqPairingCommand { showQQPairing(command) }
         case .signOut:
             run(for: kind) { try await LurosService.app.channelSignOut(kind: kind) }
+        case .qqUnpairedDMs:
+            chooseUnpairedDMs(from: tableView.cellForRow(at: indexPath))
         case .project:
             chooseProject(for: kind, from: tableView.cellForRow(at: indexPath))
         case .approvalMode:
@@ -411,7 +418,9 @@ final class ChannelController: TableController {
         alert.addTextField { field in
             field.placeholder = "AppID"
             field.accessibilityLabel = "AppID"
-            field.keyboardType = .numberPad
+            field.keyboardType = .default
+            field.autocorrectionType = .no
+            field.autocapitalizationType = .none
         }
         alert.addTextField { field in
             field.placeholder = "AppSecret"
@@ -419,9 +428,38 @@ final class ChannelController: TableController {
             field.isSecureTextEntry = true
             field.autocorrectionType = .no
             field.autocapitalizationType = .none
+
+            let toggle = UIButton(type: .system)
+            toggle.frame.size = CGSize(width: 44, height: 32)
+            toggle.setImage(UIImage(systemName: "eye"), for: .normal)
+            toggle.accessibilityLabel = String(localized: "Show AppSecret")
+            toggle.addAction(UIAction { [weak field, weak toggle] _ in
+                guard let field, let toggle else { return }
+                let text = field.text
+                let selection = field.selectedTextRange.map {
+                    (field.offset(from: field.beginningOfDocument, to: $0.start),
+                     field.offset(from: field.beginningOfDocument, to: $0.end))
+                }
+                // iOS chooses eligible keyboards when the field takes focus.
+                let wasEditing = field.isFirstResponder
+                if wasEditing { field.resignFirstResponder() }
+                field.isSecureTextEntry.toggle()
+                field.text = text
+                if wasEditing { field.becomeFirstResponder() }
+                if let (start, end) = selection,
+                   let from = field.position(from: field.beginningOfDocument, offset: start),
+                   let to = field.position(from: field.beginningOfDocument, offset: end) {
+                    field.selectedTextRange = field.textRange(from: from, to: to)
+                }
+                let hidden = field.isSecureTextEntry
+                toggle.setImage(UIImage(systemName: hidden ? "eye" : "eye.slash"), for: .normal)
+                toggle.accessibilityLabel = hidden ? String(localized: "Show AppSecret") : String(localized: "Hide AppSecret")
+            }, for: .touchUpInside)
+            field.rightView = toggle
+            field.rightViewMode = .always
         }
         alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        alert.addAction(UIAlertAction(title: String(localized: "Save"), style: .default) { [weak self, weak alert] _ in
+        alert.addAction(UIAlertAction(title: String(localized: "Connect"), style: .default) { [weak self, weak alert] _ in
             guard let fields = alert?.textFields, fields.count == 2,
                   let appID = fields[0].text, let secret = fields[1].text else { return }
             fields[1].text = nil
@@ -462,6 +500,32 @@ final class ChannelController: TableController {
             self?.run(for: .weChatClawBot) { try await LurosService.app.channelVerifyCode(code) }
         })
         present(alert, animated: true)
+    }
+
+    private func unpairedDMTitle(_ allowed: Bool) -> String {
+        allowed ? String(localized: "Allow") : String(localized: "Do Not Allow")
+    }
+
+    private func chooseUnpairedDMs(from cell: UITableViewCell?) {
+        let sheet = UIAlertController(
+            title: title(of: .qqUnpairedDMs),
+            message: String(localized: "If allowed, anyone who can privately message this QQ bot can start a new temporary chat. Otherwise, only the paired account can chat."),
+            preferredStyle: .actionSheet
+        )
+        for allowed in [false, true] {
+            sheet.addAction(UIAlertAction(title: unpairedDMTitle(allowed), style: .default) { [weak self] _ in
+                self?.run(for: .qqClawBot) {
+                    try await LurosService.app.channelConfigure(kind: .qqClawBot, qqAllowsUnpairedDMs: allowed)
+                }
+            })
+        }
+        sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        if let popover = sheet.popoverPresentationController {
+            let anchor: UIView = cell.map { $0 as UIView } ?? tableView
+            popover.sourceView = anchor
+            popover.sourceRect = anchor.bounds
+        }
+        present(sheet, animated: true)
     }
 
     private func chooseProject(for kind: ChannelKind, from cell: UITableViewCell?) {
