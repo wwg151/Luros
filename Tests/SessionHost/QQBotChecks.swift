@@ -29,6 +29,18 @@ func qqBotChecks() throws {
           "opt-in permits a private sender before the bot has an owner")
     check(QQChannel.allowsDM(from: "guest", owner: "owner", unpaired: true),
           "opt-in also admits a separate sender when a paired owner exists")
+    let help = try frame(#"{"op":0,"t":"C2C_MESSAGE_CREATE","d":{"id":"help","author":{"user_openid":"owner"},"content":"  ／HELP  "}}"#)
+    let english = QQChannel.helpReply(to: "/help", language: "en")
+    check(english?.contains("Show this guide") == true, "QQ has its own English help")
+    check(help.privateMessage().flatMap { QQChannel.helpReply(to: $0.text, language: "en") } == english,
+          "a QQ private message recognizes uppercase help with a full-width slash")
+    check(QQChannel.helpReply(to: "/?", language: "zh-Hans")?.contains("已配对") == true,
+          "the QQ help alias explains pairing for notifications in Simplified Chinese")
+    check(QQChannel.helpReply(to: "／？", language: "zh-Hant")?.contains("顯示本說明") == true,
+          "QQ recognizes a full-width alias and replies in Traditional Chinese")
+    for text in ["请解释 /help", "/helpful", "/sessions", "/pair code"] {
+        check(QQChannel.helpReply(to: text, language: nil) == nil, "QQ does not intercept \(text) as help")
+    }
     let oldState = try JSONDecoder().decode(ChannelState.self, from: Data(#"{"kind":"qqClawBot","phase":"off","enabled":false,"approvalMode":"confirm","listening":false}"#.utf8))
     check(oldState.qqAllowsUnpairedDMs == nil, "old hosts need not send the QQ DM policy")
     check(oldState.qqOpenID == nil, "an older host's state carries no paired OpenID")

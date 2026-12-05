@@ -400,6 +400,21 @@ actor QQChannel {
         return Self.allowsDM(from: sender, owner: credential.owner, unpaired: record.allowsUnpairedDMs)
     }
 
+    static func helpReply(to text: String, language: String?) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Some QQ keyboards insert a full-width slash or question mark.
+        let command = trimmed.precomposedStringWithCompatibilityMapping
+        guard case .help? = ChannelCommands.parse(command) else { return nil }
+        switch language {
+        case "zh-Hant":
+            return "/help、/?  顯示本說明\n\n直接傳送私聊文字即可與 Luros 對話。如需核准，請在 Luros App 中處理。排程任務推播僅傳送給已配對的 QQ 帳號。"
+        case let language? where language.hasPrefix("zh"):
+            return "/help、/?  显示本帮助\n\n直接发送私聊文字即可与 Luros 对话。如需审批，请在 Luros App 中处理。定时任务推送只发送给已配对的 QQ 账号。"
+        default:
+            return "/help, /?  Show this guide\n\nSend a private text message to chat with Luros. Respond to approvals in the Luros app. Scheduled task notifications go only to the paired QQ account."
+        }
+    }
+
     private func receive(id: String, text: String, sender: String, generation current: UUID) {
         guard !recentIDs.contains(id) else { return }
         recentIDs.append(id)
@@ -409,9 +424,8 @@ actor QQChannel {
         if sender == record.credential?.owner {
             ownerInbox = (sender, id, Date().addingTimeInterval(240))
         }
-        if text == "/help" {
-            sendReply(line("/help — Show this guide.\nSend a private text message to chat with Luros. If Luros asks for approval, respond in the Luros app.",
-                           "/help — 显示本说明。\n发送私聊文字消息即可与 Luros 对话。如需批准，请在 Luros App 中处理。"), to: id, sender: sender)
+        if let help = Self.helpReply(to: text, language: record.language) {
+            sendReply(help, to: id, sender: sender)
             return
         }
         // One outstanding prompt; a second cannot change which turn a reply belongs to.
