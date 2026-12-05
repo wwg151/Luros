@@ -20,6 +20,10 @@ enum ChannelHandler: DomainHandler {
             }
         case .channelSignIn:
             return await request.serve(ChannelSignInRequest.self) { signIn in
+                if let credentials = signIn.qqCredentials {
+                    guard signIn.kind == .qqClawBot else { throw LurosError(.badRequest) }
+                    return try await host.qqChannel.signIn(appID: credentials.appID, secret: credentials.appSecret)
+                }
                 if signIn.kind == .qqClawBot { return try await host.qqChannel.signIn() }
                 return await host.weChatChannel.signIn()
             }
@@ -33,7 +37,8 @@ enum ChannelHandler: DomainHandler {
                 if change.kind == .qqClawBot {
                     return try await host.qqChannel.configure(
                         enabled: change.enabled, project: project,
-                        clearsProject: change.clearsProject == true, language: change.language
+                        clearsProject: change.clearsProject == true, language: change.language,
+                        approvalMode: change.approvalMode
                     )
                 }
                 return await host.weChatChannel.configure(

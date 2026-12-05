@@ -5539,6 +5539,170 @@
         }
       }
     },
+    "/help — Show help in WeChat and QQ.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/help — عرض المساعدة في WeChat وQQ."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/help — Hilfe in WeChat und QQ anzeigen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/help — Show help in WeChat and QQ."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/help — Muestra la ayuda en WeChat y QQ."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/help — Afficher l’aide dans WeChat et QQ."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/help — Mostra la guida in WeChat e QQ."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/help — WeChat と QQ でヘルプを表示します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/help — WeChat과 QQ에서 도움말을 표시합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/help — Mostra a ajuda no WeChat e no QQ."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/help — Показать справку в WeChat и QQ."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/help — Hiển thị trợ giúp trong WeChat và QQ."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/help — 在微信和 QQ 中查看帮助。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/help — 在微信和 QQ 中查看說明。"
+          }
+        }
+      }
+    },
+    "/sessions — every conversation, numbered\n/use <number> — switch to one; /use new starts one\n/current — which conversation this phone is in\n/workspace — the projects; /workspace <number> sets the default\n/model — the models this device has enabled; /model <number> picks one\n/effort <lo|mid|hi> — how hard it thinks\n/send <path> — a file of the project, sent to WeChat": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/sessions — كل المحادثات، مرقّمة\n/use <رقم> — الانتقال إلى محادثة؛ /use new يبدأ محادثة جديدة\n/current — المحادثة التي يوجد فيها هذا الهاتف\n/workspace — المشاريع؛ /workspace <رقم> يحدد المشروع الافتراضي\n/model — النماذج المفعّلة على هذا الجهاز؛ /model <رقم> يختار واحدًا\n/effort <lo|mid|hi> — مدى عمق التفكير\n/send <مسار> — إرسال ملف من المشروع إلى WeChat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/sessions — alle Unterhaltungen, nummeriert\n/use <Nummer> — zu einer wechseln; /use new startet eine\n/current — in welcher Unterhaltung dieses Telefon ist\n/workspace — die Projekte; /workspace <Nummer> legt das Standardprojekt fest\n/model — die auf diesem Gerät aktivierten Modelle; /model <Nummer> wählt eines\n/effort <lo|mid|hi> — wie stark es nachdenkt\n/send <Pfad> — eine Datei des Projekts, an WeChat gesendet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/sessions — every conversation, numbered\n/use <number> — switch to one; /use new starts one\n/current — which conversation this phone is in\n/workspace — the projects; /workspace <number> sets the default\n/model — the models this device has enabled; /model <number> picks one\n/effort <lo|mid|hi> — how hard it thinks\n/send <path> — a file of the project, sent to WeChat"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/sessions — todas las conversaciones, numeradas\n/use <número> — cambiar a una; /use new inicia otra\n/current — en qué conversación está este teléfono\n/workspace — los proyectos; /workspace <número> fija el predeterminado\n/model — los modelos activados en este dispositivo; /model <número> elige uno\n/effort <lo|mid|hi> — cuánto piensa\n/send <ruta> — un archivo del proyecto, enviado a WeChat"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/sessions — toutes les conversations, numérotées\n/use <numéro> — passer à une conversation ; /use new en ouvre une\n/current — la conversation de ce téléphone\n/workspace — les projets ; /workspace <numéro> définit celui par défaut\n/model — les modèles activés sur cet appareil ; /model <numéro> en choisit un\n/effort <lo|mid|hi> — l’intensité de réflexion\n/send <chemin> — un fichier du projet, envoyé à WeChat"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/sessions — tutte le conversazioni, numerate\n/use <numero> — passa a una; /use new ne apre una\n/current — in quale conversazione è questo telefono\n/workspace — i progetti; /workspace <numero> imposta quello predefinito\n/model — i modelli attivi su questo dispositivo; /model <numero> ne sceglie uno\n/effort <lo|mid|hi> — quanto pensa a fondo\n/send <percorso> — un file del progetto, inviato a WeChat"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/sessions — すべての会話を番号付きで表示\n/use <番号> — その会話に切り替え；/use new で新規作成\n/current — この電話がいる会話\n/workspace — プロジェクト一覧；/workspace <番号> で既定を設定\n/model — この端末で有効なモデル；/model <番号> で選択\n/effort <lo|mid|hi> — 思考の強さ\n/send <パス> — プロジェクトのファイルを WeChat へ送信"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/sessions — 모든 대화를 번호와 함께 표시\n/use <번호> — 해당 대화로 전환; /use new 로 새로 만들기\n/current — 이 번호가 있는 대화\n/workspace — 프로젝트 목록; /workspace <번호> 로 기본 설정\n/model — 이 기기에서 켜 둔 모델; /model <번호> 로 선택\n/effort <lo|mid|hi> — 생각 강도\n/send <경로> — 프로젝트의 파일을 위챗으로 보내기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/sessions — todas as conversas, numeradas\n/use <número> — mudar para uma; /use new inicia outra\n/current — em qual conversa este telefone está\n/workspace — os projetos; /workspace <número> define o padrão\n/model — os modelos ativados neste aparelho; /model <número> escolhe um\n/effort <lo|mid|hi> — o quanto ele pensa\n/send <caminho> — um arquivo do projeto, enviado ao WeChat"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/sessions — все беседы, с номерами\n/use <номер> — перейти к беседе; /use new — начать новую\n/current — в какой беседе этот телефон\n/workspace — проекты; /workspace <номер> задаёт проект по умолчанию\n/model — модели, включённые на этом устройстве; /model <номер> — выбрать\n/effort <lo|mid|hi> — насколько глубоко думать\n/send <путь> — файл проекта, отправленный в WeChat"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/sessions — mọi cuộc trò chuyện, có số\n/use <số> — chuyển sang một cuộc; /use new mở cuộc mới\n/current — điện thoại này đang ở cuộc nào\n/workspace — các dự án; /workspace <số> đặt dự án mặc định\n/model — các mô hình đã bật trên máy này; /model <số> để chọn\n/effort <lo|mid|hi> — mức suy nghĩ\n/send <đường dẫn> — gửi một tệp của dự án sang WeChat"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/sessions — 列出所有会话并编号\n/use <序号> — 切换到某个会话；/use new 新建一个\n/current — 当前这个号码在哪个会话\n/workspace — 列出项目；/workspace <序号> 设定默认项目\n/model — 列出本机已启用的模型；/model <序号> 选择\n/effort <lo|mid|hi> — 思考强度\n/send <路径> — 把这个项目里的文件发到微信"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/sessions — 列出所有對話並編號\n/use <編號> — 切換到某個對話；/use new 新建一個\n/current — 目前這個號碼在哪個對話\n/workspace — 列出專案；/workspace <編號> 設定預設專案\n/model — 列出本機已啟用的模型；/model <編號> 選擇\n/effort <lo|mid|hi> — 思考強度\n/send <路徑> — 把這個專案裡的檔案傳到微信"
+          }
+        }
+      }
+    },
     "1 Message Waiting": {
       "extractionState": "manual",
       "localizations": {
@@ -21080,6 +21244,252 @@
         }
       }
     },
+    "ClawBot": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ClawBot"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ClawBot"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ClawBot"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ClawBot"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ClawBot"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ClawBot"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ClawBot"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ClawBot"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ClawBot"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ClawBot"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ClawBot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ClawBot"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ClawBot"
+          }
+        }
+      }
+    },
+    "Commands": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأوامر"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Befehle"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commands"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comandos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commandes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comandi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コマンド"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "명령"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comandos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Команды"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lệnh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "命令"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指令"
+          }
+        }
+      }
+    },
+    "Connect with AppID and AppSecret": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاتصال باستخدام AppID وAppSecret"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit AppID und AppSecret verbinden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect with AppID and AppSecret"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar con AppID y AppSecret"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se connecter avec AppID et AppSecret"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connetti con AppID e AppSecret"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AppID と AppSecret で接続"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AppID와 AppSecret으로 연결"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar com AppID e AppSecret"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключиться с AppID и AppSecret"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kết nối bằng AppID và AppSecret"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 AppID 和 AppSecret 连接"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 AppID 和 AppSecret 連線"
+          }
+        }
+      }
+    },
     "CPU Features": {
       "localizations": {
         "ar": {
@@ -29510,89 +29920,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "命令列工具（Objective-C）"
-          }
-        }
-      }
-    },
-    "Commands\n/sessions — every conversation, numbered\n/use <number> — switch to one; /use new starts one\n/current — which conversation this phone is in\n/workspace — the projects; /workspace <number> sets the default\n/model — the models this device has enabled; /model <number> picks one\n/effort <lo|mid|hi> — how hard it thinks\n/send <path> — a file of the project, sent to WeChat\n/help — this list, in WeChat": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الأوامر\n/sessions — كل المحادثات، مرقّمة\n/use <رقم> — الانتقال إلى محادثة؛ /use new يبدأ محادثة جديدة\n/current — المحادثة التي يوجد فيها هذا الهاتف\n/workspace — المشاريع؛ /workspace <رقم> يحدد المشروع الافتراضي\n/model — النماذج المفعّلة على هذا الجهاز؛ /model <رقم> يختار واحدًا\n/effort <lo|mid|hi> — مدى عمق التفكير\n/send <مسار> — إرسال ملف من المشروع إلى WeChat\n/help — هذه القائمة، داخل WeChat"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Befehle\n/sessions — alle Unterhaltungen, nummeriert\n/use <Nummer> — zu einer wechseln; /use new startet eine\n/current — in welcher Unterhaltung dieses Telefon ist\n/workspace — die Projekte; /workspace <Nummer> legt das Standardprojekt fest\n/model — die auf diesem Gerät aktivierten Modelle; /model <Nummer> wählt eines\n/effort <lo|mid|hi> — wie stark es nachdenkt\n/send <Pfad> — eine Datei des Projekts, an WeChat gesendet\n/help — diese Liste, in WeChat"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Commands\n/sessions — every conversation, numbered\n/use <number> — switch to one; /use new starts one\n/current — which conversation this phone is in\n/workspace — the projects; /workspace <number> sets the default\n/model — the models this device has enabled; /model <number> picks one\n/effort <lo|mid|hi> — how hard it thinks\n/send <path> — a file of the project, sent to WeChat\n/help — this list, in WeChat"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comandos\n/sessions — todas las conversaciones, numeradas\n/use <número> — cambiar a una; /use new inicia otra\n/current — en qué conversación está este teléfono\n/workspace — los proyectos; /workspace <número> fija el predeterminado\n/model — los modelos activados en este dispositivo; /model <número> elige uno\n/effort <lo|mid|hi> — cuánto piensa\n/send <ruta> — un archivo del proyecto, enviado a WeChat\n/help — esta lista, en WeChat"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Commandes\n/sessions — toutes les conversations, numérotées\n/use <numéro> — passer à une conversation ; /use new en ouvre une\n/current — la conversation de ce téléphone\n/workspace — les projets ; /workspace <numéro> définit celui par défaut\n/model — les modèles activés sur cet appareil ; /model <numéro> en choisit un\n/effort <lo|mid|hi> — l’intensité de réflexion\n/send <chemin> — un fichier du projet, envoyé à WeChat\n/help — cette liste, dans WeChat"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comandi\n/sessions — tutte le conversazioni, numerate\n/use <numero> — passa a una; /use new ne apre una\n/current — in quale conversazione è questo telefono\n/workspace — i progetti; /workspace <numero> imposta quello predefinito\n/model — i modelli attivi su questo dispositivo; /model <numero> ne sceglie uno\n/effort <lo|mid|hi> — quanto pensa a fondo\n/send <percorso> — un file del progetto, inviato a WeChat\n/help — questo elenco, in WeChat"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コマンド\n/sessions — すべての会話を番号付きで表示\n/use <番号> — その会話に切り替え；/use new で新規作成\n/current — この電話がいる会話\n/workspace — プロジェクト一覧；/workspace <番号> で既定を設定\n/model — この端末で有効なモデル；/model <番号> で選択\n/effort <lo|mid|hi> — 思考の強さ\n/send <パス> — プロジェクトのファイルを WeChat へ送信\n/help — この一覧を WeChat で表示"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "명령\n/sessions — 모든 대화를 번호와 함께 표시\n/use <번호> — 해당 대화로 전환; /use new 로 새로 만들기\n/current — 이 번호가 있는 대화\n/workspace — 프로젝트 목록; /workspace <번호> 로 기본 설정\n/model — 이 기기에서 켜 둔 모델; /model <번호> 로 선택\n/effort <lo|mid|hi> — 생각 강도\n/send <경로> — 프로젝트의 파일을 위챗으로 보내기\n/help — 이 목록을 위챗에서 보기"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comandos\n/sessions — todas as conversas, numeradas\n/use <número> — mudar para uma; /use new inicia outra\n/current — em qual conversa este telefone está\n/workspace — os projetos; /workspace <número> define o padrão\n/model — os modelos ativados neste aparelho; /model <número> escolhe um\n/effort <lo|mid|hi> — o quanto ele pensa\n/send <caminho> — um arquivo do projeto, enviado ao WeChat\n/help — esta lista, no WeChat"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Команды\n/sessions — все беседы, с номерами\n/use <номер> — перейти к беседе; /use new — начать новую\n/current — в какой беседе этот телефон\n/workspace — проекты; /workspace <номер> задаёт проект по умолчанию\n/model — модели, включённые на этом устройстве; /model <номер> — выбрать\n/effort <lo|mid|hi> — насколько глубоко думать\n/send <путь> — файл проекта, отправленный в WeChat\n/help — этот список, в WeChat"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lệnh\n/sessions — mọi cuộc trò chuyện, có số\n/use <số> — chuyển sang một cuộc; /use new mở cuộc mới\n/current — điện thoại này đang ở cuộc nào\n/workspace — các dự án; /workspace <số> đặt dự án mặc định\n/model — các mô hình đã bật trên máy này; /model <số> để chọn\n/effort <lo|mid|hi> — mức suy nghĩ\n/send <đường dẫn> — gửi một tệp của dự án sang WeChat\n/help — danh sách này, trong WeChat"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "命令\n/sessions — 列出所有会话并编号\n/use <序号> — 切换到某个会话；/use new 新建一个\n/current — 当前这个号码在哪个会话\n/workspace — 列出项目；/workspace <序号> 设定默认项目\n/model — 列出本机已启用的模型；/model <序号> 选择\n/effort <lo|mid|hi> — 思考强度\n/send <路径> — 把这个项目里的文件发到微信\n/help — 在微信里显示这份列表"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指令\n/sessions — 列出所有對話並編號\n/use <編號> — 切換到某個對話；/use new 新建一個\n/current — 目前這個號碼在哪個對話\n/workspace — 列出專案；/workspace <編號> 設定預設專案\n/model — 列出本機已啟用的模型；/model <編號> 選擇\n/effort <lo|mid|hi> — 思考強度\n/send <路徑> — 把這個專案裡的檔案傳到微信\n/help — 在微信裡顯示這份列表"
           }
         }
       }
@@ -43908,6 +44235,89 @@
           "stringUnit": {
             "state": "translated",
             "value": "捨棄全部未暫存的變更（%lld 個檔案），還原到上次暫存或提交的內容？已暫存的內容不受影響，但捨棄的變更無法復原。"
+          }
+        }
+      }
+    },
+    "Disconnected": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غير متصل"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getrennt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnected"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déconnecté"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnesso"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切断済み"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결 끊김"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectado"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отключено"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã ngắt kết nối"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已断开"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已中斷連線"
           }
         }
       }
@@ -72377,89 +72787,6 @@
         }
       }
     },
-    "Listening for messages": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ينتظر الرسائل"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wartet auf Nachrichten"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Listening for messages"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escuchando mensajes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À l’écoute des messages"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In ascolto di messaggi"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "メッセージを待っています"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "메시지를 기다리는 중"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escutando mensagens"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ожидание сообщений"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đang chờ tin nhắn"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在接收消息"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在接收訊息"
-          }
-        }
-      }
-    },
     "Loading": {
       "extractionState": "manual",
       "localizations": {
@@ -94456,6 +94783,88 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在封裝"
+          }
+        }
+      }
+    },
+    "Pair QQ account": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إقران حساب QQ"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ-Konto koppeln"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair QQ account"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vincular cuenta de QQ"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Associer le compte QQ"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abbina account QQ"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ アカウントをペアリング"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ 계정 페어링"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vincular conta do QQ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Привязать аккаунт QQ"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ghép nối tài khoản QQ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配对 QQ 账号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配對 QQ 帳號"
           }
         }
       }
@@ -119233,172 +119642,6 @@
         }
       }
     },
-    "Scan this code with QQ": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "امسح هذا الرمز باستخدام QQ"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diesen Code mit QQ scannen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scan this code with QQ"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escanea este código con QQ"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scannez ce code avec QQ"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scansiona questo codice con QQ"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "QQ でこのコードをスキャン"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "QQ로 이 코드 스캔"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escaneie este código com o QQ"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отсканируйте этот код в QQ"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quét mã này bằng QQ"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用 QQ 扫描此二维码"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用 QQ 掃描此二維碼"
-          }
-        }
-      }
-    },
-    "Scan this code with WeChat": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "امسح هذا الرمز باستخدام WeChat"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diesen Code mit WeChat scannen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scan this code with WeChat"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escanea este código con WeChat"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scannez ce code avec WeChat"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scansiona questo codice con WeChat"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ウィーチャットでこのコードをスキャン"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "위챗으로 이 코드를 스캔하세요"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escaneie este código com o WeChat"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отсканируйте этот код в WeChat"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quét mã này bằng WeChat"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用微信扫描此二维码"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用微信掃描此二維碼"
-          }
-        }
-      }
-    },
     "Scan with Camera to add in Irisin": {
       "extractionState": "manual",
       "localizations": {
@@ -121545,6 +121788,88 @@
           "stringUnit": {
             "state": "translated",
             "value": "傳送意見回饋"
+          }
+        }
+      }
+    },
+    "Send this command to your bot in a private QQ chat. If it expires, reopen this prompt for the current command.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أرسل هذا الأمر إلى البوت في محادثة QQ خاصة. إذا انتهت صلاحيته، فأعد فتح هذه النافذة للحصول على الأمر الحالي."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sende diesen Befehl in einem privaten QQ-Chat an deinen Bot. Wenn er abläuft, öffne diesen Dialog erneut, um den aktuellen Befehl zu erhalten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send this command to your bot in a private QQ chat. If it expires, reopen this prompt for the current command."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envía este comando a tu bot en un chat privado de QQ. Si caduca, vuelve a abrir este aviso para obtener el comando actual."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyez cette commande à votre bot dans une conversation privée sur QQ. Si elle expire, rouvrez cette fenêtre pour obtenir la commande actuelle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invia questo comando al tuo bot in una chat privata su QQ. Se scade, riapri questa finestra per ottenere il comando attuale."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このコマンドを QQ のプライベートチャットでボットに送信してください。有効期限が切れたら、この画面を開き直して現在のコマンドを確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ 개인 채팅에서 봇에 이 명령을 보내세요. 만료되면 이 창을 다시 열어 현재 명령을 확인하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envie este comando ao seu bot em uma conversa privada no QQ. Se expirar, reabra este aviso para obter o comando atual."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправьте эту команду боту в личном чате QQ. Если срок действия истёк, откройте это окно снова, чтобы получить актуальную команду."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi lệnh này cho bot qua cuộc trò chuyện riêng trên QQ. Nếu lệnh hết hạn, hãy mở lại hộp thoại này để lấy lệnh hiện tại."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 QQ 私聊中将此命令发送给你的机器人。若命令已过期，请重新打开此提示获取当前命令。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請在 QQ 私聊中將此命令傳送給你的機器人。若命令已過期，請重新開啟此提示取得目前的命令。"
           }
         }
       }
@@ -171312,6 +171637,88 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待核准"
+          }
+        }
+      }
+    },
+    "Waiting for QQ pairing": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بانتظار إقران QQ"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warten auf QQ-Kopplung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for QQ pairing"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando la vinculación de QQ"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En attente de l’association QQ"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In attesa dell’abbinamento QQ"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ のペアリングを待機中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ 페어링 대기 중"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguardando a vinculação do QQ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ожидание привязки QQ"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang chờ ghép nối QQ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待 QQ 配对"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待 QQ 配對"
           }
         }
       }

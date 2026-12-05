@@ -518,13 +518,18 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   `Lurosd/Dispatch/<Domain>Handler.swift` (and `CallerPolicy` if a worker may
   call it); and this list. A worker-served operation is then a case in that
   worker's handler.
-- **QQ ClawBot** is a separate Settings ▸ Other channel. Its native transport
+- **QQ ClawBot** has its own section alongside WeChat in Settings ▸ Other ▸ ClawBot.
+  Its native transport
   follows `openclaw-qqbot@2.0.4` and its QR connector; it does not run Node.js
   or an OpenClaw process. The root host keeps its credential in its private
-  state directory. The QR binding must return an owner OpenID; only that
-  user's C2C text messages are accepted. Its own conversation goes through
-  the app dispatcher with confirmation enabled, screen consent required and
-  unlock disabled. QQ never resolves approvals or transfers attachments.
+  state directory. QR sign-in requires an owner OpenID. Manual AppID and
+  AppSecret sign-in verifies the bot with QQ, then accepts a short-lived local
+  pairing command in a private QQ chat to bind its owner. Only that owner's
+  C2C text messages can start a conversation. Its conversation goes through
+  the app dispatcher with the approval mode chosen in Luros (Strict by
+  default), screen consent required and unlock disabled. Each new turn uses
+  the current mode. `/help` replies directly in QQ. Approval requests are
+  handled in Luros. QQ does not transfer attachments.
   Replies are matched to the originating prompt UUID and task, not just a
   conversation. The optional `kind` on status, sign-in, sign-out and configure
   defaults to WeChat when absent; verification codes and plugin pushes still

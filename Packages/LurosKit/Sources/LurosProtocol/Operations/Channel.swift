@@ -5,7 +5,7 @@ import Foundation
 // them in, and the session host owns their credentials and connections.
 // An absent selector means WeChat for compatibility with older clients.
 // QQ uses a separate binding and only accepts text from its bound owner.
-// No bot credentials are part of a request or reply.
+// Manual QQ credentials are sent only in sign-in requests from the app.
 
 public enum ChannelKind: String, Codable, Sendable, CaseIterable {
     /// WeChat's ClawBot plugin, text in and out.
@@ -49,6 +49,8 @@ public struct ChannelState: Codable, Sendable, Equatable {
     public var enabled: Bool
     /// The string to draw as a QR code while signing in.
     public var qrContent: String?
+    /// Command shown to the local reader while a manually connected QQ bot awaits pairing.
+    public var qqPairingCommand: String?
     /// The bot it is signed in as (`ilink_bot_id`), shown on the page.
     public var account: String?
     /// `Projects/<name>` the conversations live in; nil for a temporary chat.
@@ -76,12 +78,14 @@ public struct ChannelState: Codable, Sendable, Equatable {
         message: String? = nil,
         listening: Bool = false,
         signedInAt: Date? = nil,
-        lastMessageAt: Date? = nil
+        lastMessageAt: Date? = nil,
+        qqPairingCommand: String? = nil
     ) {
         self.kind = kind
         self.phase = phase
         self.enabled = enabled
         self.qrContent = qrContent
+        self.qqPairingCommand = qqPairingCommand
         self.account = account
         self.projectName = projectName
         self.approvalMode = approvalMode
@@ -109,7 +113,22 @@ public struct ChannelSignInRequest: OperationRequest {
     public static let operation = AppOperation.channelSignIn
     /// Absent on older clients; defaults to WeChat in the host.
     public var kind: ChannelKind?
-    public init(kind: ChannelKind? = nil) { self.kind = kind }
+    public var qqCredentials: QQCredentials?
+
+    public struct QQCredentials: Codable, Sendable {
+        public let appID: String
+        public let appSecret: String
+
+        public init(appID: String, appSecret: String) {
+            self.appID = appID
+            self.appSecret = appSecret
+        }
+    }
+
+    public init(kind: ChannelKind? = nil, qqCredentials: QQCredentials? = nil) {
+        self.kind = kind
+        self.qqCredentials = qqCredentials
+    }
 }
 
 /// The number WeChat showed on the phone, typed in while signing in.
@@ -267,6 +286,11 @@ public extension LurosService {
     /// Starts the sign-in; the page then polls the code's state.
     func channelSignIn(kind: ChannelKind? = nil) async throws -> ChannelState {
         try await send(ChannelSignInRequest(kind: kind))
+    }
+
+    func channelSignInQQ(appID: String, appSecret: String) async throws -> ChannelState {
+        try await send(ChannelSignInRequest(kind: .qqClawBot,
+                                           qqCredentials: .init(appID: appID, appSecret: appSecret)))
     }
 
     func channelVerifyCode(_ code: String) async throws -> ChannelState {

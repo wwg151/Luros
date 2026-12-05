@@ -173,9 +173,17 @@ final class OperationTableTests: XCTestCase {
         XCTAssertEqual(try request(for: ChannelStatusRequest(kind: .qqClawBot)).kind, .qqClawBot)
         XCTAssertEqual(try request(for: ChannelSignInRequest(kind: .qqClawBot)).kind, .qqClawBot)
         XCTAssertEqual(try request(for: ChannelSignOutRequest(kind: .qqClawBot)).kind, .qqClawBot)
-        let settings = try request(for: ChannelConfigureRequest(projectName: "Sandbox", kind: .qqClawBot))
+        let settings = try request(for: ChannelConfigureRequest(projectName: "Sandbox", approvalMode: .relaxed, kind: .qqClawBot))
         XCTAssertEqual(settings.kind, .qqClawBot)
         XCTAssertEqual(settings.projectName, "Sandbox")
+        XCTAssertEqual(settings.approvalMode, .relaxed)
+        XCTAssertNil(try JSONCoding.decode(ChannelSignInRequest.self, from: legacy).qqCredentials)
+        let manual = try request(for: ChannelSignInRequest(
+            kind: .qqClawBot, qqCredentials: .init(appID: "10001", appSecret: "test-only")
+        ))
+        XCTAssertEqual(manual.kind, .qqClawBot)
+        XCTAssertEqual(manual.qqCredentials?.appID, "10001")
+        XCTAssertEqual(manual.qqCredentials?.appSecret, "test-only")
     }
 
     func testEnvelopeRoundTrip() throws {

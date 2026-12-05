@@ -3,7 +3,7 @@ import LurosProtocol
 import Foundation
 
 /// QQ has its own binding, connection and conversation. Only the OpenID
-/// returned by the QR binding can start a turn. Approvals stay in Luros.
+/// obtained through QR sign-in or a local pairing code can start a turn. Approvals stay in Luros.
 actor QQChannel {
     private struct Record: Codable {
         var enabled = false
@@ -13,7 +13,11 @@ actor QQChannel {
         var sessionID: String?
         var temporaryID: String?
         var language: String?
+        // Older records have no mode; keep their Strict behavior.
+        var approvalMode: ApprovalMode?
     }
+
+    private var approvalMode: ApprovalMode { record.approvalMode ?? .confirm }
 
     private struct Turn {
         let messageID: UUID
@@ -38,6 +42,7 @@ actor QQChannel {
     private var generation = UUID()
     private var phase: ChannelPhase = .off
     private var qr: String?
+    private var pairing: (command: String, expiresAt: Date)?
     private var listening = false
     private var lastMessageAt: Date?
     private var turn: Turn?
@@ -67,10 +72,14 @@ actor QQChannel {
     var isHolding: Bool { lifecycle != nil || (record.enabled && record.credential != nil) }
 
     func state() -> ChannelState {
-        ChannelState(kind: .qqClawBot, phase: phase, enabled: record.enabled, qrContent: qr,
-                     account: record.credential?.appID, projectName: record.projectName,
-                     approvalMode: .confirm, listening: listening, signedInAt: record.signedInAt,
-                     lastMessageAt: lastMessageAt)
+        if phase == .signedIn, let credential = record.credential, credential.owner == nil,
+           (pairing?.expiresAt ?? .distantPast) <= Date() {
+            pairing = ("/pair \(UUID().uuidString.lowercased())", Date().addingTimeInterval(300))
+        }
+        return ChannelState(kind: .qqClawBot, phase: phase, enabled: record.enabled, qrContent: qr,
+                            account: record.credential?.appID, projectName: record.projectName,
+                            approvalMode: approvalMode, listening: listening, signedInAt: record.signedInAt,
+                            lastMessageAt: lastMessageAt, qqPairingCommand: pairing?.command)
     }
 
     func resume() {
@@ -89,10 +98,50 @@ actor QQChannel {
         return state()
     }
 
-    func configure(enabled: Bool?, project: String?, clearsProject: Bool, language: String?) throws -> ChannelState {
+    func signIn(appID: String, secret: String) async throws -> ChannelState {
+        guard !unreadable else { throw LurosError(.internal, "Could not read QQ ClawBot settings.") }
+        guard record.credential == nil else { throw LurosError(.badRequest, "Sign out of QQ ClawBot first.") }
+        let appID = appID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let secret = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !appID.isEmpty, appID.utf8.count <= 64, appID.utf8.allSatisfy({ (48...57).contains($0) }),
+              !secret.isEmpty, secret.utf8.count <= 512 else {
+            throw LurosError(.badRequest, line("Enter a valid AppID and AppSecret.", "请输入有效的 AppID 和 AppSecret。"))
+        }
+        stop()
+        let current = generation
+        phase = .starting
+        let credential = QQBotTransport.Credential(appID: appID, secret: secret, owner: nil)
+        do {
+            let fetched: (String, Date)
+            do {
+                fetched = try await transport.token(credential)
+            } catch {
+                throw LurosError(.badRequest, line("QQ authentication failed. Check your AppID, AppSecret and connection.",
+                                                  "QQ 鉴权失败，请检查 AppID、AppSecret 和网络连接。"))
+            }
+            try check(current)
+            var next = record
+            next.credential = credential
+            next.enabled = true
+            try save(next)
+            token = fetched
+            resume()
+            return state()
+        } catch {
+            guard current == generation else { return state() }
+            phase = .failed
+            if let error = error as? LurosError { throw error }
+            throw LurosError(.internal, "QQ ClawBot sign-in was interrupted.")
+        }
+    }
+
+    func configure(
+        enabled: Bool?, project: String?, clearsProject: Bool, language: String?, approvalMode: ApprovalMode?
+    ) throws -> ChannelState {
         var next = record
         if let enabled { next.enabled = enabled && record.credential != nil }
         if let language { next.language = language }
+        if let approvalMode { next.approvalMode = approvalMode }
         let project = clearsProject ? nil : project ?? next.projectName
         if project != next.projectName {
             next.projectName = project
@@ -108,6 +157,7 @@ actor QQChannel {
         var next = Record()
         next.projectName = record.projectName
         next.language = record.language
+        next.approvalMode = record.approvalMode
         try save(next)
         stop()
         recentIDs.removeAll()
@@ -130,6 +180,7 @@ actor QQChannel {
         listening = false
         phase = .off
         qr = nil
+        pairing = nil
         turn = nil
         token = nil
     }
@@ -179,6 +230,7 @@ actor QQChannel {
                 guard current == generation, !Task.isCancelled else { return }
                 if listening { delay = 2 }
                 listening = false
+                pairing = nil
                 phase = .starting
                 token = nil
                 try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
@@ -245,7 +297,7 @@ actor QQChannel {
         connection.resume()
         let handshake = Task {
             try await Task.sleep(nanoseconds: 20_000_000_000)
-            if socket === connection, !listening { connection.cancel(with: .goingAway, reason: nil) }
+            if socket === connection, phase != .signedIn { connection.cancel(with: .goingAway, reason: nil) }
         }
         defer {
             handshake.cancel()
@@ -276,10 +328,14 @@ actor QQChannel {
             switch frame.op {
             case 0:
                 if frame.t == "READY" {
-                    listening = true
+                    listening = record.credential?.owner != nil
                     phase = .signedIn
-                } else if listening, let message = frame.privateMessage(from: credential.owner) {
-                    receive(id: message.id, text: message.text, generation: current)
+                } else if phase == .signedIn, let message = frame.privateMessage() {
+                    if record.credential?.owner == nil {
+                        try pair(message, credential: credential)
+                    } else if message.owner == record.credential?.owner, !message.text.hasPrefix("/pair ") {
+                        receive(id: message.id, text: message.text, generation: current)
+                    }
                 }
             case 1: try await beat(connection)
             case 7, 9: throw QQBotTransport.Failure.disconnected
@@ -287,6 +343,21 @@ actor QQChannel {
             default: break
             }
         }
+    }
+
+    private func pair(_ message: (owner: String, id: String, text: String),
+                      credential: QQBotTransport.Credential) throws {
+        guard let pairing, pairing.expiresAt > Date(), message.text == pairing.command else { return }
+        var bound = credential
+        bound.owner = message.owner
+        var next = record
+        next.credential = bound
+        next.signedInAt = Date()
+        try save(next)
+        self.pairing = nil
+        listening = true
+        sendReply(line("QQ ClawBot paired. Send /help to see what you can do.",
+                       "QQ ClawBot 已配对。发送 /help 查看使用说明。"), to: message.id)
     }
 
     private func beat(_ connection: URLSessionWebSocketTask) async throws {
@@ -300,6 +371,11 @@ actor QQChannel {
         recentIDs.append(id)
         if recentIDs.count > 256 { recentIDs.removeFirst() }
         lastMessageAt = Date()
+        if text == "/help" {
+            sendReply(line("/help — Show this guide.\nSend a private text message to chat with Luros. If Luros asks for approval, respond in the Luros app.",
+                           "/help — 显示本说明。\n发送私聊文字消息即可与 Luros 对话。如需批准，请在 Luros App 中处理。"), to: id)
+            return
+        }
         // One outstanding prompt; a second cannot change which turn a reply belongs to.
         guard turn == nil, submission == nil else {
             sendReply(line("Luros is still handling your previous message.", "Luros 仍在处理上一条消息。"), to: id)
@@ -323,6 +399,7 @@ actor QQChannel {
     private func submit(_ text: String, messageID: UUID, generation current: UUID) async {
         defer { if current == generation { submission = nil } }
         do {
+            let approvalMode = self.approvalMode
             let sessionID = record.sessionID ?? UUID().uuidString.lowercased()
             let project = record.projectName
             let temporaryID = project == nil ? (record.temporaryID ?? UUID().uuidString.lowercased()) : nil
@@ -335,7 +412,7 @@ actor QQChannel {
             let model = (record.sessionID ?? prior?.id).flatMap { ChannelDirectory.model(inSession: $0, home: home) }
             let opened: AgentOpenResponse = try await send(AgentOpenRequest(
                 projectName: project, temporaryID: temporaryID, sessionID: sessionID,
-                provider: model?.provider, model: model?.model, approvalMode: .confirm,
+                provider: model?.provider, model: model?.model, approvalMode: approvalMode,
                 asksBeforeScreen: true, allowsUnlock: false,
                 title: AgentConversationRules.title(text), origin: ChatChannel.qq
             ))
@@ -350,7 +427,7 @@ actor QQChannel {
             turn?.taskID = opened.task.taskID
             _ = try await send(AgentPromptRequest(
                 sessionID: opened.sessionID, text: text, messageID: messageID,
-                approvalMode: .confirm, asksBeforeScreen: true, allowsUnlock: false,
+                approvalMode: approvalMode, asksBeforeScreen: true, allowsUnlock: false,
                 source: ChatChannel.qq
             ))
         } catch {
@@ -414,10 +491,11 @@ actor QQChannel {
     }
 
     private func reply(_ text: String, to id: String, generation current: UUID) async {
-        guard current == generation, record.enabled, let credential = record.credential else { return }
+        guard current == generation, record.enabled, let credential = record.credential,
+              let owner = credential.owner else { return }
         do {
             let token = try await accessToken(credential, generation: current)
-            try await transport.send(text, owner: credential.owner, replyTo: id, token: token)
+            try await transport.send(text, owner: owner, replyTo: id, token: token)
         } catch {
             if current == generation { NSLog("QQ ClawBot: unable to deliver a reply") }
         }

@@ -8,7 +8,7 @@ struct QQBotTransport: Sendable {
     struct Credential: Codable, Sendable {
         let appID: String
         let secret: String
-        let owner: String
+        var owner: String?
     }
 
     struct Binding: Sendable {
@@ -53,12 +53,17 @@ struct QQBotTransport: Sendable {
         }
 
         func privateMessage(from owner: String) -> (id: String, text: String)? {
+            guard let message = privateMessage(), message.owner == owner else { return nil }
+            return (message.id, message.text)
+        }
+
+        func privateMessage() -> (owner: String, id: String, text: String)? {
             guard op == 0, t == "C2C_MESSAGE_CREATE", let d, let author = d.author,
-                  author.user_openid == owner, author.bot != true,
+                  let owner = author.user_openid, QQBotTransport.validOwner(owner), author.bot != true,
                   let id = d.id, !id.isEmpty,
                   let text = d.content?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty
             else { return nil }
-            return (id, String(text.prefix(8000)))
+            return (owner, id, String(text.prefix(8000)))
         }
     }
 
