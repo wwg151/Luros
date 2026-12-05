@@ -241,7 +241,7 @@ final class SettingsViewController: TableController {
     /// Read both channel switches from the background service.
     private func loadChannelSummaries() {
         Task { [weak self] in
-            async let weChat = try? LurosService.app.channelStatus()
+            async let weChat = try? LurosService.app.channelStatus(kind: .weChatClawBot)
             async let qq = try? LurosService.app.channelStatus(kind: .qqClawBot)
             let (weChatState, qqState) = await (weChat, qq)
             guard let self else { return }
@@ -416,7 +416,7 @@ final class SettingsViewController: TableController {
         case .apps: page = AppsController()
         case .templates: page = TemplatesController()
         case .storage: page = StorageController()
-        case .weChat: page = ChannelController()
+        case .weChat: page = ChannelController(kind: .weChatClawBot)
         case .qq: page = ChannelController(kind: .qqClawBot)
         case .git: page = GitSettingsController()
         case .about: page = AboutViewController()

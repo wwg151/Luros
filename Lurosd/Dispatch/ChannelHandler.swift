@@ -16,16 +16,16 @@ enum ChannelHandler: DomainHandler {
         case .channelStatus:
             return await request.serve(ChannelStatusRequest.self) { status in
                 if status.kind == .qqClawBot { return await host.qqChannel.state() }
-                return await host.channels.state()
+                return await host.weChatChannel.state()
             }
         case .channelSignIn:
             return await request.serve(ChannelSignInRequest.self) { signIn in
                 if signIn.kind == .qqClawBot { return try await host.qqChannel.signIn() }
-                return await host.channels.signIn()
+                return await host.weChatChannel.signIn()
             }
         case .channelVerifyCode:
             return await request.serve(ChannelVerifyCodeRequest.self) { code in
-                await host.channels.verify(code.code)
+                await host.weChatChannel.verify(code.code)
             }
         case .channelConfigure:
             return await request.serve(ChannelConfigureRequest.self) { change in
@@ -36,7 +36,7 @@ enum ChannelHandler: DomainHandler {
                         clearsProject: change.clearsProject == true, language: change.language
                     )
                 }
-                return await host.channels.configure(
+                return await host.weChatChannel.configure(
                     enabled: change.enabled,
                     projectName: project,
                     approvalMode: change.approvalMode,
@@ -48,7 +48,7 @@ enum ChannelHandler: DomainHandler {
         case .channelSignOut:
             return await request.serve(ChannelSignOutRequest.self) { signOut in
                 if signOut.kind == .qqClawBot { return try await host.qqChannel.signOut() }
-                return await host.channels.signOut()
+                return await host.weChatChannel.signOut()
             }
         case .channelSend:
             return await request.serve(ChannelSendRequest.self) { push in
@@ -57,7 +57,7 @@ enum ChannelHandler: DomainHandler {
                 else {
                     return .failed("“\(push.channel)” is not a channel Luros can send through.")
                 }
-                return await host.channels.sendPush(push)
+                return await host.weChatChannel.sendPush(push)
             }
         default:
             return request.fail(LurosError(.badRequest, "\(request.operation.rawValue) is not a channel operation"))

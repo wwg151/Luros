@@ -43,7 +43,7 @@ final class SessionHost: @unchecked Sendable {
     /// (`Session/Channel/WeChatChannel`). It is made on first use; what it
     /// asks of a conversation goes through the dispatcher as the app's own
     /// caller, since the reader turned it on and signed in to it there.
-    lazy var channels: WeChatChannel = {
+    lazy var weChatChannel: WeChatChannel = {
         let host = self
         return WeChatChannel(folder: dataFolder.weChatChannel, home: host.home, registry: host.registry) { request, descriptors in
             let handled = await Dispatcher.handle(
@@ -253,7 +253,7 @@ final class SessionHost: @unchecked Sendable {
                     // answering the phone that asked for it. Cheap when no
                     // reply is being collected for that session.
                     if worker.role == .agent {
-                        await channels.relayed(sessionID: worker.key, taskID: taskID, kind: kind, payload: payload)
+                        await weChatChannel.relayed(sessionID: worker.key, taskID: taskID, kind: kind, payload: payload)
                         await qqChannel.relayed(sessionID: worker.key, taskID: taskID, kind: kind, payload: payload)
                     }
                 case let .exit(worker):
@@ -326,7 +326,7 @@ final class SessionHost: @unchecked Sendable {
             await install.reconcile()
             // A channel that was on when the host last stopped goes back to
             // reading WeChat; one that was signed out stays off.
-            await channels.resume()
+            await weChatChannel.resume()
             await qqChannel.resume()
             let reconciled = Date()
             func elapsed(_ from: Date, _ to: Date) -> Int {
@@ -359,7 +359,7 @@ final class SessionHost: @unchecked Sendable {
         // processes; a WeChat channel that is on and signed in holds the host
         // up too, so the phone is answered while the app is closed. The proxy
         // counts the connected app itself.
-        let weChatHolding = await channels.isHolding
+        let weChatHolding = await weChatChannel.isHolding
         let qqHolding = await qqChannel.isHolding
         let holding = weChatHolding || qqHolding
         let report = await WorkReport(
@@ -385,7 +385,7 @@ final class SessionHost: @unchecked Sendable {
             // The channel tells WeChat it is stopping, so no message is
             // delivered to a client that is gone.
             await qqChannel.stop()
-            await channels.stop()
+            await weChatChannel.stop()
             AgentRunCode.stopAll()
             unlink(pidFile.path)
             exit(0)

@@ -42,7 +42,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // which the host cannot read for itself: told at launch, and again
         // when the channel's page opens. The host may still be starting,
         // hence the retries.
-        Task { await ChannelLanguage.pushIfChanged(retries: 5) }
+        Task { await ChannelLanguage.pushWeChatIfChanged(retries: 5) }
         PetHUDController.shared.restoreOnLaunchIfNeeded()
         PluginUISlotManager.shared.start()
         Task { await PluginHostClient.shared.ensureHostStarted(forceStart: false) }

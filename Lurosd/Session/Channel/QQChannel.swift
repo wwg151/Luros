@@ -332,7 +332,7 @@ actor QQChannel {
             }
             let prior = ChannelDirectory.storedSessions(home: home)
                 .filter { $0.projectName == project }.max { $0.updatedAt < $1.updatedAt }
-            let model = (record.sessionID ?? prior?.id).flatMap { WeChatChannel.model(inSession: $0, home: home) }
+            let model = (record.sessionID ?? prior?.id).flatMap { ChannelDirectory.model(inSession: $0, home: home) }
             let opened: AgentOpenResponse = try await send(AgentOpenRequest(
                 projectName: project, temporaryID: temporaryID, sessionID: sessionID,
                 provider: model?.provider, model: model?.model, approvalMode: .confirm,

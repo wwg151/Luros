@@ -109,6 +109,71 @@ enum ChannelDirectory {
         }
     }
 
+    /// The provider and model a saved conversation was created with, read
+    /// from its `session.json`: the model half of `ProviderConfiguration`,
+    /// whichever case it was written as.
+    static func model(inSession id: String, home: String) -> (provider: AgentProvider, model: String)? {
+        let file = DataFolder(home: home).sessions
+            .appendingPathComponent(id, isDirectory: true)
+            .appendingPathComponent("session.json")
+        guard let data = try? Data(contentsOf: file),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let providerObject = object["provider"] as? [String: Any],
+              let entry = providerObject.first
+        else { return nil }
+        let body = entry.value as? [String: Any] ?? [:]
+        let model = body["model"] as? String
+        switch entry.key {
+        case "githubCopilot":
+            return model.map { (.githubCopilot, $0) }
+        case "openAICompatible":
+            return model.map { (.openAICompatible, $0) }
+        case "anthropic":
+            guard let model else { return nil }
+            let oauth = body["oauth"] as? Bool ?? false
+            return (oauth ? .anthropicOAuth : .anthropic, model)
+        case "stored":
+            guard let store = body["storeID"] as? String, let model,
+                  let provider = provider(forStore: store)
+            else { return nil }
+            return (provider, model)
+        default:
+            return nil
+        }
+    }
+
+    /// kwwk's store ids, as the app's providers are named on the wire.
+    static func provider(forStore store: String) -> AgentProvider? {
+        switch store {
+        case "github-copilot": .githubCopilot
+        case "anthropic": .anthropicOAuth
+        case "anthropic-api-key": .anthropic
+        case "openai-compatible": .openAICompatible
+        case "openai-codex": .openAICodex
+        case "cursor": .cursor
+        case "devin": .devin
+        case "kiro": .kiro
+        case "antigravity": .antigravity
+        case "qoder": .qoder
+        case "qoder-cn": .qoderCN
+        case "workbuddy": .workBuddy
+        case "workbuddy-ai": .workBuddyAI
+        case "raccoon": .raccoon
+        case "kimi-coding": .kimiCoding
+        case "kimi-coding-ai": .kimiCodingGlobal
+        case "xai": .xai
+        case "zai": .zai
+        case "zai-coding-cn": .zaiCodingCN
+        case "openrouter": .openRouter
+        case "openai-api-key": .openAI
+        case "google-api-key": .google
+        case "deepseek-api-key": .deepSeek
+        case "opencode-go": .openCodeGo
+        case "opencode": .openCodeZen
+        default: nil
+        }
+    }
+
     /// `ProjectIdentity.name` is a `ProjectName`, which encodes as a string
     /// on this version; a build that wrote something else costs the name,
     /// never the conversation.

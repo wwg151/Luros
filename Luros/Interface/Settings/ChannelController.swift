@@ -13,7 +13,7 @@ import UIKit
 /// channel half-configured.
 final class ChannelController: TableController {
     private enum Section: Hashable, CaseIterable {
-        case weChat
+        case connection
         case conversations
     }
 
@@ -42,7 +42,7 @@ final class ChannelController: TableController {
         self?.cell(in: table, content: row)
     }
 
-    private let kind: ChannelKind?
+    private let kind: ChannelKind
     private var isQQ: Bool { kind == .qqClawBot }
     private var qrTitle: String {
         isQQ ? String(localized: "QQ sign-in code") : String(localized: "WeChat sign-in code")
@@ -81,7 +81,7 @@ final class ChannelController: TableController {
         return cell
     }()
 
-    init(kind: ChannelKind? = nil) {
+    init(kind: ChannelKind) {
         self.kind = kind
         super.init(style: .insetGrouped)
     }
@@ -102,14 +102,14 @@ final class ChannelController: TableController {
         dataSource.footerTitle = { section in
             if isQQ {
                 switch section {
-                case .weChat:
+                case .connection:
                     return String(localized: "Scan with QQ to link your bot. Only the account that links it can send messages to Luros.")
                 case .conversations:
                     return String(localized: "QQ supports private text messages and replies. Confirm requests that need approval in Luros.")
                 }
             }
             switch section {
-            case .weChat:
+            case .connection:
                 // What a phone can type, where the reader is looking when they
                 // wonder: the same list `/help` answers with, so the page and
                 // WeChat never tell them different things.
@@ -149,8 +149,8 @@ final class ChannelController: TableController {
                 guard let status = try? await LurosService.app.channelStatus(kind: kind), status.kind == .qqClawBot else { return }
                 _ = try? await LurosService.app.channelConfigure(language: ChannelLanguage.current, kind: kind)
             } else {
-                await ChannelModelList.pushIfChanged()
-                await ChannelLanguage.pushIfChanged()
+                await WeChatModelList.pushIfChanged()
+                await ChannelLanguage.pushWeChatIfChanged()
             }
         }
     }
@@ -183,7 +183,7 @@ final class ChannelController: TableController {
     private func load() async {
         do {
             let state = try await LurosService.app.channelStatus(kind: kind)
-            guard state.kind == (kind ?? .weChatClawBot) else { return }
+            guard state.kind == kind else { return }
             apply(state)
         } catch {
             // The background service is not there yet (or was restarted);
@@ -205,7 +205,7 @@ final class ChannelController: TableController {
 
     private func rows(in section: Section) -> [Row] {
         switch section {
-        case .weChat:
+        case .connection:
             guard let state else { return [.status] }
             var rows: [Row] = [.status]
             if state.qrContent != nil {
@@ -529,7 +529,7 @@ final class QRCodeController: UIViewController, UIScrollViewDelegate {
 /// lists. Handed over when it changes and whenever the channel's own page is
 /// opened; the host keeps it, so a launch does not have to.
 @MainActor
-enum ChannelModelList {
+enum WeChatModelList {
     /// What was last accepted by the host, so a page opening again sends
     /// nothing new.
     private static var pushed: [String: [String]]?
@@ -566,7 +566,7 @@ enum ChannelLanguage {
     /// `retries` waits for the host to come up: at launch it may still be
     /// starting, and the phone's own language is the wrong fallback for an
     /// app the reader set to another one.
-    static func pushIfChanged(retries: Int = 1) async {
+    static func pushWeChatIfChanged(retries: Int = 1) async {
         let language = current
         guard language != pushed else { return }
         for attempt in 0 ..< max(1, retries) {

@@ -579,7 +579,7 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   `/send <path>` sends a file of the workspace. `/model` offers what Settings
   ▸ Models has enabled and nothing a provider merely lists: the app hands
   that list over (`channelConfigure.enabledModels`, kept in the channel's
-  record, pushed by `ChannelModelList` when it changes and whenever the
+  record, pushed by `WeChatModelList` when it changes and whenever the
   channel's page opens), and the host asks the account list for it with
   `onlyExtraModels`, the same narrowing the composer's own sheet uses. A host
   that was never told answers with everything, as it did before. The language
