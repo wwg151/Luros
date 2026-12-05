@@ -1,0 +1,187 @@
+import CryptoKit
+import Foundation
+import Security
+
+/// Native subset of qqbot-connector 1.2.0 and qqbot-nodejs 1.0.4:
+/// QR binding, the official gateway, and passive C2C text replies.
+struct QQBotTransport: Sendable {
+    struct Credential: Codable, Sendable {
+        let appID: String
+        let secret: String
+        let owner: String
+    }
+
+    struct Binding: Sendable {
+        let id: String
+        let key: Data
+        var qr: String? {
+            var url = URLComponents(string: "https://q.qq.com/qqbot/openclaw/connect.html")
+            url?.queryItems = [.init(name: "task_id", value: id), .init(name: "source", value: "openclaw"), .init(name: "_wv", value: "2")]
+            return url?.url?.absoluteString
+        }
+    }
+
+    enum Failure: Error { case response, binding, disconnected }
+    enum Poll { case pending, expired, bound(Credential) }
+
+    struct Frame: Decodable {
+        struct Body: Decodable {
+            struct Author: Decodable {
+                let user_openid: String?
+                let bot: Bool?
+            }
+            let heartbeat_interval: Int?
+            let author: Author?
+            let id: String?
+            let content: String?
+        }
+
+        let op: Int
+        let t: String?
+        let s: Int?
+        let d: Body?
+
+        private enum CodingKeys: String, CodingKey { case op, t, s, d }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            op = try values.decode(Int.self, forKey: .op)
+            t = try values.decodeIfPresent(String.self, forKey: .t)
+            s = try values.decodeIfPresent(Int.self, forKey: .s)
+            // Control frames may carry a boolean or null instead of an object.
+            d = try? values.decode(Body.self, forKey: .d)
+        }
+
+        func privateMessage(from owner: String) -> (id: String, text: String)? {
+            guard op == 0, t == "C2C_MESSAGE_CREATE", let d, let author = d.author,
+                  author.user_openid == owner, author.bot != true,
+                  let id = d.id, !id.isEmpty,
+                  let text = d.content?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty
+            else { return nil }
+            return (id, String(text.prefix(8000)))
+        }
+    }
+
+    private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+        func urlSession(
+            _: URLSession, task _: URLSessionTask,
+            willPerformHTTPRedirection _: HTTPURLResponse, newRequest _: URLRequest
+        ) async -> URLRequest? { nil }
+    }
+
+    private let http = URLSession(configuration: .ephemeral, delegate: NoRedirects(), delegateQueue: nil)
+    private let bindBase = URL(string: "https://q.qq.com")!
+    private let api = URL(string: "https://api.sgroup.qq.com")!
+
+    func createBinding() async throws -> Binding {
+        var key = Data(count: 32)
+        let status = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, $0.count, $0.baseAddress!) }
+        guard status == errSecSuccess else { throw Failure.binding }
+        let body = try await request(bindBase.appendingPathComponent("lite/create_bind_task"), post: ["key": key.base64EncodedString()])
+        guard (body["retcode"] as? Int) == 0,
+              let result = body["data"] as? [String: Any], let id = result["task_id"] as? String, !id.isEmpty
+        else { throw Failure.binding }
+        return Binding(id: id, key: key)
+    }
+
+    func poll(_ binding: Binding) async throws -> Poll {
+        let body = try await request(bindBase.appendingPathComponent("lite/poll_bind_result"), post: ["task_id": binding.id])
+        guard (body["retcode"] as? Int) == 0 else { throw Failure.binding }
+        guard let result = body["data"] as? [String: Any] else { return .pending }
+        switch result["status"] as? Int {
+        case 3: return .expired
+        case 2:
+            let appID = (result["bot_appid"] as? String) ?? (result["bot_appid"] as? NSNumber)?.stringValue
+            guard let appID, !appID.isEmpty, let owner = result["user_openid"] as? String,
+                  Self.validOwner(owner), let secret = result["bot_encrypt_secret"] as? String,
+                  let encrypted = Data(base64Encoded: secret), encrypted.count > 28,
+                  let decoded = String(data: try AES.GCM.open(
+                    AES.GCM.SealedBox(combined: encrypted), using: SymmetricKey(data: binding.key)
+                  ), encoding: .utf8), !decoded.isEmpty
+            else { throw Failure.binding }
+            return .bound(Credential(appID: appID, secret: decoded, owner: owner))
+        default: return .pending
+        }
+    }
+
+    static func validOwner(_ id: String) -> Bool {
+        !id.isEmpty && id.utf8.count <= 128 && id.utf8.allSatisfy {
+            (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95
+        }
+    }
+
+    func token(_ credential: Credential) async throws -> (String, Date) {
+        let body = try await request(URL(string: "https://bots.qq.com/app/getAppAccessToken")!, post: [
+            "appId": credential.appID, "clientSecret": credential.secret,
+        ])
+        guard let token = body["access_token"] as? String, !token.isEmpty else { throw Failure.response }
+        let lifetime = (body["expires_in"] as? Int) ?? (body["expires_in"] as? String).flatMap(Int.init) ?? 7200
+        return (token, Date().addingTimeInterval(Double(max(1, lifetime - 30))))
+    }
+
+    func gateway(token: String) async throws -> URLSessionWebSocketTask {
+        let body = try await request(api.appendingPathComponent("gateway"), token: token)
+        guard let address = body["url"] as? String, let url = URL(string: address), url.scheme == "wss",
+              let host = url.host?.lowercased(), host.hasSuffix(".qq.com"),
+              url.user == nil, url.password == nil, url.port == nil || url.port == 443
+        else { throw Failure.response }
+        let socket = http.webSocketTask(with: url)
+        socket.maximumMessageSize = 256 * 1024
+        return socket
+    }
+
+    func send(_ text: String, owner: String, replyTo id: String, token: String) async throws {
+        guard Self.validOwner(owner) else { throw Failure.response }
+        // QQ limits each passive reply to a small number of messages.
+        let parts = Self.replyChunks(text)
+        for part in parts {
+            try Task.checkCancellation()
+            _ = try await request(api.appendingPathComponent("v2/users/\(owner)/messages"), token: token, post: [
+                "content": part, "msg_type": 0, "msg_id": id, "msg_seq": Int.random(in: 1...65535),
+            ])
+        }
+    }
+
+    static func replyChunks(_ text: String) -> [String] {
+        var remaining = text[...]
+        var parts: [String] = []
+        while !remaining.isEmpty, parts.count < 4 {
+            let part = remaining.prefix(1500)
+            remaining = remaining.dropFirst(part.count)
+            let suffix = parts.count == 3 && !remaining.isEmpty ? "…" : ""
+            parts.append(String(part) + suffix)
+        }
+        return parts
+    }
+
+    static func receive(_ socket: URLSessionWebSocketTask) async throws -> Frame {
+        let data: Data
+        switch try await socket.receive() {
+        case let .data(bytes): data = bytes
+        case let .string(text): data = Data(text.utf8)
+        @unknown default: throw Failure.response
+        }
+        return try JSONDecoder().decode(Frame.self, from: data)
+    }
+
+    static func sendFrame(_ socket: URLSessionWebSocketTask, op: Int, data: Any) async throws {
+        let bytes = try JSONSerialization.data(withJSONObject: ["op": op, "d": data])
+        try await socket.send(.string(String(decoding: bytes, as: UTF8.self)))
+    }
+
+    private func request(_ url: URL, token: String? = nil, post: [String: Any]? = nil) async throws -> [String: Any] {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+        if let token { request.setValue("QQBot \(token)", forHTTPHeaderField: "Authorization") }
+        if let post {
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: post)
+        }
+        let (data, response) = try await http.data(for: request)
+        guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode),
+              data.count <= 256 * 1024,
+              let result = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { throw Failure.response }
+        return result
+    }
+}

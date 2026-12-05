@@ -53,6 +53,12 @@ actor WeChatChannel {
         var language: String?
         var syncBuffer: String?
         var signedInAt: Date?
+        /// The phone whose message came last and the thread's token, kept so
+        /// a plugin's push still goes out after the host restarts. Expired
+        /// with time, like any thread token: the platform then refuses it
+        /// and the push says so.
+        var lastUserID: String?
+        var lastContextToken: String?
 
         init() {}
 
@@ -69,6 +75,8 @@ actor WeChatChannel {
             language = try container.decodeIfPresent(String.self, forKey: .language)
             syncBuffer = try container.decodeIfPresent(String.self, forKey: .syncBuffer)
             signedInAt = try container.decodeIfPresent(Date.self, forKey: .signedInAt)
+            lastUserID = try container.decodeIfPresent(String.self, forKey: .lastUserID)
+            lastContextToken = try container.decodeIfPresent(String.self, forKey: .lastContextToken)
         }
     }
 
@@ -192,6 +200,10 @@ actor WeChatChannel {
     private var message: String?
     private var listening = false
     private var lastMessageAt: Date?
+    /// The phone whose readable message came last: where a plugin's push
+    /// goes. Nil until one arrives after the host starts, since only a
+    /// message carries a thread token.
+    private var lastInboundUserID: String?
     /// The approvals and questions a phone has been asked, by the
     /// conversation each belongs to: what waits is the run's, and the phone
     /// that talks in that conversation is the one answering — whatever id
@@ -256,6 +268,83 @@ actor WeChatChannel {
         case .off, .signedIn, .failed:
             nil
         }
+    }
+
+    // MARK: What a plugin asks for
+
+    /// How long one plugin push may wait on WeChat's server: under the app's
+    /// 20-second call bound, and far past a normal reply.
+    private static let pushTimeoutInterval: TimeInterval = 15
+
+    /// One message a plugin asked Luros to send with its own WeChat sign-in
+    /// (the task scheduler's WeChat channel): the title, then the short
+    /// text, to the phone that wrote to the bot last, in that phone's last
+    /// thread. WeChat takes a bot's message only for a phone that has
+    /// written first, and a thread's token expires, so each of those is a
+    /// reason the plugin can show — never a silent success.
+    func sendPush(_ push: ChannelSendRequest) async -> ChannelSendResult {
+        guard record.enabled else {
+            return .failed(t(
+                "Luros 的微信通道没有开启。请在设置里打开并登录微信。",
+                "Luros's WeChat channel is off. Turn it on and sign in from Settings."
+            ))
+        }
+        guard let client = signedClient() else {
+            return .failed(t(
+                "Luros 还没有登录微信。请在设置里用手机扫码登录。",
+                "Luros is not signed in to WeChat. Sign in with the code shown in Settings."
+            ))
+        }
+        let userID = lastInboundUserID ?? record.lastUserID
+        var contextToken: String?
+        if let userID {
+            contextToken = lastContextTokens[userID]
+            if contextToken == nil, userID == record.lastUserID {
+                contextToken = record.lastContextToken
+            }
+        }
+        guard let userID, let contextToken else {
+            return .failed(t(
+                "还没有可用的微信会话：请先用微信给机器人发一条消息，再推送。",
+                "There is no WeChat conversation yet. Send the bot a message from WeChat first."
+            ))
+        }
+        let body = Self.pushBody(title: push.title, text: push.text, content: push.content)
+        guard !body.isEmpty else {
+            return .failed(t("没有要发送的内容。", "There is nothing to send."))
+        }
+        do {
+            // Inside the app's 20-second call bound, so a slow server is an
+            // answer rather than a timeout the plugin cannot read.
+            let messageID = try await client.send(
+                text: body,
+                to: userID,
+                contextToken: contextToken,
+                timeout: Self.pushTimeoutInterval
+            )
+            trace("push sent (task=\(push.task ?? "-"), \(body.count) chars)")
+            return ChannelSendResult(
+                ok: true,
+                detail: t("已发送", "Sent"),
+                messageID: messageID
+            )
+        } catch {
+            let detail = (error as? IlinkFailure)?.message ?? String(describing: error)
+            message = detail
+            trace("push failed (task=\(push.task ?? "-"))")
+            return .failed(detail)
+        }
+    }
+
+    /// What a push reads: its title, then the short text, or the whole
+    /// content when there is no short text.
+    private static func pushBody(title: String, text: String, content: String?) -> String {
+        let head = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let short = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let full = (content ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = short.isEmpty ? full : short
+        guard !head.isEmpty else { return body }
+        return body.isEmpty ? head : head + "\n" + body
     }
 
     // MARK: What the app asks for
@@ -335,6 +424,10 @@ actor WeChatChannel {
         record.baseURL = nil
         record.syncBuffer = nil
         record.signedInAt = nil
+        record.lastUserID = nil
+        record.lastContextToken = nil
+        lastContextTokens.removeAll()
+        lastInboundUserID = nil
         record.enabled = false
         saveRecord()
         // A new sign-in talks under other ids, so nothing kept here can be
@@ -462,6 +555,11 @@ actor WeChatChannel {
         record.baseURL = poll.baseURL
         record.syncBuffer = nil
         record.signedInAt = Date()
+        // A new bot account: a thread kept from the one before is not its.
+        record.lastUserID = nil
+        record.lastContextToken = nil
+        lastContextTokens.removeAll()
+        lastInboundUserID = nil
         record.enabled = true
         saveRecord()
         login = nil
@@ -532,6 +630,20 @@ actor WeChatChannel {
         let text = read.text
         if let token = incoming.contextToken {
             lastContextTokens[from] = token
+        }
+        lastInboundUserID = from
+        if let token = incoming.contextToken {
+            if record.lastUserID != from || record.lastContextToken != token {
+                record.lastUserID = from
+                record.lastContextToken = token
+                saveRecord()
+            }
+        } else if record.lastUserID != from {
+            // A phone that wrote without a thread token: the kept token
+            // belongs to the one before it, never to this phone.
+            record.lastUserID = from
+            record.lastContextToken = nil
+            saveRecord()
         }
         // A slash command is the channel's own: it changes where the next
         // message goes, so it is answered here and never reaches the agent.

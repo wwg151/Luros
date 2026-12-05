@@ -266,6 +266,10 @@ final class ServiceTableTests: XCTestCase {
             return Row(reply: ChannelState()) { _ = try await $0.channelConfigure(enabled: true) }
         case .channelSignOut:
             return Row(reply: ChannelState()) { _ = try await $0.channelSignOut() }
+        case .channelSend:
+            return Row(reply: ChannelSendResult(ok: true, detail: "Sent.")) {
+                _ = try await $0.channelSend(title: "Task", text: "Done")
+            }
         case .distributionRelease:
             return Row(reply: handle) {
                 _ = try await $0.distributionRelease(DistributionReleaseRequest(

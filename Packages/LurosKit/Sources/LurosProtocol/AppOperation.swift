@@ -188,6 +188,9 @@ public enum AppOperation: String, Codable, CaseIterable, Sendable {
     case channelVerifyCode
     case channelConfigure
     case channelSignOut
+    /// A plugin's push through the signed-in channel (the task scheduler's
+    /// WeChat channel): one message to the phone that wrote to the bot last.
+    case channelSend
     case distributionRelease
     case feedbackSend
     case feedbackRead
@@ -250,7 +253,7 @@ public enum AppOperation: String, Codable, CaseIterable, Sendable {
              .distributionRepositoryUnlink, .distributionPublish, .distributionIconStatus, .distributionPublishIcon,
              .distributionRelease, .feedbackSend, .feedbackRead, .feedbackEdit, .feedbackStarState, .feedbackStar:
             .distribution
-        case .channelStatus, .channelSignIn, .channelVerifyCode, .channelConfigure, .channelSignOut:
+        case .channelStatus, .channelSignIn, .channelVerifyCode, .channelConfigure, .channelSignOut, .channelSend:
             .channel
         case .storageUsage, .storagePurge: .storage
         case .pluginHostEnsure, .pluginHostRestart, .pluginHostStatus: .plugins
@@ -415,6 +418,7 @@ public enum AppOperation: String, Codable, CaseIterable, Sendable {
         case .channelVerifyCode: ChannelVerifyCodeRequest.self
         case .channelConfigure: ChannelConfigureRequest.self
         case .channelSignOut: ChannelSignOutRequest.self
+        case .channelSend: ChannelSendRequest.self
         case .storageUsage: StorageUsageRequest.self
         case .storagePurge: StoragePurgeRequest.self
         case .pluginHostEnsure: PluginHostEnsureRequest.self

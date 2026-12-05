@@ -169,6 +169,93 @@ public struct ChannelSignOutRequest: OperationRequest {
     public init() {}
 }
 
+/// One message a plugin asks the signed-in channel to send — the task
+/// scheduler's WeChat push — to the phone that wrote to the bot last, in
+/// that phone's last thread.
+///
+/// WeChat takes a bot's message only from a phone that has written to it
+/// first, and a thread's token expires, so the answer says what happened
+/// rather than the call failing silently: the channel is off, Luros is not
+/// signed in, no phone has written yet, or the platform refused it.
+public struct ChannelSendRequest: OperationRequest {
+    public typealias Response = ChannelSendResult
+    public static let operation = AppOperation.channelSend
+
+    /// `ChatChannel.weChat`; the one channel a push goes through today.
+    public var channel: String
+    public var title: String
+    /// The short body, at most a few hundred characters: what a
+    /// notification reads.
+    public var text: String
+    /// The whole message in Markdown, sent when `text` is empty.
+    public var content: String?
+    /// The task the push is about, for the channel's own log.
+    public var task: String?
+    /// `ok` or `failed`, as the plugin records it.
+    public var status: String?
+    /// Milliseconds since 1970, as the plugin keeps its times.
+    public var at: Double?
+
+    public init(
+        channel: String = ChatChannel.weChat,
+        title: String,
+        text: String,
+        content: String? = nil,
+        task: String? = nil,
+        status: String? = nil,
+        at: Double? = nil
+    ) {
+        self.channel = channel
+        self.title = title
+        self.text = text
+        self.content = content
+        self.task = task
+        self.status = status
+        self.at = at
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case channel
+        case title
+        case text
+        case content
+        case task
+        case status
+        case at
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        channel = try container.decodeIfPresent(String.self, forKey: .channel) ?? ChatChannel.weChat
+        title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
+        text = try container.decodeIfPresent(String.self, forKey: .text) ?? ""
+        content = try container.decodeIfPresent(String.self, forKey: .content)
+        task = try container.decodeIfPresent(String.self, forKey: .task)
+        status = try container.decodeIfPresent(String.self, forKey: .status)
+        at = try container.decodeIfPresent(Double.self, forKey: .at)
+    }
+}
+
+/// What became of a push: whether it went, and why not when it did not.
+public struct ChannelSendResult: Codable, Sendable, Equatable {
+    public var ok: Bool
+    /// A sentence the plugin can show or log.
+    public var detail: String
+    /// The server's id for the message, when it went.
+    public var messageID: String?
+
+    public init(ok: Bool, detail: String, messageID: String? = nil) {
+        self.ok = ok
+        self.detail = detail
+        self.messageID = messageID
+    }
+
+    /// A push that did not go, with the reason in `detail`.
+    public static func failed(_ detail: String) -> ChannelSendResult {
+        ChannelSendResult(ok: false, detail: detail)
+    }
+}
+
 public extension LurosService {
     func channelStatus() async throws -> ChannelState {
         try await send(ChannelStatusRequest())
@@ -205,5 +292,28 @@ public extension LurosService {
 
     func channelSignOut() async throws -> ChannelState {
         try await send(ChannelSignOutRequest())
+    }
+
+    /// Sends one message through Luros's own WeChat sign-in, for a plugin's
+    /// push. The answer says whether it went, and why not when it did not.
+    @discardableResult
+    func channelSend(
+        channel: String = ChatChannel.weChat,
+        title: String,
+        text: String,
+        content: String? = nil,
+        task: String? = nil,
+        status: String? = nil,
+        at: Double? = nil
+    ) async throws -> ChannelSendResult {
+        try await send(ChannelSendRequest(
+            channel: channel,
+            title: title,
+            text: text,
+            content: content,
+            task: task,
+            status: status,
+            at: at
+        ))
     }
 }

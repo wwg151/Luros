@@ -489,7 +489,7 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   `distributionPublish`, `distributionIconStatus`, `distributionPublishIcon`,
   `distributionRelease`, `feedbackSend`, `feedbackRead`, `feedbackEdit`,
   `feedbackStarState`, `feedbackStar`; `channelStatus`, `channelSignIn`,
-  `channelVerifyCode`, `channelConfigure`, `channelSignOut`;
+  `channelVerifyCode`, `channelConfigure`, `channelSignOut`, `channelSend`;
   `transferExport`, `transferInspect`, `transferImport`; `agentSetRunMode`;
   `storageUsage`,
   `storagePurge`. Every one is
@@ -607,7 +607,17 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   and the app shows "From WeChat" over that message's bubble.
   The credential stays in the channel's own `channel.json`, and
   the phones it has talked to are `peers.json` (a
-  `PreservedList`, so one unreadable entry costs no other). A channel that is
+  `PreservedList`, so one unreadable entry costs no other). A plugin sends
+  through the channel too (`channelSend`, the task scheduler's WeChat
+  channel): one message to the phone whose message came last, in that
+  phone's last thread, the title then the short text (or the whole content
+  when the short one is empty), answered with what happened — the channel
+  off, no sign-in, no phone having written yet (the last phone and its
+  thread token are kept in `channel.json`, so a host restart does not lose
+  them), or the platform's refusal — never a silent success, because WeChat
+  takes a bot's message only after the phone wrote first and a thread's
+  token expires. A push waits 15 s on WeChat, inside the app's call bound.
+  A channel that is
   on and signed in counts as work in `reportWork`, so lurosd stays up and
   answers the phone while the app is closed, and `resume()` puts it back to
   reading when the host starts again. Text, images, files and videos in this
