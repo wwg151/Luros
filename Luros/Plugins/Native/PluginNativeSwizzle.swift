@@ -38,59 +38,75 @@ final class PluginNativeSwizzle {
         guard let cls = NSClassFromString(className) else { return "Unknown class \(className)" }
         let selector = NSSelectorFromString(selectorName)
         guard let method = class_getInstanceMethod(cls, selector) else { return "Unknown method \(selectorName)" }
+        // class_getInstanceMethod searches superclasses. Replacing the shared
+        // Method would also modify the superclass and sibling subclasses.
+        if let superclass = class_getSuperclass(cls), class_getInstanceMethod(superclass, selector) == method {
+            return "Inherited method must be hooked on its declaring class"
+        }
+        guard ["before", "after", "replace"].contains(mode) else { return "Unsupported hook mode \(mode)" }
+        guard Self.matches(method, signature: signature) else {
+            return "Method does not match requested signature \(signature)"
+        }
+        guard !entries.contains(where: { $0.pluginID == pluginID && $0.hookID == hookID }) else {
+            return "Hook ID is already in use"
+        }
         let pairKey = key(cls, selector)
         if activeKeys[pairKey] != nil { return "Already hooked by another plugin" }
         let previousIMP = method_getImplementation(method)
         let fire: ([JSONValue]) -> Void = { [weak self] args in
             self?.onFire?(pluginID, hookID, args)
         }
-        let newIMP: IMP?
-        switch (signature, mode) {
-        case ("v", "before"):
-            newIMP = imp_implementationWithBlock({ (obj: AnyObject, sel: Selector) in
-                fire([])
-                unsafeBitCast(previousIMP, to: (@convention(c) (AnyObject, Selector) -> Void).self)(obj, sel)
-            } as @convention(block) (AnyObject, Selector) -> Void)
-        case ("v", "after"):
-            newIMP = imp_implementationWithBlock({ (obj: AnyObject, sel: Selector) in
-                unsafeBitCast(previousIMP, to: (@convention(c) (AnyObject, Selector) -> Void).self)(obj, sel)
-                fire([])
-            } as @convention(block) (AnyObject, Selector) -> Void)
-        case ("v", "replace"):
-            newIMP = imp_implementationWithBlock({ (_: AnyObject, _: Selector) in fire([]) } as @convention(block) (AnyObject, Selector) -> Void)
-        case ("o", "before"):
-            newIMP = imp_implementationWithBlock({ (obj: AnyObject, sel: Selector) -> AnyObject? in
-                fire([])
-                return unsafeBitCast(previousIMP, to: (@convention(c) (AnyObject, Selector) -> AnyObject?).self)(obj, sel)
-            } as @convention(block) (AnyObject, Selector) -> AnyObject?)
-        case ("o", "after"):
-            newIMP = imp_implementationWithBlock({ (obj: AnyObject, sel: Selector) -> AnyObject? in
-                let result = unsafeBitCast(previousIMP, to: (@convention(c) (AnyObject, Selector) -> AnyObject?).self)(obj, sel)
-                fire([])
+        // A block IMP receives self and the method's explicit arguments, never _cmd.
+        // The saved IMP, in contrast, needs the actual selector as its second argument.
+        let newIMP: IMP
+        switch signature {
+        case "v":
+            newIMP = imp_implementationWithBlock({ (obj: AnyObject) in
+                if mode == "before" { fire([]) }
+                if mode != "replace" {
+                    unsafeBitCast(previousIMP, to: (@convention(c) (AnyObject, Selector) -> Void).self)(obj, selector)
+                }
+                if mode != "before" { fire([]) }
+            } as @convention(block) (AnyObject) -> Void)
+        case "o":
+            newIMP = imp_implementationWithBlock({ (obj: AnyObject) -> AnyObject? in
+                if mode == "before" { fire([]) }
+                let result = mode == "replace" ? nil : unsafeBitCast(previousIMP, to: (@convention(c) (AnyObject, Selector) -> AnyObject?).self)(obj, selector)
+                if mode != "before" { fire([]) }
                 return result
-            } as @convention(block) (AnyObject, Selector) -> AnyObject?)
-        case ("o", "replace"):
-            newIMP = imp_implementationWithBlock({ (_: AnyObject, _: Selector) -> AnyObject? in fire([]); return nil } as @convention(block) (AnyObject, Selector) -> AnyObject?)
-        case ("vo", "before"):
-            newIMP = imp_implementationWithBlock({ (obj: AnyObject, sel: Selector, arg: AnyObject?) in
-                fire([PluginNativeValues.encode(arg)])
-                unsafeBitCast(previousIMP, to: (@convention(c) (AnyObject, Selector, AnyObject?) -> Void).self)(obj, sel, arg)
-            } as @convention(block) (AnyObject, Selector, AnyObject?) -> Void)
-        case ("vo", "after"):
-            newIMP = imp_implementationWithBlock({ (obj: AnyObject, sel: Selector, arg: AnyObject?) in
-                unsafeBitCast(previousIMP, to: (@convention(c) (AnyObject, Selector, AnyObject?) -> Void).self)(obj, sel, arg)
-                fire([PluginNativeValues.encode(arg)])
-            } as @convention(block) (AnyObject, Selector, AnyObject?) -> Void)
-        case ("vo", "replace"):
-            newIMP = imp_implementationWithBlock({ (_: AnyObject, _: Selector, arg: AnyObject?) in fire([PluginNativeValues.encode(arg)]) } as @convention(block) (AnyObject, Selector, AnyObject?) -> Void)
+            } as @convention(block) (AnyObject) -> AnyObject?)
+        case "vo":
+            newIMP = imp_implementationWithBlock({ (obj: AnyObject, arg: AnyObject?) in
+                if mode == "before" { fire([PluginNativeValues.encode(arg)]) }
+                if mode != "replace" {
+                    unsafeBitCast(previousIMP, to: (@convention(c) (AnyObject, Selector, AnyObject?) -> Void).self)(obj, selector, arg)
+                }
+                if mode != "before" { fire([PluginNativeValues.encode(arg)]) }
+            } as @convention(block) (AnyObject, AnyObject?) -> Void)
         default:
             return "Unsupported signature \(signature); use v, o or vo"
         }
-        guard let newIMP else { return "Unable to build trampoline" }
         method_setImplementation(method, newIMP)
         entries.append(Entry(pluginID: pluginID, hookID: hookID, cls: cls, selector: selector, previousIMP: previousIMP, mode: mode))
         activeKeys[pairKey] = hookID
         return nil
+    }
+
+    private static func matches(_ method: Method, signature: String) -> Bool {
+        func encoding(_ value: UnsafeMutablePointer<CChar>?) -> String {
+            guard let value else { return "" }
+            defer { free(value) }
+            return String(cString: value)
+        }
+        func isObject(_ type: String) -> Bool { type == "@" || type.hasPrefix("@\"") }
+        let result = encoding(method_copyReturnType(method))
+        let argc = method_getNumberOfArguments(method)
+        switch signature {
+        case "v": return argc == 2 && result == "v"
+        case "o": return argc == 2 && isObject(result)
+        case "vo": return argc == 3 && result == "v" && isObject(encoding(method_copyArgumentType(method, 2)))
+        default: return false
+        }
     }
 
     @objc dynamic func unhook(pluginID: String, hookID: String) -> Bool {

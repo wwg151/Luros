@@ -19,7 +19,11 @@ restore on revoke.
 3. The user can revoke per-plugin in **Settings ▸ Plugins ▸ <plugin> ▸ Native
    Access**, or flip the global **Native Capability** switch in Settings ▸
    Plugins. Revoking, disabling, uninstalling, or turning the master switch off
-   restores everything the plugin injected, hooked, constrained or observed.
+   removes tracked injections, hooks, constraints, and observers and restores
+   tracked `set` properties on existing objects. For each object and property
+   key, the first successful writer keeps the original value until restored;
+   other plugins get a conflict for that key, even through a different handle.
+   This does not track side effects of `invoke` or unrelated UIKit properties.
 
 Without a grant every `ctx.native.*` op rejects; the declarative API keeps
 working.
@@ -48,8 +52,10 @@ are rate-limited (60 ops/s/plugin) and object-capped (256 live handles/plugin).
   `layers: true` adds each view's own `layer` descriptor (no sublayer recursion).
 - `layerTree({ handle, depth })` → `{ layer: descriptor }` for the layer the
   handle names — a view handle gives its own layer — recursing into `children`
-  (default depth 8, max 64). Every node carries a weak `handle`, so a plugin can
-  inspect or address any sublayer it finds. This is the self-check: `class`,
+  (default depth 8, max 64; `0` returns just the node). Without a handle it
+  answers `{ layers: [...] }`, the windows' layers, so a plugin that lost its
+  handle can still see what is on screen. Every node carries a weak `handle`, so
+  a plugin can inspect or address any sublayer it finds. This is the self-check: `class`,
   `frame`, `bounds`, `position`, `anchorPoint`, `opacity`, `hidden`,
   `masksToBounds`, `cornerRadius`, `backgroundColor`, `borderColor`,
   `shadowColor`/`shadowOpacity`/`shadowRadius`/`shadowOffset`/`shadowPath`,
@@ -61,18 +67,22 @@ are rate-limited (60 ops/s/plugin) and object-capped (256 live handles/plugin).
   subclass instantiable by name. A view defaults to `interactive: true`; a
   transparent host view laid over existing content intercepts touches unless
   you pass `interactive: false`. A `CALayer` never does.
-- `set(handle, key, value, hint)` → `{ ok, value? }`. `hint` selects the codec:
-  `color`, `font`, `point`, `size`, `rect`, `transform`, `insets`, `path`;
-  without one it is inferred from the key (`fillColor` → color, `path` → path,
-  `frame` → rect, `position` → point, `transform` → transform, …).
-  A layer's CG-typed properties are assigned through their real types, never
-  KVC: `fillColor`/`strokeColor`/`backgroundColor`/`borderColor`/`shadowColor`
-  take a `CGColor`, `path`/`shadowPath` a `CGPath`, `transform`/`sublayerTransform`
-  a `CATransform3D` (the 2-D description or the full `m11`…`m44` matrix), and
-  `CAGradientLayer.colors` an array of colors. For those keys the answer carries
-  `value`, what the layer holds afterwards. On a view handle a `layer.…` key
-  addresses the view's own layer. Everything else stays KVC, where
-  structs (`CGRect`, `CGPoint`, `CGSize`, `CGAffineTransform`) box themselves.
+- `set(handle, key, value, hint)` → `{ ok, applied, value? }`. `hint` selects
+  the codec: `color`, `font`, `point`, `size`, `rect`, `transform`, `insets`,
+  `path`; without one it is inferred from the key (`fillColor` → color, `path`
+  → path, `frame` → rect, `position` → point, `transform` → transform, …).
+  `applied` says which route took the key: `layer` for a CG-typed property, `kvc`
+  for the rest. A layer's CG-typed properties are assigned through their real
+  types, never KVC: `fillColor`/`strokeColor`/`backgroundColor`/`borderColor`/
+  `shadowColor` take a `CGColor`, `path`/`shadowPath` a `CGPath`,
+  `transform`/`sublayerTransform` a `CATransform3D` (the 2-D description or the
+  full `m11`…`m44` matrix), and `CAGradientLayer.colors` an array of colors. For
+  those keys the answer carries `value`, what the layer holds afterwards. A key
+  the handle's class does not have is refused with its reason — `path` on a plain
+  `CALayer` answers `badRequest: path is a CAShapeLayer property; this handle is
+  CALayer` instead of a KVC exception. On a view handle a `layer.…` key addresses
+  the view's own layer. Everything else stays KVC, where structs (`CGRect`,
+  `CGPoint`, `CGSize`, `CGAffineTransform`) box themselves.
 - `add(parentHandle, childHandle, index?)` → `{ ok, children, parentClass }`.
   addSubview / insertArrangedSubview / addSublayer (UIView→CALayer attaches to
   `view.layer`, honouring `index`). `children` is the parent's child count after
@@ -101,8 +111,10 @@ are rate-limited (60 ops/s/plugin) and object-capped (256 live handles/plugin).
   view's layer handle to subscribe to).
 - `hook({ class, selector, mode, signature, id }, handler)` → hook id.
   `mode`: `before`, `after`, `replace`; `signature`: `v`, `o`, `vo`.
-  One active hook per (class, selector). `replace` suppresses the original and
-  fires the event (JS cannot return a value synchronously).
+  The class must declare the Objective-C instance method itself and its runtime
+  signature must match. A subclass cannot hook an inherited method through the
+  subclass name. One active hook per (class, selector). `replace` suppresses the
+  original and fires the event (JS cannot return a value synchronously).
 - `unhook(id)`, `restore()`.
 
 View descriptors carry `handle`, `class`, `frame`, `bounds`, `center`, `alpha`,
@@ -162,6 +174,17 @@ Decoration must not take touches. Two safe shapes:
   property fed a UIColor paints nothing and raises nothing — the executor
   assigns those through their real types, so a color that reads back `null`
   means the value never decoded (check the JSON and the hint).
+- **An op rejects: read the reason.** The executor's message reaches the plugin
+  (`badRequest: path is a CAShapeLayer property; this handle is CALayer`,
+  `badRequest: Handle 7 is not live: it was released (remove(…, true) or
+  release) or belongs to another plugin`, `unavailable: Native op rate limit
+  exceeded`). A build before `LurosError` carried its message shows only
+  "…LurosError error 1" — install a current one before diagnosing anything else.
+- **`set` answers `applied: "kvc"` for a key you expected to be typed**, or a
+  handle stops working after a rebuild: `remove(root, true)` releases every
+  handle the plugin owns inside the subtree, so re-`create` or re-`query` after
+  it; and a CG-typed key only takes the `layer` route on a class that has it
+  (`fillColor` needs a `CAShapeLayer`, `colors` a `CAGradientLayer`).
 - **The composer stops taking taps, or the keyboard never comes up.** A host
   `UIView` created without `interactive: false` is interactive by default and
   covers the content beneath it. Recreate it with `interactive: false`, or set
@@ -174,10 +197,36 @@ Decoration must not take touches. Two safe shapes:
   above 60 ops/s/plugin; batch work and debounce layout-driven rebuilds.
 - "Plugin has not been granted the native capability" / "Native capability is
   turned off": call `requestGrant()` and check Settings ▸ Plugins.
-- `Scripts/test-plugin-native-layer.py` (device only, needs the Luros toolchain
-  environment and ldid) compiles the real codec and counts the pixels each
-  assignment paints offscreen — the regression check for the invisible-layer
-  bug. It is not part of `make check`, whose harnesses build for macOS.
+
+## Verification
+
+On a device with the Luros toolchain environment and `ldid`, run:
+
+```sh
+python3 Scripts/test-plugin-native-layer.py
+python3 Scripts/test-plugin-native-socket.py
+```
+
+The first compiles the production codec and JS value conversion. It counts
+pixels offscreen, checks that JS numbers `0`/`1` stay numbers, and that an
+empty path has no `bounds` field. It also checks that an unencodable RPC result
+becomes an error with the same request ID.
+
+The second compiles the production JS native bindings, frame codec, host
+bridge, app socket client, and main-actor executor into an isolated device
+executable. A real, private Unix socket carries requests and events. Its
+listener, grant store and UIKit window are fixtures; it does not start the
+full plugin host or the installed app. It checks composer hit-testing,
+settings view/constraint removal, and the order, arguments and rollback of
+`vo` hooks. The device SDK lacks the `UIAction` Swift overlay link stub, so the
+fixture excludes the `valueChanged` branch and verifies notification delivery
+and removal instead. Neither script installs a package or opens an app.
+
+The release gate still needs the full Luros app and host on Xcode, with a
+private socket and test store. Run `make check` there as well. In that harness,
+exercise production registration, disable, grant revocation and master-off;
+check restoration of properties on pre-existing objects and conflicts between
+two plugins. The device subset does not establish those guarantees.
 
 ## Example
 

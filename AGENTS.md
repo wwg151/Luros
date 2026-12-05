@@ -5447,6 +5447,11 @@ registered iPhoneOS 17.4 SDK — no xcodebuild, no SwiftPM, no make. It is
 the local answer to the Mac half of the build, and it is a work in
 progress: read what it has not reached before assuming a product builds.
 
+- `python3 Scripts/test-plugin-native-layer.py` and
+  `python3 Scripts/test-plugin-native-socket.py` run signed, isolated native
+  plugin checks on the device without installing an app. See
+  `Documents/PluginNative.md` for fixture boundaries and the Xcode release gate.
+
 - `python3 Scripts/device/build.py --list` names every module the plan
   has; `--modules A B`, `--product lurosd`, `--all`, `--clean`.
 - `plan.py` is the target table that Package.swift and the xcodeproj used

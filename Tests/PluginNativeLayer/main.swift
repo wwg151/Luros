@@ -1,3 +1,4 @@
+import JavaScriptCore
 import UIKit
 
 /// The plugin native codec's CG-typed layer properties, measured in pixels.
@@ -42,20 +43,28 @@ private func painted(_ layer: CALayer) -> Int {
 }
 
 /// The executor's own dispatch: the typed layer path first, KVC after. Answers
-/// whether the typed path took the key.
+/// which route took the key, so a silent fallback shows up as a test failure.
+private enum Route {
+    case layer, kvc, refused
+}
+
 @discardableResult
-private func set(_ object: NSObject, _ key: String, _ json: JSONValue, _ hint: String? = nil) -> Bool {
+private func set(_ object: NSObject, _ key: String, _ json: JSONValue, _ hint: String? = nil) -> Route {
     var key = key
     var target = object
     if key.hasPrefix("layer."), let view = object as? UIView {
         target = view.layer
         key = String(key.dropFirst("layer.".count))
     }
-    if let layer = target as? CALayer, PluginNativeValues.applyLayerValue(layer, key: key, json: json, hint: hint) {
-        return true
+    if let layer = target as? CALayer {
+        switch PluginNativeValues.applyLayerValue(layer, key: key, json: json, hint: hint) {
+        case .applied: return .layer
+        case .unavailable: return .refused
+        case .notMine: break
+        }
     }
     target.setValue(PluginNativeValues.decode(json, as: hint ?? PluginNativeValues.hint(forKey: key)), forKey: key)
-    return false
+    return .kvc
 }
 
 private func shape() -> CAShapeLayer {
@@ -70,6 +79,35 @@ private func filledShape() -> CAShapeLayer {
     set(layer, "fillColor", redJSON, "color")
     return layer
 }
+
+// MARK: JS bridge regression
+
+let js = JSContext()!
+let input = PluginJSContext.jsValueToJSONValue(js.evaluateScript("""
+    ({handle: 1, flags: [true, false], path: {commands: [
+        {op: 'moveTo', args: [0, 1]}, {op: 'lineTo', args: [10, 10]}
+    ]}})
+    """)).objectValue!
+precondition(input["handle"] == .number(1), "numeric handle 1 must cross JS as a number")
+precondition(input["flags"] == .array([.bool(true), .bool(false)]), "real booleans stay booleans")
+let commands = input["path"]?.objectValue?["commands"]?.arrayValue
+precondition(commands?.first?.objectValue?["args"] == .array([.number(0), .number(1)]))
+let fromJS = PluginNativeValues.describePath(PluginNativeValues.decodePath(input["path"]!)).objectValue!
+precondition(fromJS["elements"] == .number(2) && fromJS["bounds"]?.objectValue?["x"] == .number(0))
+
+let nonNilEmpty = PluginNativeValues.decodePath(.object(["commands": .array([])]))!
+precondition(nonNilEmpty.boundingBox.isNull)
+let encodedEmpty = try JSONEncoder().encode(PluginNativeValues.describePath(nonNilEmpty))
+let decodedEmpty = try JSONDecoder().decode(JSONValue.self, from: encodedEmpty).objectValue!
+precondition(decodedEmpty["empty"] == .bool(true) && decodedEmpty["elements"] == .number(0))
+precondition(decodedEmpty["bounds"] == nil, "an empty path has no finite bounds")
+let invalidReply = PluginRPCResponse(id: "request-1", result: .object(["nested": .number(.infinity)]))
+let fallbackReply = try JSONDecoder().decode(PluginRPCResponse.self, from: invalidReply.encodedReply())
+precondition(fallbackReply.id == invalidReply.id && fallbackReply.result == nil)
+precondition(fallbackReply.error == "Unable to encode plugin RPC result")
+let validReply = PluginRPCResponse(id: "request-2", result: .object(decodedEmpty))
+let roundTrip = try JSONDecoder().decode(PluginRPCResponse.self, from: validReply.encodedReply())
+precondition(roundTrip.id == validReply.id && roundTrip.result == validReply.result && roundTrip.error == nil)
 
 // MARK: Hint inference
 
@@ -96,8 +134,8 @@ precondition(painted(control) == 0, "KVC with a UIColor is the invisible path th
 let explicit = filledShape()
 precondition(painted(explicit) > 2000, "a filled path paints with explicit hints")
 let inferred = shape()
-precondition(set(inferred, "path", pathJSON), "path is taken by the typed setter")
-precondition(set(inferred, "fillColor", redJSON), "fillColor is taken by the typed setter")
+precondition(set(inferred, "path", pathJSON) == .layer, "path is taken by the typed setter")
+precondition(set(inferred, "fillColor", redJSON) == .layer, "fillColor is taken by the typed setter")
 set(inferred, "lineWidth", .number(2))
 precondition(painted(inferred) == painted(explicit), "an inferred hint paints the same as an explicit one")
 
@@ -115,13 +153,20 @@ precondition(strokePixels > 200 && strokePixels < painted(explicit), "a stroke p
 
 let background = CALayer()
 set(background, "frame", rectJSON, "rect")
-precondition(set(background, "backgroundColor", JSONValue.string("#0000ff"), "color"))
+precondition(set(background, "backgroundColor", JSONValue.string("#0000ff"), "color") == .layer)
 precondition(painted(background) == Int(size.width * size.height), "a layer background fills its bounds")
 
 let gradient = CAGradientLayer()
 set(gradient, "frame", rectJSON, "rect")
-precondition(set(gradient, "colors", .array([.string("#ff0000"), .string("#0000ff")]), "color"))
+precondition(set(gradient, "colors", .array([.string("#ff0000"), .string("#0000ff")]), "color") == .layer)
 precondition(painted(gradient) == Int(size.width * size.height), "gradient colors are CGColors too")
+
+// A CG-typed key the class does not have is refused with a reason, not a KVC
+// exception: `path` on a plain CALayer is the case that used to be silent.
+let plain = CALayer()
+precondition(set(plain, "path", pathJSON, "path") == .refused, "path is refused on a CALayer")
+precondition(set(plain, "fillColor", redJSON, "color") == .refused, "fillColor is refused on a CALayer")
+precondition(set(plain, "shadowPath", pathJSON, "path") == .layer, "shadowPath belongs to every layer")
 
 // MARK: Geometry the codec still hands to KVC
 
@@ -130,7 +175,7 @@ let host = CALayer()
 host.frame = CGRect(origin: .zero, size: size)
 host.addSublayer(scaled)
 let full = painted(host)
-precondition(set(scaled, "transform", .object(["scale": .number(0.5)]), "transform"), "a layer transform is a CATransform3D")
+precondition(set(scaled, "transform", .object(["scale": .number(0.5)]), "transform") == .layer, "a layer transform is a CATransform3D")
 let quarter = painted(host)
 precondition(quarter > 0 && quarter < full / 2, "scaling a layer halves each axis: \(full) → \(quarter)")
 let matrix = PluginNativeValues.readLayerValue(scaled, key: "transform").objectValue
@@ -139,17 +184,17 @@ set(scaled, "transform", .object(["m11": .number(1), "m22": .number(1), "m33": .
 precondition(PluginNativeValues.readLayerValue(scaled, key: "transform").objectValue?["m34"]?.doubleValue == -0.002)
 
 let positioned = shape()
-precondition(!set(positioned, "position", .object(["x": .number(45), "y": .number(18)]), "point"), "a CGPoint stays on the KVC path")
+precondition(set(positioned, "position", .object(["x": .number(45), "y": .number(18)]), "point") == .kvc, "a CGPoint stays on the KVC path")
 precondition(positioned.position == CGPoint(x: 45, y: 18))
-precondition(!set(positioned, "opacity", .number(0.5)), "a scalar stays on the KVC path")
+precondition(set(positioned, "opacity", .number(0.5)) == .kvc, "a scalar stays on the KVC path")
 precondition(positioned.opacity == 0.5)
 
 let view = UIView(frame: CGRect(origin: .zero, size: size))
-precondition(!set(view, "backgroundColor", redJSON, "color"), "UIView.backgroundColor is a UIColor, not a CGColor")
+precondition(set(view, "backgroundColor", redJSON, "color") == .kvc, "UIView.backgroundColor is a UIColor, not a CGColor")
 precondition(painted(view.layer) == Int(size.width * size.height), "the view path is unchanged")
 
 let keyed = UIView(frame: CGRect(origin: .zero, size: size))
-precondition(set(keyed, "layer.backgroundColor", redJSON, "color"), "a layer key path on a view handle takes the typed path")
+precondition(set(keyed, "layer.backgroundColor", redJSON, "color") == .layer, "a layer key path on a view handle takes the typed path")
 precondition(painted(keyed.layer) == Int(size.width * size.height), "layer.backgroundColor paints through the view's own layer")
 
 // MARK: Read-back and description

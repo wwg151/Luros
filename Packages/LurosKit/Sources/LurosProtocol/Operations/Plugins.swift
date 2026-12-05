@@ -593,6 +593,16 @@ public struct PluginRPCResponse: Codable, Sendable {
         self.result = result
         self.error = error
     }
+
+    /// A result that cannot be serialized must still resolve the original request.
+    public func encodedReply() throws -> Data {
+        let encoder = JSONEncoder()
+        do {
+            return try encoder.encode(self)
+        } catch {
+            return try encoder.encode(Self(id: id, error: "Unable to encode plugin RPC result"))
+        }
+    }
 }
 
 // MARK: - Native capability reverse channel

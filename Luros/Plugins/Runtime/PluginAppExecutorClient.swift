@@ -12,10 +12,13 @@ final class PluginAppExecutorClient: @unchecked Sendable {
     static let shared = PluginAppExecutorClient()
 
     private let lock = NSLock()
+    private let socketPath: String
     private var fd: Int32 = -1
     private var running = false
 
-    private init() {}
+    init(socketPath: String = PluginPaths.socketPath(uid: geteuid())) {
+        self.socketPath = socketPath
+    }
 
     @objc dynamic func start() {
         lock.lock()
@@ -76,12 +79,11 @@ final class PluginAppExecutorClient: @unchecked Sendable {
     }
 
     private func openSocket() -> Int32? {
-        let path = PluginPaths.socketPath(uid: geteuid())
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
         var addr = sockaddr_un()
         addr.sun_family = sa_family_t(AF_UNIX)
-        let utf8 = Array(path.utf8)
+        let utf8 = Array(socketPath.utf8)
         guard utf8.count < MemoryLayout.size(ofValue: addr.sun_path) else { close(fd); return nil }
         withUnsafeMutableBytes(of: &addr.sun_path) { raw in
             for i in 0 ..< utf8.count { raw[i] = utf8[i] }
@@ -134,7 +136,7 @@ final class PluginAppExecutorClient: @unchecked Sendable {
     }
 
     private func reply(_ fd: Int32, _ response: PluginRPCResponse) {
-        guard let data = try? JSONEncoder().encode(response) else { return }
+        guard let data = try? response.encodedReply() else { return }
         _ = PluginHostServer.writeFrame(fd: fd, payload: data)
     }
 }

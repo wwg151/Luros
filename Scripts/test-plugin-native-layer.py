@@ -5,10 +5,10 @@ Run in the repository: python3 Scripts/test-plugin-native-layer.py
 Requires the Luros toolchain environment (SDKROOT) and ldid. Generated files
 stay in .build/plugin-native-layer; no app or package is installed.
 
-It compiles the exact repository codec (Luros/Plugins/Native/PluginNativeValues.swift)
-with LurosCore's JSONValue and the accessors the app adds to it, flattening the
-module imports and Swift 6 trailing argument commas for this device's Swift 5.10
-parser, then renders each assignment offscreen and counts the pixels it paints.
+It compiles the repository codec, JS conversion functions, and LurosCore's
+JSONValue with the app's accessors, flattening module imports and Swift 6
+trailing argument commas for this device's Swift 5.10 parser. It exercises
+JavaScriptCore → native values and renders layer assignments offscreen.
 UIKit means this runs on the device only: it is not part of `make check`, whose
 harnesses build for macOS. Full XCTest runs on CI.
 """
@@ -39,8 +39,14 @@ def main():
     codec = (REPO / "Luros/Plugins/Native/PluginNativeValues.swift").read_text()
     store = (REPO / "Luros/Plugins/Runtime/PluginStore.swift").read_text()
     accessors = store[store.index("extension JSONValue {"):store.index("\nenum PluginStoreError")]
+    js_context = (REPO / "Luros/Plugins/Runtime/PluginJSContext.swift").read_text()
+    conversion = js_context[js_context.index("    static func jsValueToJSONValue("):].rsplit("\n}", 1)[0]
+    protocol = (REPO / "Packages/LurosKit/Sources/LurosProtocol/Operations/Plugins.swift").read_text()
+    rpc = protocol[protocol.index("public struct PluginRPCResponse:"):protocol.index("// MARK: - Native capability reverse channel")]
     harness = (REPO / "Tests/PluginNativeLayer/main.swift").read_text()
-    (REPO / OUT / "main.swift").write_text("\n".join(flattened(part) for part in (core, accessors, codec, harness)))
+    (REPO / OUT / "main.swift").write_text("\n".join(flattened(part) for part in (
+        core, accessors, codec, rpc, "import JavaScriptCore\nenum PluginJSContext {\n" + conversion + "\n}", harness,
+    )))
     run(["swiftc", "-target", "arm64-apple-ios16.0",
          "-module-cache-path", OUT + "/cache", OUT + "/main.swift", "-o", OUT + "/check"])
     run(["ldid", "-S" + ENTITLEMENTS, OUT + "/check"])
