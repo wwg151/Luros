@@ -885,7 +885,7 @@ final class PluginLogsController: UIViewController {
             formatter.dateFormat = "HH:mm:ss"
             let body = logs.isEmpty
                 ? String(localized: "No logs recorded yet.")
-                : logs.map { entry in
+                : logs.reversed().map { entry in
                     let time = formatter.string(from: Date(timeIntervalSince1970: entry.timestamp))
                     return "[\(time)] [\(entry.level.uppercased())] [\(entry.pluginID)] \(entry.message)"
                 }.joined(separator: "\n")
