@@ -289,6 +289,12 @@ async function regrow(ctx) {
         if (!composer) return;
         state.composer = composer.handle;
         state.canvas = await build(ctx, composer.handle, composer.bounds);
+        // Self-check without a screenshot: every stem and leaf should report a
+        // non-empty path, and the canvas should name the composer's layer.
+        var check = await ctx.native.layerTree({ handle: state.canvas, depth: 1 });
+        var kids = (check.layer && check.layer.children) || [];
+        var drawn = kids.filter(function (k) { return k.path && !k.path.empty; }).length;
+        ctx.log.info('vines: ' + kids.length + ' layers on ' + (check.layer && check.layer.superlayer) + ', ' + drawn + ' with a path');
     } finally {
         state.building = false;
         if (state.dirty) {

@@ -71,4 +71,33 @@ final class PluginNativeProtocolTests: XCTestCase {
         let responseJSON = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(response))
         XCTAssertNil(responseJSON.objectValue?["method"])
     }
+
+    func testLayerTreeOpCarriesTheNameTheJSWrapperCalls() throws {
+        // ctx.native.layerTree calls the literal 'layerTree'; the constant is
+        // the contract between the prelude and the executor's switch.
+        XCTAssertEqual(PluginNativeOp.layerTree, "layerTree")
+        let request = PluginRPCRequest(
+            method: PluginNativeRPC.exec,
+            params: .object([
+                "pluginID": .string("demo"),
+                "op": .string(PluginNativeOp.layerTree),
+                "params": .object(["handle": .number(7), "depth": .number(2)]),
+            ])
+        )
+        let decoded = try JSONDecoder().decode(PluginRPCRequest.self, from: JSONEncoder().encode(request))
+        XCTAssertEqual(decoded.params?.objectValue?["op"]?.stringValue, "layerTree")
+
+        // The self-check answer: a shape layer whose path landed.
+        let response = PluginRPCResponse(id: decoded.id, result: .object([
+            "layer": .object([
+                "class": .string("CAShapeLayer"),
+                "superlayer": .string("CALayer"),
+                "path": .object(["empty": .bool(false), "elements": .number(5)]),
+            ]),
+        ]))
+        let json = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(response))
+        let layer = json.objectValue?["result"]?.objectValue?["layer"]?.objectValue
+        XCTAssertEqual(layer?["path"]?.objectValue?["elements"]?.doubleValue, 5)
+        XCTAssertEqual(layer?["path"]?.objectValue?["empty"]?.boolValue, false)
+    }
 }

@@ -618,6 +618,7 @@ public enum PluginNativeRPC {
 public enum PluginNativeOp {
     public static let query = "query"
     public static let tree = "tree"
+    public static let layerTree = "layerTree"
     public static let create = "create"
     public static let set = "set"
     public static let add = "add"

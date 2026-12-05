@@ -20,7 +20,8 @@ final class PluginNativeExecutor {
     private var queried = NSMapTable<NSNumber, NSObject>.strongToWeakObjects()
     private var ownedByPlugin: [String: Set<Int64>] = [:]
     private var injected: [(pluginID: String, view: UIView)] = []
-    private var constraints: [(pluginID: String, constraint: NSLayoutConstraint)] = []
+    private var injectedLayers: [(pluginID: String, layer: CALayer)] = []
+    private var constraints: [(pluginID: String, handle: Int64, constraint: NSLayoutConstraint)] = []
     private var subscriptions: [String: Subscription] = [:]
     private var opStamps: [String: [TimeInterval]] = [:]
 
@@ -60,6 +61,7 @@ final class PluginNativeExecutor {
         switch op {
         case PluginNativeOp.query: return query(obj)
         case PluginNativeOp.tree: return tree(obj)
+        case PluginNativeOp.layerTree: return try layerTree(obj)
         case PluginNativeOp.create: return try create(pluginID: pluginID, obj)
         case PluginNativeOp.set: return try set(obj)
         case PluginNativeOp.add: return try add(pluginID: pluginID, obj)
@@ -88,13 +90,15 @@ final class PluginNativeExecutor {
         subscriptions = subscriptions.filter { $0.value.pluginID != pluginID }
         for entry in injected where entry.pluginID == pluginID { entry.view.removeFromSuperview() }
         injected.removeAll { $0.pluginID == pluginID }
+        for entry in injectedLayers where entry.pluginID == pluginID { entry.layer.removeFromSuperlayer() }
+        injectedLayers.removeAll { $0.pluginID == pluginID }
         for entry in constraints where entry.pluginID == pluginID { entry.constraint.isActive = false }
         constraints.removeAll { $0.pluginID == pluginID }
         if let handles = ownedByPlugin[pluginID] {
             for handle in handles { created[handle] = nil }
         }
         ownedByPlugin[pluginID] = nil
-        onLog?(pluginID, "info", "native: restored all injected views, hooks and observers")
+        onLog?(pluginID, "info", "native: restored all injected views, layers, hooks and observers")
     }
 
     @objc dynamic func restoreAll() {
@@ -103,6 +107,8 @@ final class PluginNativeExecutor {
         subscriptions.removeAll()
         for entry in injected { entry.view.removeFromSuperview() }
         injected.removeAll()
+        for entry in injectedLayers { entry.layer.removeFromSuperlayer() }
+        injectedLayers.removeAll()
         for entry in constraints { entry.constraint.isActive = false }
         constraints.removeAll()
         created.removeAll()
@@ -173,7 +179,10 @@ final class PluginNativeExecutor {
     }
 
     private func matches(_ view: UIView, _ match: [String: JSONValue]) -> Bool {
-        if let name = match["className"]?.stringValue, NSStringFromClass(type(of: view)) != name { return false }
+        let className = NSStringFromClass(type(of: view))
+        if let name = match["className"]?.stringValue, !Self.classMatches(className, name) { return false }
+        if let suffix = match["classSuffix"]?.stringValue, !className.hasSuffix(suffix) { return false }
+        if let fragment = match["classContains"]?.stringValue, !className.contains(fragment) { return false }
         if let identifier = match["identifier"]?.stringValue, view.accessibilityIdentifier != identifier { return false }
         if let text = match["text"]?.stringValue, Self.text(of: view) != text { return false }
         if let pattern = match["regex"]?.stringValue {
@@ -188,6 +197,16 @@ final class PluginNativeExecutor {
             guard format.evaluate(with: view) else { return false }
         }
         return true
+    }
+
+    /// `className` matches the full runtime name, or the Objective-C-visible
+    /// base name when it carries no module: a Swift class is `Luros.ComposerView`
+    /// and a plugin should not have to guess the module. `classSuffix` and
+    /// `classContains` match a fragment of the full name.
+    @objc dynamic static func classMatches(_ actual: String, _ wanted: String) -> Bool {
+        if actual == wanted { return true }
+        guard !wanted.contains(".") else { return false }
+        return actual.split(separator: ".").last.map(String.init) == wanted
     }
 
     static func text(of view: UIView) -> String? {
@@ -216,16 +235,46 @@ final class PluginNativeExecutor {
 
     private func tree(_ obj: [String: JSONValue]) -> JSONValue {
         let maxDepth = Int(obj["depth"]?.doubleValue ?? 64)
+        let includeLayers = obj["layers"]?.boolValue == true
         func walk(_ view: UIView, _ depth: Int) -> JSONValue {
             var node = descriptor(view, handle: nil)
-            if depth < maxDepth, !view.subviews.isEmpty {
-                node = .object((node.objectValue ?? [:]).merging(
-                    ["children": .array(view.subviews.map { walk($0, depth + 1) })]
-                ) { _, new in new })
+            var fields = node.objectValue ?? [:]
+            if includeLayers {
+                fields["layer"] = .object(PluginNativeValues.describeLayer(view.layer))
             }
+            if depth < maxDepth, !view.subviews.isEmpty {
+                fields["children"] = .array(view.subviews.map { walk($0, depth + 1) })
+            }
+            node = .object(fields)
             return node
         }
         return .object(["windows": .array(roots(obj).map { walk($0, 0) })])
+    }
+
+    /// Read-only self-check: the layer a handle names (a view's own layer when
+    /// the handle is a view) and its sublayers, with the paint properties as
+    /// they really are. A plugin can prove its geometry and colors landed
+    /// without asking the user to look at the screen.
+    private func layerTree(_ obj: [String: JSONValue]) throws -> JSONValue {
+        guard let handle = handleJSON(obj), let object = resolve(handle) else {
+            throw LurosError(.badRequest, "Missing handle")
+        }
+        guard let layer = (object as? CALayer) ?? (object as? UIView)?.layer else {
+            throw LurosError(.badRequest, "Handle is neither a layer nor a view")
+        }
+        let maxDepth = min(Int(obj["depth"]?.doubleValue ?? 8), 64)
+        return .object(["layer": layerNode(layer, handle: handle, depth: 0, maxDepth: maxDepth)])
+    }
+
+    private func layerNode(_ layer: CALayer, handle: Int64?, depth: Int, maxDepth: Int) -> JSONValue {
+        var fields = PluginNativeValues.describeLayer(layer)
+        if let handle { fields["handle"] = .number(Double(handle)) }
+        if depth < maxDepth, let children = layer.sublayers, !children.isEmpty {
+            fields["children"] = .array(children.map { child in
+                layerNode(child, handle: register(child, pluginID: "", weak: true), depth: depth + 1, maxDepth: maxDepth)
+            })
+        }
+        return .object(fields)
     }
 
     private func descriptor(_ view: UIView, handle: Int64?) -> JSONValue {
@@ -265,17 +314,36 @@ final class PluginNativeExecutor {
             view.isUserInteractionEnabled = obj["interactive"]?.boolValue ?? true
             injected.append((pluginID, view))
         }
+        if let layer = createdObject as? CALayer {
+            injectedLayers.append((pluginID, layer))
+        }
         return .object(["handle": .number(Double(handle))])
     }
 
     private func set(_ obj: [String: JSONValue]) throws -> JSONValue {
         guard let handle = handleJSON(obj), let object = resolve(handle),
-              let key = obj["key"]?.stringValue
+              var key = obj["key"]?.stringValue
         else { throw LurosError(.badRequest, "Missing handle or key") }
-        let value = PluginNativeValues.decode(obj["value"] ?? .null, as: obj["hint"]?.stringValue)
+        let json = obj["value"] ?? .null
+        let hint = obj["hint"]?.stringValue
+        // `layer.fillColor` on a view handle means the view's own layer, whose
+        // CG-typed properties need the same treatment.
+        var target = object
+        if key.hasPrefix("layer."), let view = object as? UIView {
+            target = view.layer
+            key = String(key.dropFirst("layer.".count))
+        }
+        // A layer's CG-typed properties are not object properties: KVC would
+        // hand setFillColor: a UIColor and the layer would paint nothing,
+        // without raising. Assign those through their real types.
+        if let layer = target as? CALayer,
+           PluginNativeValues.applyLayerValue(layer, key: key, json: json, hint: hint) {
+            return .object(["ok": .bool(true), "value": PluginNativeValues.readLayerValue(layer, key: key)])
+        }
+        let value = PluginNativeValues.decode(json, as: hint ?? PluginNativeValues.hint(forKey: key))
         var error: NSString?
         PluginNativeExceptionGuard.catching({
-            object.setValue(value, forKey: key)
+            target.setValue(value, forKey: key)
             return NSObject()
         }, error: &error)
         if let error { throw LurosError(.internal, String(error)) }
@@ -286,27 +354,41 @@ final class PluginNativeExecutor {
         guard let parentHandle = handleJSON(obj), let parent = resolve(parentHandle),
               let childHandle = obj["child"]?.doubleValue.map(Int64.init), let child = resolve(childHandle)
         else { throw LurosError(.badRequest, "Missing parent or child") }
+        let index = obj["index"]?.doubleValue.map(Int.init)
+        let children: Int
         if let stack = parent as? UIStackView, let view = child as? UIView {
-            let index = obj["index"]?.doubleValue.map(Int.init)
             if let index { stack.insertArrangedSubview(view, at: index) } else { stack.addArrangedSubview(view) }
+            children = stack.arrangedSubviews.count
         } else if let view = parent as? UIView, let sub = child as? UIView {
-            if let index = obj["index"]?.doubleValue.map(Int.init) {
+            if let index {
                 view.insertSubview(sub, at: index)
             } else {
                 view.addSubview(sub)
             }
+            children = view.subviews.count
         } else if let layer = parent as? CALayer, let sub = child as? CALayer {
-            if let index = obj["index"]?.doubleValue.map(Int.init) {
+            if let index {
                 layer.insertSublayer(sub, at: UInt32(index))
             } else {
                 layer.addSublayer(sub)
             }
+            children = layer.sublayers?.count ?? 0
         } else if let view = parent as? UIView, let sub = child as? CALayer {
-            view.layer.addSublayer(sub)
+            if let index {
+                view.layer.insertSublayer(sub, at: UInt32(index))
+            } else {
+                view.layer.addSublayer(sub)
+            }
+            children = view.layer.sublayers?.count ?? 0
         } else {
             throw LurosError(.badRequest, "Unsupported parent/child combination")
         }
-        return .object(["ok": .bool(true)])
+        // The count after the add, so a plugin can prove the child landed.
+        return .object([
+            "ok": .bool(true),
+            "children": .number(Double(children)),
+            "parentClass": .string(NSStringFromClass(type(of: parent))),
+        ])
     }
 
     private func remove(pluginID: String, _ obj: [String: JSONValue]) throws -> JSONValue {
@@ -328,6 +410,15 @@ final class PluginNativeExecutor {
     @objc dynamic func releaseTree(pluginID: String, handle: Int64) -> Int {
         guard let root = resolve(handle) else { return 0 }
         let ids = subtreeObjects(root)
+        // Drop the tracking entries while the objects are still alive, so a
+        // rebuild loop neither retains detached views nor grows these arrays.
+        injected.removeAll { ids.contains(ObjectIdentifier($0.view)) }
+        injectedLayers.removeAll { ids.contains(ObjectIdentifier($0.layer)) }
+        constraints.removeAll { entry in
+            guard let object = resolve(entry.handle), ids.contains(ObjectIdentifier(object)) else { return false }
+            entry.constraint.isActive = false
+            return true
+        }
         var freed = 0
         for (entryHandle, object) in created where ids.contains(ObjectIdentifier(object)) {
             guard ownedByPlugin[pluginID]?.contains(entryHandle) == true else { continue }
@@ -389,7 +480,7 @@ final class PluginNativeExecutor {
         }
         constraint.priority = UILayoutPriority(Float(obj["priority"]?.doubleValue ?? 1000))
         constraint.isActive = obj["active"]?.boolValue ?? true
-        constraints.append((pluginID, constraint))
+        constraints.append((pluginID, handle, constraint))
         view.translatesAutoresizingMaskIntoConstraints = false
         return .object(["ok": .bool(true)])
     }
@@ -434,6 +525,14 @@ final class PluginNativeExecutor {
         let fillMode = CAMediaTimingFillMode(rawValue: obj["fill"]?.stringValue ?? "both")
         let timingName = obj["timing"]?.stringValue
         let timingFunction = timingName.map { CAMediaTimingFunction(name: CAMediaTimingFunctionName(rawValue: $0)) }
+        // An animation on a CG-typed key path needs the CG value too: a UIColor
+        // in `toValue` interpolates nothing, exactly as in `set`.
+        let hint = obj["hint"]?.stringValue ?? PluginNativeValues.hint(forKey: keyPath)
+        func animationValue(_ json: JSONValue) -> Any? {
+            let decoded = PluginNativeValues.decode(json, as: hint)
+            if let color = decoded as? UIColor { return color.cgColor }
+            return decoded
+        }
         func configure(_ animation: CAPropertyAnimation) {
             animation.duration = duration
             animation.beginTime = CACurrentMediaTime() + begin
@@ -442,14 +541,14 @@ final class PluginNativeExecutor {
         }
         if obj["values"]?.arrayValue != nil {
             let animation = CAKeyframeAnimation(keyPath: keyPath)
-            animation.values = obj["values"]?.arrayValue?.map { PluginNativeValues.decodeBasic($0) as Any } ?? []
+            animation.values = obj["values"]?.arrayValue?.map { animationValue($0) as Any } ?? []
             animation.keyTimes = obj["keyTimes"]?.arrayValue?.compactMap(\.doubleValue).map { NSNumber(value: $0) }
             configure(animation)
             layer.add(animation, forKey: obj["id"]?.stringValue)
         } else {
             let animation = CABasicAnimation(keyPath: keyPath)
-            animation.fromValue = PluginNativeValues.decodeBasic(obj["from"] ?? .null)
-            animation.toValue = PluginNativeValues.decodeBasic(obj["to"] ?? .null)
+            animation.fromValue = animationValue(obj["from"] ?? .null)
+            animation.toValue = animationValue(obj["to"] ?? .null)
             animation.autoreverses = obj["autoreverses"]?.boolValue ?? false
             animation.repeatCount = obj["repeat"]?.doubleValue.map(Float.init) ?? 0
             configure(animation)

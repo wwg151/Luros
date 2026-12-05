@@ -38,26 +38,59 @@ are rate-limited (60 ops/s/plugin) and object-capped (256 live handles/plugin).
 
 - `requestGrant()` → `Bool`
 - `query(match, { limit, handle })` → `{ views: [descriptor] }`. `match` accepts
-  `className`, `identifier`, `text`, `regex`, `predicate` (NSPredicate format).
+  `className`, `classSuffix`, `classContains`, `identifier`, `text`, `regex`,
+  `predicate` (NSPredicate format). `className` matches the full runtime name
+  (`Luros.ComposerView`) or, when it carries no dot, the base name
+  (`ComposerView`) — a plugin never has to guess the module. `classSuffix` and
+  `classContains` match a fragment of the full name.
   No node budget; results capped by `limit` (default 200, max 1000).
-- `tree({ depth, handle })` → nested window/view descriptors.
+- `tree({ depth, handle, layers })` → nested window/view descriptors.
+  `layers: true` adds each view's own `layer` descriptor (no sublayer recursion).
+- `layerTree({ handle, depth })` → `{ layer: descriptor }` for the layer the
+  handle names — a view handle gives its own layer — recursing into `children`
+  (default depth 8, max 64). Every node carries a weak `handle`, so a plugin can
+  inspect or address any sublayer it finds. This is the self-check: `class`,
+  `frame`, `bounds`, `position`, `anchorPoint`, `opacity`, `hidden`,
+  `masksToBounds`, `cornerRadius`, `backgroundColor`, `borderColor`,
+  `shadowColor`/`shadowOpacity`/`shadowRadius`/`shadowOffset`/`shadowPath`,
+  `sublayers` (count), `superlayer` (class name, `null` when detached), and for a
+  `CAShapeLayer` `fillColor`, `strokeColor`, `path` (`{ empty, elements, bounds }`),
+  `lineWidth`, `strokeStart`, `strokeEnd`, `fillRule`, `lineCap`, `lineJoin`.
+  `CAGradientLayer`, `CATextLayer` and `CAEmitterLayer` add their own fields.
 - `create({ class, interactive })` → `{ handle }`. Any `UIView`/`CALayer`
-  subclass instantiable by name.
-- `set(handle, key, value, hint)` — KVC. `hint` selects the codec: `color`,
-  `font`, `point`, `size`, `rect`, `transform`, `insets`, `path`.
-- `add(parentHandle, childHandle, index?)` — addSubview / insertArrangedSubview
-  / addSublayer (UIView→CALayer attaches to `view.layer`).
+  subclass instantiable by name. A view defaults to `interactive: true`; a
+  transparent host view laid over existing content intercepts touches unless
+  you pass `interactive: false`. A `CALayer` never does.
+- `set(handle, key, value, hint)` → `{ ok, value? }`. `hint` selects the codec:
+  `color`, `font`, `point`, `size`, `rect`, `transform`, `insets`, `path`;
+  without one it is inferred from the key (`fillColor` → color, `path` → path,
+  `frame` → rect, `position` → point, `transform` → transform, …).
+  A layer's CG-typed properties are assigned through their real types, never
+  KVC: `fillColor`/`strokeColor`/`backgroundColor`/`borderColor`/`shadowColor`
+  take a `CGColor`, `path`/`shadowPath` a `CGPath`, `transform`/`sublayerTransform`
+  a `CATransform3D` (the 2-D description or the full `m11`…`m44` matrix), and
+  `CAGradientLayer.colors` an array of colors. For those keys the answer carries
+  `value`, what the layer holds afterwards. On a view handle a `layer.…` key
+  addresses the view's own layer. Everything else stays KVC, where
+  structs (`CGRect`, `CGPoint`, `CGSize`, `CGAffineTransform`) box themselves.
+- `add(parentHandle, childHandle, index?)` → `{ ok, children, parentClass }`.
+  addSubview / insertArrangedSubview / addSublayer (UIView→CALayer attaches to
+  `view.layer`, honouring `index`). `children` is the parent's child count after
+  the add — `sublayers.count` for a layer parent — so a plugin can prove the
+  child landed without looking at the screen.
 - `remove(handle, releaseTree?)`, `release(handle)`. `releaseTree` defaults to
   false (detach only). Pass **true whenever you rebuild a subtree**: it detaches
   the root and reclaims every handle this plugin owns inside it (plus observers
   attached to it), returning `{ ok, released }`. Without it, repeated rebuilds
   leak handles until the 256-object per-plugin cap rejects `create`.
 - `constrain({ handle, anchor, toHandle, toAnchor, constant, priority, active })`.
-- `animate({ handle, keyPath, from, to, duration, values, keyTimes, repeat, autoreverses, begin, fill, timing, id })`
+- `animate({ handle, keyPath, from, to, duration, values, keyTimes, repeat, autoreverses, begin, fill, timing, hint, id })`
   — CABasicAnimation, or CAKeyframeAnimation when `values` is present. `begin`
   offsets the start (seconds from now), `fill` is a CAMediaTimingFillMode
   (default `both`, so delayed animations hold their from-value), `timing` is a
-  CAMediaTimingFunction name (e.g. `easeOut`).
+  CAMediaTimingFunction name (e.g. `easeOut`). `hint` decodes `from`/`to`/`values`
+  like `set` does (inferred from `keyPath` when absent), and a color becomes a
+  `CGColor` — a UIColor in `toValue` interpolates nothing.
 - `subscribe({ handle, event, keyPath, name, id }, handler)` → subscription id.
   `event`: `tap`, `pan`, `valueChanged`, `kvo`, `notification`, `displayLink`.
 - `unsubscribe(id)`.
@@ -72,23 +105,68 @@ are rate-limited (60 ops/s/plugin) and object-capped (256 live handles/plugin).
   fires the event (JS cannot return a value synchronously).
 - `unhook(id)`, `restore()`.
 
-Descriptors carry `handle`, `class`, `frame`, `bounds`, `center`, `alpha`,
-`hidden`, `interactive`, `transform`, and `identifier`/`text` when present.
+View descriptors carry `handle`, `class`, `frame`, `bounds`, `center`, `alpha`,
+`hidden`, `interactive`, `transform`, and `identifier`/`text` when present;
+layer descriptors are listed under `layerTree` above.
 Colors accept semantic names (`label`, `systemGreen`, …), `#RRGGBB[AA]`, or
 `{r,g,b,a}`. Paths are command lists: `moveTo`, `lineTo`, `curveTo`/`cubicTo`,
 `quadTo`, `close`.
+
+## Decorative overlays
+
+Decoration must not take touches. Two safe shapes:
+
+- **Layers on the target's own layer** (preferred). A `CALayer` never intercepts
+  touches, and it follows the target's layout for free:
+  ```js
+  var found = await ctx.native.query({ className: 'ComposerView' }, { limit: 1 });
+  var composer = found.views[0];
+  var canvas = await ctx.native.create({ class: 'CALayer' });
+  await ctx.native.set(canvas.handle, 'frame', composer.bounds, 'rect');
+  await ctx.native.add(composer.handle, canvas.handle);   // attaches to composer.layer
+  ```
+- **A host view**, when the overlay needs its own `clipsToBounds`, mask or
+  transform. Create it **non-interactive**:
+  ```js
+  var host = await ctx.native.create({ class: 'UIView', interactive: false });
+  ```
+  `interactive` defaults to **true**, so a transparent host view laid over the
+  composer eats every tap on it: the field never takes focus and the keyboard
+  never comes up, while every op still answers ok. Passing `interactive: false`
+  at creation is the fix; `set(handle, 'userInteractionEnabled', false)` afterwards
+  works too (the KVC key is `userInteractionEnabled`, not `isUserInteractionEnabled`).
 
 ## Safety
 
 - Main-actor execution; ObjC exceptions caught by `PluginNativeExceptionGuard`.
 - Per-plugin grant + global master switch; revoke/disable/uninstall/master-off
-  restores swizzles (saved IMP), injected views, constraints, observers, handles.
+  restores swizzles (saved IMP), injected views **and layers**, constraints,
+  observers, handles. `remove(root, true)` also drops the tracking entries for
+  everything inside the subtree, so a rebuild loop leaks neither handles nor
+  detached views.
 - Audit lines go to the plugin log (`native: …`).
 - A `CAShapeLayer` added to a view's layer does not intercept touches, so
   decorative overlays are non-blocking by construction.
 
 ## Troubleshooting
 
+- **`ctx.native` is `undefined` after reinstalling Luros.** The running process
+  still holds the old image; a new build on disk changes nothing until the app
+  restarts. In `icli proc list` the stale `Luros` is the one whose `executable`
+  is empty; kill it and launch the app again.
+- **A layer is attached but invisible.** Check it with `layerTree` instead of
+  the screen: `superlayer` names the parent it really sits in, `path.empty` and
+  `path.elements` say whether the geometry landed, `fillColor`/`strokeColor`
+  report the color the layer holds, and `opacity`/`hidden`/`masksToBounds` and
+  the parent's `bounds` explain a clipped or transparent draw. A `CGColor`
+  property fed a UIColor paints nothing and raises nothing — the executor
+  assigns those through their real types, so a color that reads back `null`
+  means the value never decoded (check the JSON and the hint).
+- **The composer stops taking taps, or the keyboard never comes up.** A host
+  `UIView` created without `interactive: false` is interactive by default and
+  covers the content beneath it. Recreate it with `interactive: false`, or set
+  `userInteractionEnabled` to false, or attach the decoration as a `CALayer`
+  instead — layers never intercept touches. See Decorative overlays above.
 - `create` rejects with "Object quota exceeded" once a plugin holds 256 live
   handles; the rejection lands in the plugin log. Rebuild loops must call
   `remove(oldRoot, true)` (or `release` each handle) before creating again.
@@ -96,6 +174,10 @@ Colors accept semantic names (`label`, `systemGreen`, …), `#RRGGBB[AA]`, or
   above 60 ops/s/plugin; batch work and debounce layout-driven rebuilds.
 - "Plugin has not been granted the native capability" / "Native capability is
   turned off": call `requestGrant()` and check Settings ▸ Plugins.
+- `Scripts/test-plugin-native-layer.py` (device only, needs the Luros toolchain
+  environment and ldid) compiles the real codec and counts the pixels each
+  assignment paints offscreen — the regression check for the invisible-layer
+  bug. It is not part of `make check`, whose harnesses build for macOS.
 
 ## Example
 
