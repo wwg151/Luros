@@ -19,8 +19,41 @@ enum TerminalCopyFormatter {
 }
 
 /// Host subclass of `TerminalView` that preserves leading indentation on copy
-/// instead of stripping `startColumn` spaces across multi-line selections.
+/// instead of stripping `startColumn` spaces across multi-line selections, and
+/// disables implicit Core Animation transitions on Ghostty's Metal sublayers so
+/// keyboard switches and frame changes never stretch or flicker the pane.
 final class LurosTerminalView: TerminalView {
+    private static let disabledLayerActions: [String: any CAAction] = [
+        "bounds": NSNull(),
+        "position": NSNull(),
+        "frame": NSNull(),
+        "contentsScale": NSNull(),
+        "contents": NSNull(),
+    ]
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        disableSublayerAnimations()
+    }
+
+    override func layoutSubviews() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        UIView.performWithoutAnimation {
+            super.layoutSubviews()
+        }
+        disableSublayerAnimations()
+    }
+
+    private func disableSublayerAnimations() {
+        guard let sublayers = layer.sublayers else { return }
+        for sublayer in sublayers where !(sublayer.delegate is UIView) {
+            sublayer.actions = Self.disabledLayerActions
+            sublayer.removeAllAnimations()
+        }
+    }
+
     @discardableResult
     override func copySelectedTextToPasteboard() -> Bool {
         if let raw = surface?.readSelection(), !raw.isEmpty {

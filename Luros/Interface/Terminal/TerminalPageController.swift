@@ -23,6 +23,7 @@ final class TerminalPageController: UIViewController {
     private var current: TerminalSession?
 
     private let terminalHolder = UIView()
+    private var terminalBottomConstraint: Constraint?
     private var terminalView: LurosTerminalView?
     private var terminalState: TerminalViewState?
 
@@ -37,6 +38,8 @@ final class TerminalPageController: UIViewController {
     private var surfaceCancellables: Set<AnyCancellable> = []
     private var initialAttachTask: Task<Void, Never>?
     private var keyboardDebounceTask: Task<Void, Never>?
+    private var keyboardShrinkTask: Task<Void, Never>?
+    private var keyboardExtraBottomInset: CGFloat = 0
     private var focusRequested = false
     private var isShownOnce = false
     /// The reader deleted the last terminal. Nothing is opened behind their
@@ -79,26 +82,38 @@ final class TerminalPageController: UIViewController {
         )
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(keyboardWillChangeVisibility),
+            selector: #selector(keyboardWillChange(_:)),
             name: UIResponder.keyboardWillShowNotification,
             object: nil
         )
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(keyboardWillChangeVisibility),
+            selector: #selector(keyboardWillChange(_:)),
             name: UIResponder.keyboardWillHideNotification,
             object: nil
         )
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(keyboardDidChangeVisibility),
+            selector: #selector(keyboardWillChange(_:)),
+            name: UIResponder.keyboardWillChangeFrameNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(keyboardDidChange(_:)),
             name: UIResponder.keyboardDidShowNotification,
             object: nil
         )
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(keyboardDidChangeVisibility),
+            selector: #selector(keyboardDidChange(_:)),
             name: UIResponder.keyboardDidHideNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(keyboardDidChange(_:)),
+            name: UIResponder.keyboardDidChangeFrameNotification,
             object: nil
         )
     }
@@ -156,7 +171,7 @@ final class TerminalPageController: UIViewController {
         terminalHolder.snp.makeConstraints {
             $0.top.equalTo(view.safeAreaLayoutGuide.snp.top)
             $0.leading.trailing.equalTo(view.safeAreaLayoutGuide)
-            $0.bottom.equalTo(view.keyboardLayoutGuide.snp.top)
+            terminalBottomConstraint = $0.bottom.equalTo(view.safeAreaLayoutGuide.snp.bottom).constraint
         }
 
         banner.font = .preferredFont(forTextStyle: .footnote)
@@ -488,6 +503,8 @@ final class TerminalPageController: UIViewController {
         initialAttachTask = nil
         keyboardDebounceTask?.cancel()
         keyboardDebounceTask = nil
+        keyboardShrinkTask?.cancel()
+        keyboardShrinkTask = nil
         current?.resize.setDeferred(false)
         current?.suspendSurface()
         terminalView?.setSurfaceVisible(false)
@@ -750,7 +767,7 @@ final class TerminalPageController: UIViewController {
         attachCurrentIfNeeded()
     }
 
-    @objc private func keyboardWillChangeVisibility() {
+    @objc private func keyboardWillChange(_ notification: Notification) {
         current?.resize.setDeferred(true)
         keyboardDebounceTask?.cancel()
         keyboardDebounceTask = Task { @MainActor [weak self] in
@@ -758,11 +775,74 @@ final class TerminalPageController: UIViewController {
             guard !Task.isCancelled else { return }
             self?.current?.resize.setDeferred(false)
         }
+        guard let target = extraBottomInset(from: notification) else { return }
+        scheduleKeyboardBottomInset(target)
     }
 
-    @objc private func keyboardDidChangeVisibility() {
+    @objc private func keyboardDidChange(_ notification: Notification) {
+        if let target = extraBottomInset(from: notification) {
+            scheduleKeyboardBottomInset(target)
+        }
+        // Keep PTY resizes deferred briefly after `did*` so back-to-back
+        // hide/show or height adjustments during a keyboard switch coalesce
+        // into a single SIGWINCH.
         keyboardDebounceTask?.cancel()
-        keyboardDebounceTask = nil
-        current?.resize.setDeferred(false)
+        keyboardDebounceTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 180_000_000)
+            guard !Task.isCancelled else { return }
+            self?.current?.resize.setDeferred(false)
+        }
+    }
+
+    private func extraBottomInset(from notification: Notification) -> CGFloat? {
+        guard let endFrameValue = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue,
+              viewIfLoaded?.window != nil
+        else { return nil }
+        let endFrame = view.convert(endFrameValue.cgRectValue, from: nil)
+        // Ignore hidden or undocked/floating keyboards that do not touch the
+        // bottom edge of this view.
+        guard endFrame.height > 0,
+              endFrame.maxY >= view.bounds.maxY - 1,
+              endFrame.minY < view.bounds.maxY
+        else { return 0 }
+        let overlap = max(0, view.bounds.maxY - endFrame.minY)
+        return max(0, overlap - view.safeAreaInsets.bottom)
+    }
+
+    /// Applies keyboard inset increases right away so the rising keyboard never
+    /// covers the prompt, and debounces decreases so transient dips during a
+    /// keyboard switch (e.g. third-party keyboard handoff or candidate bar
+    /// toggling) never expand and collapse the terminal surface.
+    private func scheduleKeyboardBottomInset(_ target: CGFloat) {
+        if abs(target - keyboardExtraBottomInset) < 0.5 {
+            keyboardShrinkTask?.cancel()
+            keyboardShrinkTask = nil
+            return
+        }
+        if target > keyboardExtraBottomInset {
+            keyboardShrinkTask?.cancel()
+            keyboardShrinkTask = nil
+            applyKeyboardBottomInset(target)
+            return
+        }
+        keyboardShrinkTask?.cancel()
+        keyboardShrinkTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 180_000_000)
+            guard !Task.isCancelled, let self else { return }
+            self.keyboardShrinkTask = nil
+            self.applyKeyboardBottomInset(target)
+        }
+    }
+
+    private func applyKeyboardBottomInset(_ inset: CGFloat) {
+        guard abs(inset - keyboardExtraBottomInset) >= 0.5 else { return }
+        keyboardExtraBottomInset = inset
+        UIView.performWithoutAnimation {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            terminalBottomConstraint?.update(inset: inset)
+            view.layoutIfNeeded()
+            CATransaction.commit()
+        }
     }
 }
