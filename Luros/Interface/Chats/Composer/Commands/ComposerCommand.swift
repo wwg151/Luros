@@ -198,12 +198,13 @@ private extension PluginSlashCommandItem {
 /// How a command's name draws wherever it is read — in the box while it is
 /// being written, and in the transcript once it is sent, so the two match.
 ///
-/// The colour is the system's accent on every system, as iOS 16 draws it: the
-/// letters are heavier than the message's as well. Luros's own accent is the
-/// text's own colour before iOS 26, and a command drawn in it could not be
-/// told from the words it names at all (owner, 2026-12-06).
+/// The colour is the system's own blue, as iOS 16 draws the accent, and the
+/// letters are heavier than the message's. Not `UIColor.tintColor`: that is a
+/// dynamic colour resolved from the tint in force, and Luros's own tint is the
+/// text's own colour before iOS 26 — a command drawn in it could not be told
+/// from the words it names at all (owner, 2026-12-06).
 enum ComposerCommandStyle {
-    static var color: UIColor { .tintColor }
+    static var color: UIColor { .systemBlue }
 
     /// `font` — the reading font — as the name draws it.
     static func font(_ font: UIFont) -> UIFont {
