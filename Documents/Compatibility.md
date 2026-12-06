@@ -81,6 +81,11 @@ build reaches; every Swift case passed on an A12Z without SHA3. 16.4's and
 27.0's swift-frontend also hash modules with XXH3 (SHA3) and use DotProd.
 CPU features, rather than the device's marketing name, decide availability.
 
+For device validation only, CLT 15.3 with SDK 17.4 can attempt Swift setup
+on iOS 16.5.0 with LRCPC. The toolchain still has to pass setup's Swift
+self-tests before registration. This exception is not a verified result or
+a change to the supported minimum above.
+
 ## Choose a Toolchain
 
 These choices follow the recorded component requirements; they do not change

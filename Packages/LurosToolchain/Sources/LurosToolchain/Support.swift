@@ -8,9 +8,11 @@ public struct SwiftToolchainSupport: Codable, Sendable, Equatable {
     public let cpuFeatures: [String]
     public let minimumHostBasis: String
     public let verifiedHosts: [String]
+    /// Temporary exception for device validation, in major.minor.patch form.
+    public let experimentalHost: String?
 
     private enum CodingKeys: String, CodingKey {
-        case version, minimumHost, cpuFeatures, minimumHostBasis, verifiedHosts
+        case version, minimumHost, cpuFeatures, minimumHostBasis, verifiedHosts, experimentalHost
     }
 
     public init(from decoder: Decoder) throws {
@@ -20,6 +22,7 @@ public struct SwiftToolchainSupport: Codable, Sendable, Equatable {
         cpuFeatures = try values.decode([String].self, forKey: .cpuFeatures)
         minimumHostBasis = try values.decodeIfPresent(String.self, forKey: .minimumHostBasis) ?? "verified-policy"
         verifiedHosts = try values.decodeIfPresent([String].self, forKey: .verifiedHosts) ?? []
+        experimentalHost = try values.decodeIfPresent(String.self, forKey: .experimentalHost)
     }
 
     public init(
@@ -28,16 +31,18 @@ public struct SwiftToolchainSupport: Codable, Sendable, Equatable {
         cpuFeatures: [String],
         minimumHostBasis: String = "verified-policy",
         verifiedHosts: [String] = [],
+        experimentalHost: String? = nil,
     ) {
         self.version = version
         self.minimumHost = minimumHost
         self.cpuFeatures = cpuFeatures
         self.minimumHostBasis = minimumHostBasis
         self.verifiedHosts = verifiedHosts
+        self.experimentalHost = experimentalHost
     }
 
     public func refusal(hostVersion: String, hasFeature: (String) -> Bool) -> String? {
-        if hostVersion.compare(minimumHost, options: .numeric) == .orderedAscending {
+        if hostVersion != experimentalHost, hostVersion.compare(minimumHost, options: .numeric) == .orderedAscending {
             return minimumHostBasis == "verified-policy"
                 ? "Swift \(version) is supported on iOS \(minimumHost) or later; earlier hosts have not been verified."
                 : "Swift \(version) requires iOS \(minimumHost) or later on this device."
@@ -300,6 +305,7 @@ public enum CommandLineToolsSupport {
                 minimumHost: "17.3.1",
                 cpuFeatures: ["FEAT_LRCPC"],
                 verifiedHosts: ["17.3.1", "26.0.1"],
+                experimentalHost: "16.5.0",
             ),
             verifiedSDKs: ["17.2", "17.4"],
             packages: [.init(

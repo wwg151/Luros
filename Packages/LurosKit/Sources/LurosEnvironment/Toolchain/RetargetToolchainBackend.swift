@@ -35,6 +35,7 @@
                     cpuFeatures: $0.cpuFeatures,
                     minimumHostBasis: $0.minimumHostBasis,
                     verifiedHosts: $0.verifiedHosts,
+                    experimentalHost: $0.experimentalHost,
                 )
             }
             let compatibility = try release.map { try Self.compatibility($0.compatibility) }
