@@ -61,7 +61,6 @@ public struct SwiftToolchainRequirements: Codable, Sendable, Equatable {
     public var cpuFeatures: [String]
     public var minimumHostBasis: String?
     public var verifiedHosts: [String]?
-    public var experimentalHost: String?
 
     public init(
         version: String,
@@ -69,21 +68,19 @@ public struct SwiftToolchainRequirements: Codable, Sendable, Equatable {
         cpuFeatures: [String],
         minimumHostBasis: String? = nil,
         verifiedHosts: [String]? = nil,
-        experimentalHost: String? = nil,
     ) {
         self.version = version
         self.minimumHost = minimumHost
         self.cpuFeatures = cpuFeatures
         self.minimumHostBasis = minimumHostBasis
         self.verifiedHosts = verifiedHosts
-        self.experimentalHost = experimentalHost
     }
 
     public var unavailableReason: String? {
         #if os(iOS)
             let os = ProcessInfo.processInfo.operatingSystemVersion
             let current = "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"
-            if current != experimentalHost, current.compare(minimumHost, options: .numeric) == .orderedAscending {
+            if current.compare(minimumHost, options: .numeric) == .orderedAscending {
                 return minimumHostBasis == "verified-policy"
                     ? "Swift \(version) is supported on iOS \(minimumHost) or later; earlier hosts have not been verified."
                     : "Swift \(version) requires iOS \(minimumHost) or later on this device."

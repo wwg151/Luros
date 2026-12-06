@@ -73,16 +73,6 @@ struct SupportTests {
         let requirements = try JSONDecoder().decode(SwiftToolchainSupport.self, from: data)
         #expect(requirements.minimumHostBasis == "verified-policy")
         #expect(requirements.verifiedHosts.isEmpty)
-        #expect(requirements.experimentalHost == nil)
-    }
-
-    @Test func `experimental swift host is not marked verified and survives encoding`() throws {
-        let support = try #require(CommandLineToolsSupport.release("15.3")?.swiftSupport)
-        #expect(support.minimumHost == "17.3.1")
-        #expect(support.experimentalHost == "16.5.0")
-        #expect(!support.verifiedHosts.contains { $0.hasPrefix("16.") })
-        let encoded = try JSONEncoder().encode(support)
-        #expect(try JSONDecoder().decode(SwiftToolchainSupport.self, from: encoded) == support)
     }
 
     @Test func `newer base tools check the actual runtime instead of guessing an OS version`() throws {
@@ -124,13 +114,6 @@ struct SupportTests {
         ("15.0", "17.3.1", ["FEAT_LRCPC"], true),
         ("15.3", "17.3.1", ["FEAT_LRCPC"], true),
         ("15.3", "17.3.0", ["FEAT_LRCPC"], false),
-        ("15.3", "16.5.0", ["FEAT_LRCPC"], true),
-        ("15.3", "16.5.0", [], false),
-        ("15.3", "16.5.1", ["FEAT_LRCPC"], false),
-        ("15.3", "16.4.0", ["FEAT_LRCPC"], false),
-        ("14.2", "16.5.0", ["FEAT_LRCPC"], false),
-        ("15.0", "16.5.0", ["FEAT_LRCPC"], false),
-        ("27.2", "16.5.0", ["FEAT_LRCPC", "FEAT_SHA3", "FEAT_DotProd"], false),
         ("15.0", "26.0.1", [], false),
         ("15.0", "17.3.1", ["FEAT_LRCPC", "FEAT_SHA3"], true),
         ("27.0", "17.3.1", ["FEAT_LRCPC", "FEAT_SHA3", "FEAT_DotProd"], false),
