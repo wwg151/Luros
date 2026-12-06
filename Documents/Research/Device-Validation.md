@@ -1312,6 +1312,21 @@ per-release host and CPU requirements. The legacy floor offered is iOS
 17.3.1, the oldest actual host tested; iOS 16 remains unverified for Swift.
 The public download reference is [Compatibility](../Compatibility.md).
 
+### Swift 5.10 first run on iOS 16.5 (2026-12-06)
+
+A device validation build opened CLT 15.3's Swift for exactly iOS 16.5.0,
+and an iPhone 14,5 (A15, LRCPC) ran `toolchainSetup` with the Swift
+component against the registered iOS 17.4 SDK. C, C++, Objective-C on
+arm64 and arm64e, then Swift, Swift dylib and Swift async on arm64 all
+passed; `Swift` took 47.5 s with a cold module cache.
+
+`Swift macro/arm64` failed in the first run, and not in the compiler: the
+case targets iOS 17.0 because Observation starts there, and the program
+stopped in dyld with `Library not loaded: /usr/lib/swift/libswiftObservation.dylib`
+— iOS 16 has no Observation runtime. The case now stops after the plugin
+server expands `@Observable` on a host below iOS 17, and says so in its
+result. The setup was not registered before that change, so the Swift
+component on iOS 16 stays unverified until the run passes.
 
 ## Static installation compatibility audit (2026-10-19)
 

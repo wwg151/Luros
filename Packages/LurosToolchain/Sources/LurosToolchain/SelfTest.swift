@@ -288,7 +288,8 @@ struct SwiftSelfTest {
     static let cases = ["Swift", "Swift dylib", "Swift async", "Swift macro"]
     /// A macro, expanded by a plugin the in-process plugin server loads from
     /// `usr/lib/swift/host/plugins`. Observation needs iOS 17, so this case
-    /// targets 17.0 when the toolchain's floor is lower.
+    /// targets 17.0 when the toolchain's floor is lower, and a host below
+    /// iOS 17 stops after expansion: it cannot load the Observation runtime.
     static let macro = """
     import Observation
     @Observable final class Model { var count = 0 }
@@ -298,6 +299,15 @@ struct SwiftSelfTest {
     model.count += 1
     print(changed && model.count == 1 ? "luros-ok" : "bad")
     """
+    /// Whether a program that uses Observation can load here. Its runtime
+    /// ships from iOS 17; on an older host the macro case is compiled only.
+    static var hostRunsObservation: Bool {
+        #if os(iOS)
+            return ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 17
+        #else
+            return true
+        #endif
+    }
     /// The newer of two `major.minor` versions.
     static func newer(_ lhs: String, _ rhs: String) -> String {
         lhs.compare(rhs, options: .numeric) == .orderedAscending ? rhs : lhs
@@ -431,6 +441,19 @@ struct SwiftSelfTest {
                                    "-o", object.path],
                         )
                         try await swift([object.path, "-o", executable.path])
+                    }
+                    if language == "Swift macro", !Self.hostRunsObservation {
+                        // The compile above expanded the macro through the plugin
+                        // server; the program itself cannot load on a host without
+                        // the Observation runtime, which starts at iOS 17.
+                        results.append(.init(
+                            language: language,
+                            architecture: arch,
+                            passed: true,
+                            detail: "Macro expanded by the plugin server; the Observation runtime starts at iOS 17.0, which this host predates",
+                            seconds: Date().timeIntervalSince(start),
+                        ))
+                        continue
                     }
                     var uuids: [String] = []
                     for image in images {
