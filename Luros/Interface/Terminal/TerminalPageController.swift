@@ -617,9 +617,6 @@ final class TerminalPageController: UIViewController {
         // A file the app could not read is never replaced; saying so is more
         // useful than a terminal that silently forgets every session.
         let text = TerminalSessions.storageProblem
-            ?? (current?.historyTrimmed == true
-                ? String(localized: "Earlier output was trimmed.")
-                : nil)
         banner.text = text
         banner.isHidden = text == nil
     }

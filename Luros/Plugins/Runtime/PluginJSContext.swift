@@ -1395,6 +1395,8 @@ final class PluginJSContext: @unchecked Sendable {
                     },
                     tree: function(opts) { return call('tree', opts || {}); },
                     layerTree: function(opts) { return call('layerTree', opts || {}); },
+                    controllers: function(opts) { return call('controllers', opts || {}); },
+                    menuItems: function(handle) { return call('menuItems', { handle: handle }); },
                     create: function(spec) { return call('create', spec || {}); },
                     set: function(handle, key, value, hint) {
                         return call('set', { handle: handle, key: String(key), value: value, hint: hint || null });

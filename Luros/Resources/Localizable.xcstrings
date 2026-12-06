@@ -699,6 +699,83 @@
         }
       }
     },
+    "%@ asks to inspect and modify Luros's interface, run animations and hook methods. You can revoke this any time in Settings ▸ Plugins.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يطلب %@ فحص وتعديل واجهة Luros وتشغيل الرسوم المتحركة واعتراض الأساليب. يمكنك الإلغاء في أي وقت من الإعدادات ▸ الإضافات."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ möchte die Oberfläche von Luros untersuchen und ändern, Animationen ausführen und Methoden hookern. Du kannst dies jederzeit unter Einstellungen ▸ Plugins widerrufen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ solicita inspeccionar y modificar la interfaz de Luros, ejecutar animaciones y enganchar métodos. Puedes revocarlo en cualquier momento en Ajustes ▸ Plugins."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ demande à inspecter et modifier l’interface de Luros, exécuter des animations et crocheter des méthodes. Vous pouvez révoquer à tout moment dans Réglages ▸ Plugins."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ chiede di ispezionare e modificare l’interfaccia di Luros, eseguire animazioni e agganciare metodi. Puoi revocare in qualsiasi momento in Impostazioni ▸ Plugin."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ が Luros のインターフェースの検査と変更、アニメーションの実行、メソッドのフックを要求しています。設定 ▸ プラグインでいつでも取り消せます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 이(가) Luros 인터페이스 검사 및 수정, 애니메이션 실행, 메서드 후킹을 요청합니다. 설정 ▸ 플러그인에서 언제든지 취소할 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ solicita inspecionar e modificar a interface do Luros, executar animações e interceptar métodos. Você pode revogar a qualquer momento em Ajustes ▸ Plugins."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ запрашивает проверку и изменение интерфейса Luros, запуск анимаций и перехват методов. Отозвать можно в любой момент в Настройки ▸ Плагины."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ yêu cầu kiểm tra và sửa giao diện Luros, chạy hoạt ảnh và móc phương thức. Bạn có thể thu hồi bất cứ lúc nào trong Cài đặt ▸ Plugin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 请求检查并修改 Luros 的界面、运行动画和钩子方法。你可以随时在设置 ▸ 插件中撤销。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 要求檢查並修改 Luros 的介面、執行動畫與鉤子方法。你可以隨時在設定 ▸ 外掛中撤銷。"
+          }
+        }
+      }
+    },
     "%@ at Projects/%@ is deleted, its Git history with it, and every conversation in it goes too. This cannot be undone.": {
       "localizations": {
         "ar": {
@@ -1519,6 +1596,12 @@
             "value": "%@ auf dem Remote hat Commits, die dieser Branch nicht hat. Führe sie zusammen und pushe, oder ersetze sie durch diesen Branch."
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ on the remote has commits this branch does not. Merge them in and push, or replace them with this branch."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -1577,12 +1660,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "遠端的 %@ 有本分支沒有的提交。把它們合併進來再推送，或用本分支覆蓋它們。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ on the remote has commits this branch does not. Merge them in and push, or replace them with this branch."
           }
         }
       }
@@ -10955,12 +11032,6 @@
     },
     "Add Account": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add Account"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -10971,6 +11042,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Account hinzufügen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Account"
           }
         },
         "es": {
@@ -13651,6 +13728,83 @@
         }
       }
     },
+    "Allow Native Access?": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السماح بالوصول الأصلي؟"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Native-Zugriff erlauben?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Permitir acceso nativo?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser l’accès natif ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consentire l’accesso nativo?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネイティブアクセスを許可しますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "네이티브 접근을 허용할까요?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir acesso nativo?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить нативный доступ?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cho phép truy cập gốc?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许原生访问？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許原生存取？"
+          }
+        }
+      }
+    },
     "Allow Once": {
       "extractionState": "manual",
       "localizations": {
@@ -13730,6 +13884,83 @@
           "stringUnit": {
             "state": "translated",
             "value": "允許一次"
+          }
+        }
+      }
+    },
+    "Allow granted plugins to inspect and modify the interface": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السماح للإضافات المصرح لها بفحص وتعديل الواجهة"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erlaubt gewährten Plugins, die Oberfläche zu untersuchen und zu ändern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir que los plugins autorizados inspeccionen y modifiquen la interfaz"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser les plugins autorisés à inspecter et modifier l’interface"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consenti ai plugin autorizzati di ispezionare e modificare l’interfaccia"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可されたプラグインによるインターフェースの検査と変更を許可"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허용된 플러그인의 인터페이스 검사 및 수정 허용"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir que plugins autorizados inspecionem e modifiquem a interface"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить авторизованным плагинам проверять и изменять интерфейс"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cho phép plugin đã cấp quyền kiểm tra và sửa giao diện"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许已授权的插件检查并修改界面"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許已授權的外掛檢查並修改介面"
           }
         }
       }
@@ -13976,6 +14207,82 @@
         }
       }
     },
+    "Already installed at the latest version (v%@).": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثبّت بالفعل بأحدث إصدار (v%@)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereits in der neuesten Version (v%@) installiert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya está instalado en la última versión (v%@)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déjà installé dans la dernière version (v%@)."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Già installato nell'ultima versione (v%@)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すでに最新バージョン（v%@）がインストールされています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 최신 버전(v%@)이 설치되어 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já instalado na versão mais recente (v%@)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уже установлена последняя версия (v%@)."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã cài đặt phiên bản mới nhất (v%@)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装最新版本（v%@）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安裝最新版本（v%@）。"
+          }
+        }
+      }
+    },
     "Already on This Device": {
       "localizations": {
         "ar": {
@@ -14066,6 +14373,12 @@
             "value": "Bereits aktuell"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already up to date"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -14124,12 +14437,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已是最新"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Already up to date"
           }
         }
       }
@@ -15710,6 +16017,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "App 資料"
+          }
+        }
+      }
+    },
+    "Appearance": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المظهر"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erscheinungsbild"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apariencia"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apparence"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aspetto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外観"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "외관"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparência"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Внешний вид"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giao diện"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外观"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外觀"
           }
         }
       }
@@ -18470,6 +18853,82 @@
         }
       }
     },
+    "Behavior": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السلوك"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verhalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comportamiento"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comportement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comportamento"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動作"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동작"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comportamento"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поведение"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hành vi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行为"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行為"
+          }
+        }
+      }
+    },
     "BigModel Coding Plan": {
       "localizations": {
         "ar": {
@@ -19712,6 +20171,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "瀏覽檔案"
+          }
+        }
+      }
+    },
+    "Bubble": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الفقاعة"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprechblase"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Burbuja"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bulle"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fumetto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "吹き出し"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "말풍선"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balão"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Облачко"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bong bóng"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "气泡"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "氣泡"
           }
         }
       }
@@ -23981,6 +24516,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "請檢查這個技能"
+          }
+        }
+      }
+    },
+    "Check for Updates": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التحقق من التحديثات"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach Updates suchen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar actualizaciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher des mises à jour"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifica aggiornamenti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデートを確認"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업데이트 확인"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificar atualizações"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить обновления"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiểm tra cập nhật"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查更新"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檢查更新"
           }
         }
       }
@@ -45218,6 +45829,82 @@
         }
       }
     },
+    "Dock / Undock": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرساء / إلغاء الإرساء"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andocken / Abdocken"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acoplar / Desacoplar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancrer / Détacher"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggancia / Sgancia"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端に収納 / 展開"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가장자리 고정 / 해제"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encaixar / Desencaixar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прикрепить / Открепить"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ghim cạnh / Bỏ ghim"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "贴边收起 / 展开"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "貼邊收起 / 展開"
+          }
+        }
+      }
+    },
     "Dock to Edge": {
       "extractionState": "manual",
       "localizations": {
@@ -46408,6 +47095,82 @@
         }
       }
     },
+    "Edge Docking": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإرساء على الحافة"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Am Rand andocken"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acoplamiento al borde"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancrage au bord"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggancio al bordo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端への自動吸着"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가장자리 자동 붙기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encaixe na borda"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прилипание к краю"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tự hút vào cạnh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "边缘贴边吸附"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邊緣貼邊吸附"
+          }
+        }
+      }
+    },
     "Edit": {
       "localizations": {
         "ar": {
@@ -47480,12 +48243,6 @@
     },
     "Enable All Options": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enable All Options"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -47496,6 +48253,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alle Optionen aktivieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable All Options"
           }
         },
         "es": {
@@ -56098,6 +56861,82 @@
         }
       }
     },
+    "Frame Rate": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "معدل الإطارات"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildrate"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frecuencia de fotogramas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fréquence d'images"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frequenza fotogrammi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フレームレート"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프레임 속도"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taxa de quadros"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Частота кадров"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tốc độ khung hình"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帧率"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影格率"
+          }
+        }
+      }
+    },
     "From %@": {
       "extractionState": "manual",
       "localizations": {
@@ -59665,6 +60504,83 @@
         }
       }
     },
+    "Grant Native Access": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "منح الوصول الأصلي"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Native-Zugriff gewähren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conceder acceso nativo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accorder l’accès natif"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concedi accesso nativo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネイティブアクセスを許可"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "네이티브 접근 허용"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conceder acesso nativo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предоставить нативный доступ"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cấp quyền truy cập gốc"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授予原生访问"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授予原生存取"
+          }
+        }
+      }
+    },
     "Granted %@": {
       "extractionState": "manual",
       "localizations": {
@@ -60221,12 +61137,6 @@
     },
     "Hide Inline Symbols": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Inline Symbols"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -60237,6 +61147,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inline-Symbole verbergen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Inline Symbols"
           }
         },
         "es": {
@@ -60379,12 +61295,6 @@
     },
     "Hide Swift Type Names": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Swift Type Names"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -60395,6 +61305,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Swift-Typnamen verbergen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Swift Type Names"
           }
         },
         "es": {
@@ -61429,6 +62345,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "空閒"
+          }
+        }
+      }
+    },
+    "Idle Opacity": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الشفافية عند الخمول"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deckkraft im Leerlauf"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opacidad en reposo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opacité au repos"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opacità inattiva"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待機時の不透明度"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "유휴 불투명도"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opacidade ociosa"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прозрачность в покое"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Độ mờ khi rảnh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空闲透明度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "閒置透明度"
           }
         }
       }
@@ -65848,6 +66840,83 @@
         }
       }
     },
+    "Inspect, modify, animate and hook. Revoking restores everything.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فحص وتعديل ورسوم متحركة واعتراض. الإلغاء يستعيد كل شيء."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untersuchen, ändern, animieren und hookern. Widerrufen stellt alles wieder her."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspeccionar, modificar, animar y enganchar. Revocar lo restaura todo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspecter, modifier, animer et crocheter. La révocation restaure tout."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ispeziona, modifica, anima e aggancia. La revoca ripristina tutto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検査・変更・アニメーション・フック。取り消すとすべて復元されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검사, 수정, 애니메이션, 후킹. 취소하면 모두 복원됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspecionar, modificar, animar e interceptar. Revogar restaura tudo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка, изменение, анимация и перехват. Отзыв всё восстанавливает."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiểm tra, sửa, hoạt ảnh và móc. Thu hồi sẽ khôi phục mọi thứ."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查、修改、动画与钩子。撤销后全部还原。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檢查、修改、動畫與鉤子。撤銷後全部還原。"
+          }
+        }
+      }
+    },
     "Install": {
       "extractionState": "manual",
       "localizations": {
@@ -67456,12 +68525,6 @@
     },
     "Instruction Substitution": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Instruction Substitution"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -67472,6 +68535,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Befehlsersetzung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instruction Substitution"
           }
         },
         "es": {
@@ -67785,6 +68854,82 @@
         }
       }
     },
+    "Interaction": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التفاعل"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interaktion"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interacción"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interaction"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interazione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作モード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상호작용"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interação"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Взаимодействие"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tương tác"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交互模式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "互動模式"
+          }
+        }
+      }
+    },
     "Interaction Mode": {
       "extractionState": "manual",
       "localizations": {
@@ -67858,6 +69003,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "互動模式"
+          }
+        }
+      }
+    },
+    "Interactive": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تفاعلي"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interaktiv"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interactivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interactif"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interattivo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インタラクティブ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상호작용"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interativo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Интерактивный"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tương tác"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可交互"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可互動"
           }
         }
       }
@@ -69652,6 +70873,12 @@
             "value": "Meine Version behalten"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep My Version"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -69710,12 +70937,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "保留我的版本"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keep My Version"
           }
         }
       }
@@ -70046,6 +71267,12 @@
             "value": "Deine Version wurde behalten"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kept your version"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -70104,12 +71331,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已保留你的版本"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kept your version"
           }
         }
       }
@@ -71223,12 +72444,6 @@
     },
     "Let the Agent Unlock the Device": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Let the Agent Unlock the Device"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -71239,6 +72454,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Den Agenten das Gerät entsperren lassen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let the Agent Unlock the Device"
           }
         },
         "es": {
@@ -71375,6 +72596,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "允許代理程式不經詢問即以 root 身分執行指令。"
+          }
+        }
+      }
+    },
+    "Lifecycle": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دورة الحياة"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lebenszyklus"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ciclo de vida"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cycle de vie"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ciclo di vita"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライフサイクル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수명 주기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ciclo de vida"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жизненный цикл"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vòng đời"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后台生命周期"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背景生命週期"
           }
         }
       }
@@ -73752,6 +75049,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "位置"
+          }
+        }
+      }
+    },
+    "Lock Position": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قفل الموضع"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position sperren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear posición"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verrouiller la position"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocca posizione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位置をロック"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위치 잠금"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear posição"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрепить позицию"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khóa vị trí"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "锁定位置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鎖定位置"
           }
         }
       }
@@ -76925,12 +78298,6 @@
     },
     "Media": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Media"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -76941,6 +78308,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Medien"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media"
           }
         },
         "es": {
@@ -77738,6 +79111,12 @@
             "value": "Merge abgebrochen"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge aborted"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -77796,12 +79175,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已中止合併"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Merge aborted"
           }
         }
       }
@@ -78124,6 +79497,12 @@
             "value": "Die Commits des Remotes wurden in diesen Branch gemergt"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merged the remote's commits into this branch"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -78182,12 +79561,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已將遠端提交合併到此分支"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Merged the remote's commits into this branch"
           }
         }
       }
@@ -80892,6 +82265,160 @@
           "stringUnit": {
             "state": "translated",
             "value": "在此裝置上的名稱"
+          }
+        }
+      }
+    },
+    "Native Access": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوصول الأصلي"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Native-Zugriff"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acceso nativo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accès natif"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accesso nativo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネイティブアクセス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "네이티브 접근"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acesso nativo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нативный доступ"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Truy cập gốc"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生访问"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生存取"
+          }
+        }
+      }
+    },
+    "Native Capability": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "القدرة الأصلية"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Native-Funktion"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capacidad nativa"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capacité native"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funzionalità nativa"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネイティブ機能"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "네이티브 기능"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurso nativo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нативная возможность"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khả năng gốc"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生能力"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生能力"
           }
         }
       }
@@ -83644,6 +85171,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "無需密碼"
+          }
+        }
+      }
+    },
+    "No Pets Loaded": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم تحميل أي حيوانات"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Pets geladen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay mascotas cargadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun compagnon chargé"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun pet caricato"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペットが読み込まれていません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "불러온 펫이 없습니다"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum pet carregado"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Питомцы не загружены"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa tải thú cưng nào"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未加载宠物"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未載入寵物"
           }
         }
       }
@@ -91369,12 +92972,6 @@
     },
     "Opaque Branches": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opaque Branches"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -91385,6 +92982,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Undurchsichtige Verzweigungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opaque Branches"
           }
         },
         "es": {
@@ -94006,6 +95609,12 @@
             "value": "Andere"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -94064,12 +95673,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "其他"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Other"
           }
         }
       }
@@ -94566,6 +96169,12 @@
             "value": "Überschreiben"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overwrite"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -94625,12 +96234,6 @@
             "state": "translated",
             "value": "覆蓋"
           }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Overwrite"
-          }
         }
       }
     },
@@ -94646,6 +96249,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remote überschreiben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overwrite the Remote"
           }
         },
         "es": {
@@ -94707,12 +96316,6 @@
             "state": "translated",
             "value": "覆蓋遠端"
           }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Overwrite the Remote"
-          }
         }
       }
     },
@@ -94728,6 +96331,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remote überschreiben?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overwrite the Remote?"
           }
         },
         "es": {
@@ -94789,12 +96398,6 @@
             "state": "translated",
             "value": "覆蓋遠端？"
           }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Overwrite the Remote?"
-          }
         }
       }
     },
@@ -94810,6 +96413,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remote überschrieben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overwrote the remote"
           }
         },
         "es": {
@@ -94870,12 +96479,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已覆蓋遠端"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Overwrote the remote"
           }
         }
       }
@@ -97642,78 +99245,78 @@
       }
     },
     "Plugin": {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إضافة"
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plugin"
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugin"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plugin"
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugin"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plugin"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugin"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plugin"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugin"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プラグイン"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグイン"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "플러그인"
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "플러그인"
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plugin"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugin"
           }
         },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Плагин"
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Плагин"
           }
         },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plugin"
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugin"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "插件"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插件"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "外掛"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外掛"
           }
         }
       }
@@ -101260,12 +102863,6 @@
     },
     "Protection": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Protection"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -101276,6 +102873,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schutz"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protection"
           }
         },
         "es": {
@@ -101342,12 +102945,6 @@
     },
     "Protection Options": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Protection Options"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -101358,6 +102955,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schutzoptionen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protection Options"
           }
         },
         "es": {
@@ -102977,6 +104580,12 @@
             "value": "Pull und Push"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pull & Push"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -103036,12 +104645,6 @@
             "state": "translated",
             "value": "拉取並推送"
           }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pull & Push"
-          }
         }
       }
     },
@@ -103057,6 +104660,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pull bei Konflikten gestoppt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pull Stopped on Conflicts"
           }
         },
         "es": {
@@ -103117,12 +104726,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "拉取因衝突而停止"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pull Stopped on Conflicts"
           }
         }
       }
@@ -103459,6 +105062,12 @@
             "value": "Die Commits des Remotes wurden geholt"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulled the remote's commits"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -103517,12 +105126,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已拉取遠端提交"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pulled the remote's commits"
           }
         }
       }
@@ -103776,6 +105379,12 @@
             "value": "Gepusht"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pushed"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -103834,12 +105443,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已推送"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pushed"
           }
         }
       }
@@ -104883,6 +106486,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "佇列未更新"
+          }
+        }
+      }
+    },
+    "Quick Menu": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "القائمة السريعة"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schnellmenü"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menú rápido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu rapide"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu rapido"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クイックメニュー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "빠른 메뉴"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu rápido"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Быстрое меню"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu nhanh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷菜单"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷選單"
           }
         }
       }
@@ -108484,6 +110163,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "重新導向位址"
+          }
+        }
+      }
+    },
+    "Redownload": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعادة التنزيل"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut laden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver a descargar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retélécharger"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riscarica"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再ダウンロード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 다운로드"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixar novamente"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачать заново"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tải lại"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "强制重新下载"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "強制重新下載"
           }
         }
       }
@@ -112286,12 +114041,6 @@
     },
     "Rename Objective-C Symbols": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rename Objective-C Symbols"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -112302,6 +114051,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Objective-C-Symbole umbenennen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename Objective-C Symbols"
           }
         },
         "es": {
@@ -125463,6 +127218,82 @@
         }
       }
     },
+    "Show in Luros": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإظهار داخل Luros"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Luros anzeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar en Luros"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher dans Luros"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra in Luros"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luros 内で表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luros 내에서 표시"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar no Luros"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать в Luros"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiển thị trong Luros"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用内显示"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "應用程式內顯示"
+          }
+        }
+      }
+    },
     "Show what this conversation has used.": {
       "extractionState": "manual",
       "localizations": {
@@ -133216,6 +135047,82 @@
         }
       }
     },
+    "Store": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المتجر"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Store"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tienda"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boutique"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negozio"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストア"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토어"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loja"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Магазин"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cửa hàng"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "官方商店"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "官方商店"
+          }
+        }
+      }
+    },
     "Store Unavailable": {
       "localizations": {
         "ar": {
@@ -133626,12 +135533,6 @@
     },
     "String Encryption": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "String Encryption"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -133642,6 +135543,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zeichenkettenverschlüsselung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "String Encryption"
           }
         },
         "es": {
@@ -133708,12 +135615,6 @@
     },
     "Strip All Symbols": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Strip All Symbols"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -133724,6 +135625,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alle Symbole entfernen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strip All Symbols"
           }
         },
         "es": {
@@ -133790,12 +135697,6 @@
     },
     "Strip Unused Code": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Strip Unused Code"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -133806,6 +135707,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ungenutzten Code entfernen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strip Unused Code"
           }
         },
         "es": {
@@ -136578,6 +138485,82 @@
         }
       }
     },
+    "Tap Action": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إجراء النقر"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipp-Aktion"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acción al tocar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Action au toucher"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azione al tocco"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タップ時の動作"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "탭 동작"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ação ao tocar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Действие по касанию"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hành động chạm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单击动作"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "單擊動作"
+          }
+        }
+      }
+    },
     "Tap Show + Auto-Hide": {
       "extractionState": "manual",
       "localizations": {
@@ -139320,6 +141303,12 @@
             "value": "Das Remote hat neue Commits"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Remote Has New Commits"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -139378,12 +141367,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "遠端有新的提交"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Remote Has New Commits"
           }
         }
       }
@@ -140848,6 +142831,12 @@
             "value": "Die Commits, die %@ jetzt auf dem Remote hat, werden durch diesen Branch ersetzt; was ersetzt wird, ist verloren."
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The commits %@ on the remote has now are replaced by this branch, and what is replaced is lost."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -140906,12 +142895,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "遠端 %@ 現有的提交會被本分支替換，被替換的內容將遺失。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The commits %@ on the remote has now are replaced by this branch, and what is replaced is lost."
           }
         }
       }
@@ -142270,6 +144253,12 @@
             "value": "Der Merge läuft. Löse die Konflikte und committe, oder brich ihn ab."
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The merge is in progress. Resolve the conflicts and commit, or abort it."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -142329,12 +144318,6 @@
             "state": "translated",
             "value": "合併正在進行。解決衝突後提交，或中止合併。"
           }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The merge is in progress. Resolve the conflicts and commit, or abort it."
-          }
         }
       }
     },
@@ -142350,6 +144333,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Merge läuft. Diese Pfade stehen im Konflikt:\n%@\n\nBehalte deine Seite, oder brich den Merge ab und lass den Branch, wie er war."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The merge is in progress. These paths conflict:\n%@\n\nKeep your side, or abort the merge and leave the branch as it was."
           }
         },
         "es": {
@@ -142410,12 +144399,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "合併正在進行。以下路徑存在衝突：\n%@\n\n保留你的版本，或中止合併讓分支恢復原樣。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The merge is in progress. These paths conflict:\n%@\n\nKeep your side, or abort the merge and leave the branch as it was."
           }
         }
       }
@@ -145045,6 +147028,12 @@
             "value": "Das Remote hat noch keinen Branch %@: pushe ihn ohne zu erzwingen."
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The remote has no branch for %@ yet: push it without forcing."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -145104,12 +147093,6 @@
             "state": "translated",
             "value": "遠端還沒有 %@ 分支：請正常推送，不要強制覆蓋。"
           }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The remote has no branch for %@ yet: push it without forcing."
-          }
         }
       }
     },
@@ -145125,6 +147108,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Branch des Remotes hat sich beim Pushen erneut geändert. Versuch es noch einmal."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The remote's branch changed again while pushing. Try once more."
           }
         },
         "es": {
@@ -145186,12 +147175,6 @@
             "state": "translated",
             "value": "推送過程中遠端分支又變了，請再試一次。"
           }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The remote's branch changed again while pushing. Try once more."
-          }
         }
       }
     },
@@ -145207,6 +147190,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Branch des Remotes konnte nicht gelesen werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The remote's branch could not be read."
           }
         },
         "es": {
@@ -145267,12 +147256,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法讀取遠端分支。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The remote's branch could not be read."
           }
         }
       }
@@ -147277,6 +149260,12 @@
             "value": "Der Arbeitsbaum enthält nicht committete Änderungen. Der Pull führt einen Merge darüber aus, was Konflikte verursachen kann. Committe oder stashe sie nach Möglichkeit zuerst. Pull fortsetzen?"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The working tree has uncommitted changes. The pull merges over them, which can conflict. Commit or stage them first if possible. Continue pulling?"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -147335,12 +149324,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "工作區有未提交的改動。拉取會在其上合併，可能產生衝突。若方便，請先提交或儲藏。仍要繼續拉取嗎？"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The working tree has uncommitted changes. The pull merges over them, which can conflict. Commit or stage them first if possible. Continue pulling?"
           }
         }
       }
@@ -147837,12 +149820,6 @@
     },
     "These options are written to the configuration this page builds, and the project’s build reads them. One the project cannot use is skipped.": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "These options are written to the configuration this page builds, and the project’s build reads them. One the project cannot use is skipped."
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -147853,6 +149830,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diese Optionen werden in der Konfiguration gespeichert, die diese Seite baut, und der Build des Projekts liest sie. Eine Option, die das Projekt nicht nutzen kann, wird übersprungen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These options are written to the configuration this page builds, and the project’s build reads them. One the project cannot use is skipped."
           }
         },
         "es": {
@@ -154615,6 +156598,82 @@
         }
       }
     },
+    "Toggle Bubble": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تبديل الفقاعة"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprechblase umschalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar/ocultar burbuja"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basculer la bulle"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra/nascondi fumetto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "吹き出しを切り替え"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "말풍선 전환"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alternar balão"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать/скрыть облачко"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bật/tắt bong bóng"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换气泡"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切換氣泡"
+          }
+        }
+      }
+    },
     "Token Limits": {
       "extractionState": "manual",
       "localizations": {
@@ -156990,12 +159049,6 @@
     },
     "Turns on every option this project can use.": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turns on every option this project can use."
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -157006,6 +159059,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aktiviert jede Option, die dieses Projekt nutzen kann."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turns on every option this project can use."
           }
         },
         "es": {
@@ -157715,12 +159774,6 @@
     },
     "Unable to Change Protection": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unable to Change Protection"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -157731,6 +159784,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schutz kann nicht geändert werden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to Change Protection"
           }
         },
         "es": {
@@ -161694,12 +163753,6 @@
     },
     "Unable to Read Protection": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unable to Read Protection"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -161710,6 +163763,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schutz kann nicht gelesen werden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to Read Protection"
           }
         },
         "es": {
@@ -168220,6 +170279,82 @@
         }
       }
     },
+    "Update · v%@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديث · v%@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update · v%@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar · v%@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mise à jour · v%@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiorna · v%@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデート · v%@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업데이트 · v%@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar · v%@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить · v%@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cập nhật · v%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可更新 · v%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可更新 · v%@"
+          }
+        }
+      }
+    },
     "Updated": {
       "localizations": {
         "ar": {
@@ -169240,6 +171375,82 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用登入代碼"
+          }
+        }
+      }
+    },
+    "Use This Pet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدام هذا الحيوان"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Pet verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar esta mascota"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser ce compagnon"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa questo pet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このペットを使う"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 펫 사용"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar este pet"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать этого питомца"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng thú cưng này"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换使用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切換使用"
           }
         }
       }
@@ -170839,12 +173050,6 @@
     },
     "Video": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Video"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -170852,6 +173057,12 @@
           }
         },
         "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video"
+          }
+        },
+        "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Video"
@@ -173832,12 +176043,6 @@
     },
     "While this is on, the agent can press unlock on the Lock Screen by itself, using the passcode you save and test here, so work that needs the screen can carry on while the device is locked. A device with no passcode needs none, and the passcode stays in this device’s keychain: the agent never sees it. Each chat follows a change when you send its next message.": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "While this is on, the agent can press unlock on the Lock Screen by itself, using the passcode you save and test here, so work that needs the screen can carry on while the device is locked. A device with no passcode needs none, and the passcode stays in this device’s keychain: the agent never sees it. Each chat follows a change when you send its next message."
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -173848,6 +176053,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wenn dies aktiviert ist, kann der Agent den Sperrbildschirm selbst entsperren und dabei den hier gespeicherten und getesteten Code verwenden, sodass Arbeiten, die den Bildschirm brauchen, bei gesperrtem Gerät weiterlaufen. Ein Gerät ohne Code braucht keinen, und der Code bleibt im Schlüsselbund dieses Geräts: Der Agent sieht ihn nie. Jeder Chat übernimmt eine Änderung mit deiner nächsten Nachricht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While this is on, the agent can press unlock on the Lock Screen by itself, using the passcode you save and test here, so work that needs the screen can carry on while the device is locked. A device with no passcode needs none, and the passcode stays in this device’s keychain: the agent never sees it. Each chat follows a change when you send its next message."
           }
         },
         "es": {
@@ -176652,6 +178863,12 @@
             "value": "und %lld weitere"
           }
         },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "and %lld more"
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
@@ -176710,12 +178927,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "還有 %lld 個"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "and %lld more"
           }
         }
       }
@@ -177648,12 +179859,6 @@
     },
     "obfusheader.h Macros": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "obfusheader.h Macros"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
@@ -177664,6 +179869,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "obfusheader.h-Makros"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "obfusheader.h Macros"
           }
         },
         "es": {
@@ -178498,545 +180709,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "「發佈…」將不再發佈到這裡。GitHub 上的儲存庫和它的專案都會保留原樣。"
-          }
-        }
-      }
-    },
-    "Allow Native Access?": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允许原生访问？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允許原生存取？"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ネイティブアクセスを許可しますか？"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "네이티브 접근을 허용할까요?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Native-Zugriff erlauben?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Permitir acceso nativo?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autoriser l’accès natif ?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consentire l’accesso nativo?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permitir acesso nativo?"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разрешить нативный доступ?"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cho phép truy cập gốc?"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "السماح بالوصول الأصلي؟"
-          }
-        }
-      }
-    },
-    "%@ asks to inspect and modify Luros's interface, run animations and hook methods. You can revoke this any time in Settings ▸ Plugins.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 请求检查并修改 Luros 的界面、运行动画和钩子方法。你可以随时在设置 ▸ 插件中撤销。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 要求檢查並修改 Luros 的介面、執行動畫與鉤子方法。你可以隨時在設定 ▸ 外掛中撤銷。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ が Luros のインターフェースの検査と変更、アニメーションの実行、メソッドのフックを要求しています。設定 ▸ プラグインでいつでも取り消せます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 이(가) Luros 인터페이스 검사 및 수정, 애니메이션 실행, 메서드 후킹을 요청합니다. 설정 ▸ 플러그인에서 언제든지 취소할 수 있습니다."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ möchte die Oberfläche von Luros untersuchen und ändern, Animationen ausführen und Methoden hookern. Du kannst dies jederzeit unter Einstellungen ▸ Plugins widerrufen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ solicita inspeccionar y modificar la interfaz de Luros, ejecutar animaciones y enganchar métodos. Puedes revocarlo en cualquier momento en Ajustes ▸ Plugins."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ demande à inspecter et modifier l’interface de Luros, exécuter des animations et crocheter des méthodes. Vous pouvez révoquer à tout moment dans Réglages ▸ Plugins."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ chiede di ispezionare e modificare l’interfaccia di Luros, eseguire animazioni e agganciare metodi. Puoi revocare in qualsiasi momento in Impostazioni ▸ Plugin."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ solicita inspecionar e modificar a interface do Luros, executar animações e interceptar métodos. Você pode revogar a qualquer momento em Ajustes ▸ Plugins."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ запрашивает проверку и изменение интерфейса Luros, запуск анимаций и перехват методов. Отозвать можно в любой момент в Настройки ▸ Плагины."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ yêu cầu kiểm tra và sửa giao diện Luros, chạy hoạt ảnh và móc phương thức. Bạn có thể thu hồi bất cứ lúc nào trong Cài đặt ▸ Plugin."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يطلب %@ فحص وتعديل واجهة Luros وتشغيل الرسوم المتحركة واعتراض الأساليب. يمكنك الإلغاء في أي وقت من الإعدادات ▸ الإضافات."
-          }
-        }
-      }
-    },
-    "Allow granted plugins to inspect and modify the interface": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允许已授权的插件检查并修改界面"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允許已授權的外掛檢查並修改介面"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "許可されたプラグインによるインターフェースの検査と変更を許可"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "허용된 플러그인의 인터페이스 검사 및 수정 허용"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erlaubt gewährten Plugins, die Oberfläche zu untersuchen und zu ändern"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permitir que los plugins autorizados inspeccionen y modifiquen la interfaz"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autoriser les plugins autorisés à inspecter et modifier l’interface"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consenti ai plugin autorizzati di ispezionare e modificare l’interfaccia"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permitir que plugins autorizados inspecionem e modifiquem a interface"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разрешить авторизованным плагинам проверять и изменять интерфейс"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cho phép plugin đã cấp quyền kiểm tra và sửa giao diện"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "السماح للإضافات المصرح لها بفحص وتعديل الواجهة"
-          }
-        }
-      }
-    },
-    "Grant Native Access": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "授予原生访问"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "授予原生存取"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ネイティブアクセスを許可"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "네이티브 접근 허용"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Native-Zugriff gewähren"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conceder acceso nativo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accorder l’accès natif"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Concedi accesso nativo"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conceder acesso nativo"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Предоставить нативный доступ"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cấp quyền truy cập gốc"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "منح الوصول الأصلي"
-          }
-        }
-      }
-    },
-    "Inspect, modify, animate and hook. Revoking restores everything.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "检查、修改、动画与钩子。撤销后全部还原。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "檢查、修改、動畫與鉤子。撤銷後全部還原。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "検査・変更・アニメーション・フック。取り消すとすべて復元されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "검사, 수정, 애니메이션, 후킹. 취소하면 모두 복원됩니다."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untersuchen, ändern, animieren und hookern. Widerrufen stellt alles wieder her."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inspeccionar, modificar, animar y enganchar. Revocar lo restaura todo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inspecter, modifier, animer et crocheter. La révocation restaure tout."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ispeziona, modifica, anima e aggancia. La revoca ripristina tutto."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inspecionar, modificar, animar e interceptar. Revogar restaura tudo."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверка, изменение, анимация и перехват. Отзыв всё восстанавливает."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kiểm tra, sửa, hoạt ảnh và móc. Thu hồi sẽ khôi phục mọi thứ."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "فحص وتعديل ورسوم متحركة واعتراض. الإلغاء يستعيد كل شيء."
-          }
-        }
-      }
-    },
-    "Native Access": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "原生访问"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "原生存取"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ネイティブアクセス"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "네이티브 접근"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Native-Zugriff"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Acceso nativo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accès natif"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accesso nativo"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Acesso nativo"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нативный доступ"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Truy cập gốc"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الوصول الأصلي"
-          }
-        }
-      }
-    },
-    "Native Capability": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "原生能力"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "原生能力"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ネイティブ機能"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "네이티브 기능"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Native-Funktion"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Capacidad nativa"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Capacité native"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Funzionalità nativa"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recurso nativo"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нативная возможность"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Khả năng gốc"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "القدرة الأصلية"
           }
         }
       }
