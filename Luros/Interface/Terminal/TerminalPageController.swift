@@ -23,7 +23,7 @@ final class TerminalPageController: UIViewController {
     private var current: TerminalSession?
 
     private let terminalHolder = UIView()
-    private var terminalView: TerminalView?
+    private var terminalView: LurosTerminalView?
     private var terminalState: TerminalViewState?
 
     private let statusStack = UIStackView()
@@ -35,6 +35,8 @@ final class TerminalPageController: UIViewController {
     private var sessionsItem: UIBarButtonItem?
     private weak var sessionsList: TerminalSessionsListController?
     private var surfaceCancellables: Set<AnyCancellable> = []
+    private var initialAttachTask: Task<Void, Never>?
+    private var keyboardDebounceTask: Task<Void, Never>?
     private var focusRequested = false
     private var isShownOnce = false
     /// The reader deleted the last terminal. Nothing is opened behind their
@@ -75,6 +77,30 @@ final class TerminalPageController: UIViewController {
             name: UIApplication.willEnterForegroundNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(keyboardWillChangeVisibility),
+            name: UIResponder.keyboardWillShowNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(keyboardWillChangeVisibility),
+            name: UIResponder.keyboardWillHideNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(keyboardDidChangeVisibility),
+            name: UIResponder.keyboardDidShowNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(keyboardDidChangeVisibility),
+            name: UIResponder.keyboardDidHideNotification,
+            object: nil
+        )
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -92,8 +118,7 @@ final class TerminalPageController: UIViewController {
             || navigationController?.isBeingDismissed == true
             || isMovingFromParent
         if closing {
-            current?.detach()
-            teardownSurface()
+            suspendCurrentSurface()
         }
     }
 
@@ -113,8 +138,7 @@ final class TerminalPageController: UIViewController {
     /// the shells it had running.
     func show(identity newIdentity: TerminalIdentity) {
         guard newIdentity != identity else { return }
-        current?.detach()
-        teardownSurface()
+        suspendCurrentSurface()
         identity = newIdentity
         current = nil
         isShowingEmptyState = false
@@ -313,7 +337,7 @@ final class TerminalPageController: UIViewController {
     private func switchTo(_ session: TerminalSession) {
         guard session.id != current?.id else { return }
         isShowingEmptyState = false
-        current?.detach()
+        suspendCurrentSurface()
         current = session
         bind(session)
         attachCurrent()
@@ -359,7 +383,11 @@ final class TerminalPageController: UIViewController {
     // MARK: - The surface
 
     private func makeSurface(for session: TerminalSession) {
-        teardownSurface()
+        if let retained = session.retainedSurface {
+            mountSurface(retained, for: session, preserveCursor: true)
+            return
+        }
+        unmountSurfaceView()
         let emulator = InMemoryTerminalSession(
             write: { [router = session.input] data in
                 router.send(data)
@@ -372,40 +400,119 @@ final class TerminalPageController: UIViewController {
         let options = appearance.surfaceOptions(backend: emulator)
         let state = TerminalViewState(controller: appearance.controller)
         state.configuration = options
-        let view = TerminalView(frame: .zero)
+        let view = LurosTerminalView(frame: .zero)
         view.delegate = state
         view.controller = appearance.controller
         view.configuration = options
+        let host = TerminalSurfaceHost(view: view, state: state, emulator: emulator)
+        session.retainedSurface = host
+        mountSurface(host, for: session, preserveCursor: false)
+    }
+
+    private func mountSurface(
+        _ host: TerminalSurfaceHost,
+        for session: TerminalSession,
+        preserveCursor: Bool
+    ) {
+        unmountSurfaceView()
+        let view = host.view
+        let state = host.state
         terminalHolder.addSubview(view)
-        view.snp.makeConstraints { $0.edges.equalToSuperview() }
+        view.snp.remakeConstraints { $0.edges.equalToSuperview() }
+        view.setSurfaceVisible(true)
         terminalView = view
         terminalState = state
         focusRequested = false
-        // The library resolves the theme's own light and dark colours; the page
-        // behind the grid follows the one the surface actually uses, so a
-        // scheme change never leaves a white strip around a dark terminal.
+
         surfaceCancellables.removeAll()
         state.$backgroundColor
             .sink { [weak self] color in
                 self?.applyBackground(TerminalAppearance.color(color))
             }
             .store(in: &surfaceCancellables)
-        // The host sizes the shell to the grid the library reports; until it
-        // does, the shell starts at the protocol's own default.
-        session.attach(emulator: emulator, columns: 80, rows: 24)
+        state.$fontSize
+            .compactMap { $0 }
+            .sink { [appearance] size in
+                appearance.updateFontSize(size)
+            }
+            .store(in: &surfaceCancellables)
+
+        if preserveCursor || session.taskID != nil {
+            let size = state.surfaceSize
+            let cols = max(1, Int(size?.columns ?? 80))
+            let rows = max(1, Int(size?.rows ?? 24))
+            session.attach(
+                emulator: host.emulator,
+                columns: cols,
+                rows: rows,
+                preserveCursor: preserveCursor
+            )
+            return
+        }
+
+        // New shell: wait briefly for Ghostty's first layout report so ptyOpen
+        // starts at the screen's actual column/row count instead of 80x24.
+        terminalHolder.layoutIfNeeded()
+        if let size = state.surfaceSize, size.columns > 0, size.rows > 0 {
+            session.attach(emulator: host.emulator, columns: Int(size.columns), rows: Int(size.rows))
+            return
+        }
+
+        var didAttach = false
+        let attachOnce: (Int, Int) -> Void = { [weak self, weak session] cols, rows in
+            guard !didAttach, let self, let session, self.current === session else { return }
+            didAttach = true
+            self.initialAttachTask?.cancel()
+            self.initialAttachTask = nil
+            session.attach(emulator: host.emulator, columns: cols, rows: rows)
+        }
+
+        state.$surfaceSize
+            .compactMap { $0 }
+            .filter { $0.columns > 0 && $0.rows > 0 }
+            .first()
+            .sink { size in
+                attachOnce(Int(size.columns), Int(size.rows))
+            }
+            .store(in: &surfaceCancellables)
+
+        initialAttachTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled, self != nil else { return }
+            attachOnce(80, 24)
+        }
     }
 
-    private func teardownSurface() {
+    private func suspendCurrentSurface() {
+        initialAttachTask?.cancel()
+        initialAttachTask = nil
+        keyboardDebounceTask?.cancel()
+        keyboardDebounceTask = nil
+        current?.resize.setDeferred(false)
+        current?.suspendSurface()
+        terminalView?.setSurfaceVisible(false)
+        unmountSurfaceView()
+    }
+
+    private func unmountSurfaceView() {
+        initialAttachTask?.cancel()
+        initialAttachTask = nil
         surfaceCancellables.removeAll()
         terminalView?.removeFromSuperview()
         terminalView = nil
         terminalState = nil
     }
 
+    private func teardownSurface() {
+        current?.retainedSurface = nil
+        unmountSurfaceView()
+    }
+
     /// The host cut this session's history: what is on screen is no longer the
     /// whole of what the log holds, so a fresh surface replays only the tail.
     private func rebuildSurface() {
         guard let current else { return }
+        current.retainedSurface = nil
         makeSurface(for: current)
         updateStatus()
         refreshSessions()
@@ -635,12 +742,27 @@ final class TerminalPageController: UIViewController {
     // MARK: - Notifications
 
     @objc private func appDidEnterBackground() {
-        current?.detach()
-        teardownSurface()
+        suspendCurrentSurface()
     }
 
     @objc private func appWillEnterForeground() {
         guard viewIfLoaded?.window != nil else { return }
         attachCurrentIfNeeded()
+    }
+
+    @objc private func keyboardWillChangeVisibility() {
+        current?.resize.setDeferred(true)
+        keyboardDebounceTask?.cancel()
+        keyboardDebounceTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            guard !Task.isCancelled else { return }
+            self?.current?.resize.setDeferred(false)
+        }
+    }
+
+    @objc private func keyboardDidChangeVisibility() {
+        keyboardDebounceTask?.cancel()
+        keyboardDebounceTask = nil
+        current?.resize.setDeferred(false)
     }
 }
