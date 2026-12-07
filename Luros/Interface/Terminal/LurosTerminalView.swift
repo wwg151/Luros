@@ -29,6 +29,7 @@ final class LurosTerminalView: TerminalView {
         "frame": NSNull(),
         "contentsScale": NSNull(),
         "contents": NSNull(),
+        "contentsGravity": NSNull(),
     ]
 
     override func didMoveToWindow() {
@@ -50,6 +51,11 @@ final class LurosTerminalView: TerminalView {
         guard let sublayers = layer.sublayers else { return }
         for sublayer in sublayers where !(sublayer.delegate is UIView) {
             sublayer.actions = Self.disabledLayerActions
+            // Keep the previous IOSurface 1:1 top-left anchored while Ghostty
+            // asynchronously renders the resized surface, preventing the 1–2
+            // frame vertical stretch/squish flash on keyboard height changes.
+            sublayer.contentsGravity = .topLeft
+            sublayer.masksToBounds = true
             sublayer.removeAllAnimations()
         }
     }

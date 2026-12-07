@@ -15,6 +15,9 @@ final class PluginNativeExecutor {
     var onEvent: ((String, String, JSONValue) -> Void)?
     var onLog: ((String, String, String) -> Void)?
     var windows: () -> [UIWindow] = { UIApplication.shared.windows }
+    /// App-provided factory for Swift `UIViewController` subclasses whose Swift
+    /// `init()` is not bridged as ObjC `initWithNibName:bundle:`.
+    var createCustomObject: ((String) -> NSObject?)?
 
     private var nextHandle: Int64 = 1
     private var created: [Int64: NSObject] = [:]
@@ -379,18 +382,26 @@ final class PluginNativeExecutor {
     // MARK: Define
 
     private func create(pluginID: String, _ obj: [String: JSONValue]) throws -> JSONValue {
-        guard let className = obj["class"]?.stringValue,
-              let cls = Self.resolveClass(className) as? NSObject.Type
-        else {
+        guard let className = obj["class"]?.stringValue else {
             throw LurosError(.badRequest, "Unknown class")
         }
-        var error: NSString?
-        let object = PluginNativeExceptionGuard.catching({
-            cls.init()
-        }, error: &error)
-        if let error { throw LurosError(.internal, String(error)) }
-        guard let createdObject = object as? NSObject else {
-            throw LurosError(.badRequest, "Class is not instantiable")
+        let shortName = className.split(separator: ".").last.map(String.init) ?? className
+        let createdObject: NSObject
+        if let custom = createCustomObject?(shortName) ?? createCustomObject?(className) {
+            createdObject = custom
+        } else {
+            guard let cls = Self.resolveClass(className) as? NSObject.Type else {
+                throw LurosError(.badRequest, "Unknown class")
+            }
+            var error: NSString?
+            let object = PluginNativeExceptionGuard.catching({
+                cls.init()
+            }, error: &error)
+            if let error { throw LurosError(.internal, String(error)) }
+            guard let objInstance = object as? NSObject else {
+                throw LurosError(.badRequest, "Class is not instantiable")
+            }
+            createdObject = objInstance
         }
         let handle = register(createdObject, pluginID: pluginID)
         guard handle >= 0 else { throw LurosError(.unavailable, "Object quota exceeded") }

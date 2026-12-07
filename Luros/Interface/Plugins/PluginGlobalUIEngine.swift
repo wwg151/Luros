@@ -52,6 +52,30 @@ final class PluginGlobalUIEngine {
         started = true
         UIViewController.installPluginGlobalLifecycleHooks()
         PluginAppExecutorClient.shared.start()
+        PluginNativeExecutor.shared.createCustomObject = { name in
+            switch name {
+            case "SettingsViewController": return SettingsViewController()
+            case "ChatPreferencesController": return ChatPreferencesController()
+            case "DesktopPetController": return DesktopPetController()
+            case "ModelProvidersController": return ModelProvidersController()
+            case "DefaultModelsController": return DefaultModelsController()
+            case "PermissionModeController": return PermissionModeController()
+            case "PromptInjectionController": return PromptInjectionController()
+            case "MemoriesController": return MemoriesController()
+            case "SkillsController": return SkillsController()
+            case "PluginsController": return PluginsController()
+            case "ToolchainController": return ToolchainController()
+            case "SDKListController": return SDKListController()
+            case "DevelopmentToolController": return DevelopmentToolController()
+            case "AppsController": return AppsController()
+            case "TemplatesController": return TemplatesController()
+            case "StorageController": return StorageController()
+            case "ChannelController": return ChannelController()
+            case "GitSettingsController": return GitSettingsController()
+            case "AboutViewController": return AboutViewController()
+            default: return nil
+            }
+        }
         PluginStore.shared.onNativeRestore = { pluginID in
             Task { @MainActor in
                 if let pluginID {

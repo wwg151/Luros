@@ -1,11 +1,11 @@
-// Chat Toolbar — customizable chat title-bar controls powered by universal ctx.native.
-// Supports:
-//  - Settings root & all 18 Settings sub-pages (pushed directly via NSInvocation)
-//  - Chat "More (…)" menu actions (resolved dynamically via ctx.native.menuItems)
-//  - Chat quick actions (model sheet, sidebar toggle, preset prompt, toolbar config)
-//  - Arbitrary ObjC controller/selector invocation & URL opening
+// Chat Toolbar — customizable chat title-bar controls.
+// Uses native `ctx.ui.navbar` for crisp UIBarButtonItem layout & reliable taps,
+// and universal `ctx.native` (NSInvocation + controllers + menuItems) to push
+// Settings / any Settings sub-page, trigger any "More (…)" menu UIAction,
+// open URLs, or invoke arbitrary ObjC controllers/selectors.
 
 var STORAGE_KEY = 'chatToolbar.config.v1';
+var ctx = null;
 
 var SETTINGS_CLASS_MAP = {
     root: 'SettingsViewController',
@@ -41,6 +41,29 @@ var MORE_MENU_KEYWORDS = {
     delete: ['delete conversation', '删除对话', '删除']
 };
 
+// Map common symbols to PluginSafeSymbol-supported names so native navbar icons
+// always render cleanly.
+var SAFE_SYMBOL_MAP = {
+    'folder': 'doc.text',
+    'pencil': 'wand.and.stars',
+    'square.and.pencil': 'wand.and.stars',
+    'square.and.arrow.up': 'arrow.clockwise',
+    'person.3': 'sparkles',
+    'pawprint': 'star',
+    'brain': 'sparkles',
+    'shippingbox': 'hammer',
+    'wrench.and.screwdriver': 'hammer',
+    'app.badge': 'puzzlepiece.extension',
+    'doc.on.doc': 'doc.text',
+    'internaldrive': 'memorychip',
+    'arrow.triangle.branch': 'link',
+    'message': 'bell',
+    'text.quote': 'doc.text',
+    'sidebar.left': 'slider.horizontal.3',
+    'paperplane': 'bolt',
+    'ellipsis.circle': 'slider.horizontal.3'
+};
+
 var DEFAULT_CONFIG = {
     maxVisible: 3,
     hideNativeMore: false,
@@ -52,18 +75,18 @@ var DEFAULT_CONFIG = {
 
 var state = {
     granted: false,
-    hookID: null,
-    nativeMoreHandle: null,
-    injectedHandles: [],
-    subscriptionIDs: [],
+    registeredNavIDs: [],
     overflowBackdropHandle: null,
-    overflowSubIDs: [],
-    applying: false,
-    reapplyQueued: false
+    overflowSubIDs: []
 };
 
 function clone(obj) {
     return JSON.parse(JSON.stringify(obj));
+}
+
+function safeSymbol(name) {
+    var key = String(name || 'sparkles').trim();
+    return SAFE_SYMBOL_MAP[key] || key;
 }
 
 function loadConfig() {
@@ -72,7 +95,7 @@ function loadConfig() {
         if (!raw || typeof raw !== 'object') return clone(DEFAULT_CONFIG);
         var maxVisible = Number(raw.maxVisible);
         if (!isFinite(maxVisible) || maxVisible < 0) maxVisible = 3;
-        if (maxVisible > 6) maxVisible = 6;
+        if (maxVisible > 3) maxVisible = 3;
         var items = Array.isArray(raw.items) ? raw.items.filter(function(it) {
             return it && typeof it === 'object' && it.kind;
         }) : clone(DEFAULT_CONFIG.items);
@@ -88,7 +111,7 @@ function loadConfig() {
 
 function saveConfig(cfg) {
     var clean = {
-        maxVisible: Math.max(0, Math.min(6, Math.floor(Number(cfg.maxVisible || 0)))),
+        maxVisible: Math.max(0, Math.min(3, Math.floor(Number(cfg.maxVisible || 0)))),
         hideNativeMore: Boolean(cfg.hideNativeMore),
         items: Array.isArray(cfg.items) ? cfg.items.map(function(it, idx) {
             return {
@@ -137,6 +160,22 @@ async function findController(suffix) {
     });
 }
 
+async function findNativeMoreHandle(chat) {
+    if (!chat || !chat.navigationItemHandle) return null;
+    var res = await ctx.native.invoke({
+        handle: chat.navigationItemHandle,
+        selector: 'rightBarButtonItems'
+    });
+    if (res && Array.isArray(res.handles) && res.handles.length > 0) {
+        return res.handles[0];
+    }
+    var single = await ctx.native.invoke({
+        handle: chat.navigationItemHandle,
+        selector: 'rightBarButtonItem'
+    });
+    return (single && single.handle) || null;
+}
+
 async function dismissOverflowMenu() {
     var subs = state.overflowSubIDs.slice();
     state.overflowSubIDs = [];
@@ -148,58 +187,6 @@ async function dismissOverflowMenu() {
         state.overflowBackdropHandle = null;
         try { await ctx.native.remove(h, true); } catch (e) {}
     }
-}
-
-async function cleanupInjectedBarItems() {
-    await dismissOverflowMenu();
-    var subs = state.subscriptionIDs.slice();
-    state.subscriptionIDs = [];
-    for (var i = 0; i < subs.length; i++) {
-        try { await ctx.native.unsubscribe(subs[i]); } catch (e) {}
-    }
-    var handles = state.injectedHandles.slice();
-    state.injectedHandles = [];
-    for (var j = 0; j < handles.length; j++) {
-        try { await ctx.native.release(handles[j]); } catch (e) {}
-    }
-}
-
-async function makeBarButton(symbolName, title, onTap) {
-    var btn = await ctx.native.create({ class: 'UIButton' });
-    state.injectedHandles.push(btn.handle);
-
-    var img = await ctx.native.invoke({
-        class: 'UIImage',
-        selector: 'systemImageNamed:',
-        args: [symbolName || 'sparkles']
-    });
-    if (img && img.handle) {
-        await ctx.native.invoke({
-            handle: btn.handle,
-            selector: 'setImage:forState:',
-            args: [{ $handle: img.handle }, 0]
-        });
-    }
-    await ctx.native.set(btn.handle, 'accessibilityLabel', title || symbolName || 'Action');
-    await ctx.native.set(btn.handle, 'tintColor', 'label', 'color');
-    await ctx.native.set(btn.handle, 'frame', { x: 0, y: 0, w: 32, h: 32 }, 'rect');
-
-    var subID = await ctx.native.subscribe({ handle: btn.handle, event: 'tap' }, function() {
-        onTap().catch(function(err) {
-            ctx.log.error('chat-toolbar action failed: ' + (err && err.message ? err.message : String(err)));
-            ctx.ui.present.toast('标题栏动作失败', err && err.message ? String(err.message) : String(err));
-        });
-    });
-    state.subscriptionIDs.push(subID);
-
-    var allocItem = await ctx.native.invoke({ class: 'UIBarButtonItem', selector: 'alloc' });
-    var barItem = await ctx.native.invoke({
-        handle: allocItem.handle,
-        selector: 'initWithCustomView:',
-        args: [{ $handle: btn.handle }]
-    });
-    state.injectedHandles.push(barItem.handle);
-    return barItem.handle;
 }
 
 async function showOverflowMenu(overflowItems) {
@@ -240,126 +227,117 @@ async function showOverflowMenu(overflowItems) {
     await ctx.native.add(backdrop.handle, card.handle);
 
     for (var i = 0; i < overflowItems.length; i++) {
-        (function(item, index) {
-            var y = 6 + index * rowHeight;
-            ctx.native.create({ class: 'UIButton', interactive: true }).then(async function(rowBtn) {
-                await ctx.native.set(rowBtn.handle, 'frame', { x: 8, y: y, w: cardWidth - 16, h: rowHeight }, 'rect');
-                await ctx.native.invoke({
-                    handle: rowBtn.handle,
-                    selector: 'setTitle:forState:',
-                    args: ['  ' + (item.title || item.target || '入口'), 0]
+        var item = overflowItems[i];
+        var y = 6 + i * rowHeight;
+        var rowView = await ctx.native.create({ class: 'UIView', interactive: true });
+        await ctx.native.set(rowView.handle, 'frame', { x: 8, y: y, w: cardWidth - 16, h: rowHeight }, 'rect');
+        await ctx.native.add(card.handle, rowView.handle);
+
+        var label = await ctx.native.create({ class: 'UILabel', interactive: false });
+        await ctx.native.set(label.handle, 'frame', { x: 12, y: 0, w: cardWidth - 40, h: rowHeight }, 'rect');
+        await ctx.native.set(label.handle, 'text', item.title || item.target || '入口');
+        await ctx.native.set(label.handle, 'textColor', 'label', 'color');
+        await ctx.native.add(rowView.handle, label.handle);
+
+        var sub = await ctx.native.subscribe({ handle: rowView.handle, event: 'tap' }, (function(targetItem) {
+            return function() {
+                dismissOverflowMenu().then(function() {
+                    return executeItem(targetItem);
+                }).catch(function(err) {
+                    ctx.log.error('overflow action error: ' + String(err));
                 });
-                await ctx.native.invoke({
-                    handle: rowBtn.handle,
-                    selector: 'setTitleColor:forState:',
-                    args: ['label', 0],
-                    argHints: ['color', null]
-                });
-                await ctx.native.set(rowBtn.handle, 'contentHorizontalAlignment', 1);
-                var img = await ctx.native.invoke({
-                    class: 'UIImage',
-                    selector: 'systemImageNamed:',
-                    args: [item.symbol || 'sparkles']
-                });
-                if (img && img.handle) {
-                    await ctx.native.invoke({
-                        handle: rowBtn.handle,
-                        selector: 'setImage:forState:',
-                        args: [{ $handle: img.handle }, 0]
-                    });
-                }
-                await ctx.native.set(rowBtn.handle, 'tintColor', 'label', 'color');
-                await ctx.native.add(card.handle, rowBtn.handle);
-                var sub = await ctx.native.subscribe({ handle: rowBtn.handle, event: 'tap' }, function() {
-                    dismissOverflowMenu().then(function() {
-                        return executeItem(item);
-                    }).catch(function(err) {
-                        ctx.log.error('overflow action error: ' + String(err));
-                    });
-                });
-                state.overflowSubIDs.push(sub);
-            });
-        })(overflowItems[i], i);
+            };
+        })(item));
+        state.overflowSubIDs.push(sub);
     }
 }
 
-async function applyToolbar() {
-    if (!state.granted) return;
-    if (state.applying) {
-        state.reapplyQueued = true;
-        return;
+function applyToolbar() {
+    var oldIDs = state.registeredNavIDs.slice();
+    state.registeredNavIDs = [];
+    for (var i = 0; i < oldIDs.length; i++) {
+        try { ctx.ui.navbar.removeItem(oldIDs[i]); } catch (e) {}
     }
-    state.applying = true;
-    try {
-        var chat = await findController('ChatController');
-        if (!chat || !chat.navigationItemHandle) return;
-        var navItemHandle = chat.navigationItemHandle;
 
-        // Capture native `…` button handle once before we modify rightBarButtonItems.
-        if (!state.nativeMoreHandle) {
-            var currentRight = await ctx.native.invoke({
-                handle: navItemHandle,
-                selector: 'rightBarButtonItems'
-            });
-            if (currentRight && Array.isArray(currentRight.handles) && currentRight.handles.length > 0) {
-                state.nativeMoreHandle = currentRight.handles[0];
-            } else {
-                var single = await ctx.native.invoke({
-                    handle: navItemHandle,
-                    selector: 'rightBarButtonItem'
+    var cfg = loadConfig();
+    var hasOverflow = cfg.items.length > cfg.maxVisible;
+    // PluginGlobalUIEngine caps right navbar items at 3; reserve 1 slot for overflow if needed.
+    var directLimit = hasOverflow ? Math.min(cfg.maxVisible, 2) : Math.min(cfg.maxVisible, 3);
+    var visible = cfg.items.slice(0, directLimit);
+    var overflow = cfg.items.slice(directLimit);
+
+    var order = 10;
+    if (overflow.length > 0) {
+        var overflowID = 'toolbar-overflow';
+        ctx.ui.navbar.setItem({
+            id: overflowID,
+            screen: 'ChatController',
+            position: 'right',
+            kind: 'icon',
+            symbol: 'slider.horizontal.3',
+            title: '更多快捷入口',
+            order: order++,
+            onTap: function() {
+                showOverflowMenu(overflow).catch(function(err) {
+                    ctx.log.error('chat-toolbar overflow failed: ' + String(err));
                 });
-                if (single && single.handle) {
-                    state.nativeMoreHandle = single.handle;
-                }
+                return {};
             }
-        }
-
-        await cleanupInjectedBarItems();
-
-        var cfg = loadConfig();
-        var visible = cfg.items.slice(0, cfg.maxVisible);
-        var overflow = cfg.items.slice(cfg.maxVisible);
-
-        var barHandles = [];
-        if (!cfg.hideNativeMore && state.nativeMoreHandle) {
-            barHandles.push({ $handle: state.nativeMoreHandle });
-        }
-
-        if (overflow.length > 0) {
-            var overflowBtn = await makeBarButton('ellipsis.circle', '更多快捷入口', function() {
-                return showOverflowMenu(overflow);
-            });
-            barHandles.push({ $handle: overflowBtn });
-        }
-
-        // UIKit places rightBarButtonItems[0] at the far right, so iterate in reverse
-        // to keep visual left-to-right order matching the user's configured list.
-        for (var k = visible.length - 1; k >= 0; k--) {
-            var item = visible[k];
-            var h = await makeBarButton(item.symbol, item.title, (function(targetItem) {
-                return function() { return executeItem(targetItem); };
-            })(item));
-            barHandles.push({ $handle: h });
-        }
-
-        await ctx.native.invoke({
-            handle: navItemHandle,
-            selector: 'setRightBarButtonItems:animated:',
-            args: [barHandles, false]
         });
-    } catch (err) {
-        ctx.log.error('chat-toolbar apply failed: ' + (err && err.message ? err.message : String(err)));
-    } finally {
-        state.applying = false;
-        if (state.reapplyQueued) {
-            state.reapplyQueued = false;
-            setTimeout(function() { applyToolbar(); }, 80);
-        }
+        state.registeredNavIDs.push(overflowID);
     }
+
+    // Reverse so visual left-to-right order matches the configured list.
+    for (var k = visible.length - 1; k >= 0; k--) {
+        var item = visible[k];
+        var navID = 'toolbar-' + item.id;
+        ctx.ui.navbar.setItem({
+            id: navID,
+            screen: 'ChatController',
+            position: 'right',
+            kind: 'icon',
+            symbol: safeSymbol(item.symbol),
+            title: item.title || '快捷入口',
+            order: order++,
+            onTap: (function(targetItem) {
+                return function() {
+                    ctx.log.info('chat-toolbar: tapped ' + (targetItem.title || targetItem.target));
+                    executeItem(targetItem).catch(function(err) {
+                        var msg = err && err.message ? String(err.message) : String(err);
+                        ctx.log.error('chat-toolbar action failed: ' + msg);
+                        ctx.ui.present.toast('标题栏动作失败', msg);
+                    });
+                    return {};
+                };
+            })(item)
+        });
+        state.registeredNavIDs.push(navID);
+    }
+}
+
+async function ensureGrant() {
+    if (state.granted) return true;
+    state.granted = await ctx.native.requestGrant();
+    return state.granted;
 }
 
 async function executeItem(item) {
     if (!item || !item.kind) return;
+
+    if (item.kind === 'chatAction' && item.target === 'openToolbarConfig') {
+        ctx.ui.present.panel();
+        return;
+    }
+    if (item.kind === 'chatAction' && item.target === 'sendPrompt') {
+        var prompt = String(item.prompt || '').trim();
+        if (!prompt) throw new Error('未填写 Prompt 内容');
+        ctx.service.triggerAgent({ prompt: prompt });
+        return;
+    }
+
+    if (!(await ensureGrant())) {
+        throw new Error('请先在「设置 ▸ 插件」授予 Native 权限');
+    }
 
     if (item.kind === 'settings') {
         var clsName = SETTINGS_CLASS_MAP[item.target] || item.className || 'SettingsViewController';
@@ -377,13 +355,12 @@ async function executeItem(item) {
     }
 
     if (item.kind === 'moreMenu') {
-        if (!state.nativeMoreHandle) {
-            await applyToolbar();
-        }
-        if (!state.nativeMoreHandle) {
+        var chatForMenu = await findController('ChatController');
+        var moreHandle = await findNativeMoreHandle(chatForMenu);
+        if (!moreHandle) {
             throw new Error('未找到原生更多菜单按钮');
         }
-        var menuRes = await ctx.native.menuItems(state.nativeMoreHandle);
+        var menuRes = await ctx.native.menuItems(moreHandle);
         var actions = (menuRes && Array.isArray(menuRes.items)) ? menuRes.items : [];
         var keywords = MORE_MENU_KEYWORDS[item.target] || [String(item.target || '').toLowerCase()];
         var matched = null;
@@ -416,16 +393,6 @@ async function executeItem(item) {
     }
 
     if (item.kind === 'chatAction') {
-        if (item.target === 'openToolbarConfig') {
-            ctx.ui.present.panel();
-            return;
-        }
-        if (item.target === 'sendPrompt') {
-            var prompt = String(item.prompt || '').trim();
-            if (!prompt) throw new Error('未填写 Prompt 内容');
-            ctx.service.triggerAgent({ prompt: prompt });
-            return;
-        }
         if (item.target === 'modelSheet') {
             var chatVC = await findController('ChatController');
             if (!chatVC) throw new Error('未找到 ChatController');
@@ -487,64 +454,60 @@ async function executeItem(item) {
     }
 }
 
-async function initNative() {
-    state.granted = await ctx.native.requestGrant();
-    if (!state.granted) {
-        ctx.log.warn('chat-toolbar: native capability not granted');
-        return;
-    }
-    try {
-        state.hookID = await ctx.native.hook(
-            { class: 'ChatController', selector: 'viewDidAppear:', mode: 'after', signature: 'vB' },
-            function() {
-                setTimeout(function() { applyToolbar(); }, 50);
+module.exports = {
+    activate: function(pluginCtx) {
+        ctx = pluginCtx;
+
+        ctx.ui.commands.register({
+            name: 'toolbar',
+            description: '打开聊天标题栏自定义控件配置面板',
+            handler: function() {
+                ctx.ui.present.panel();
+                return { message: '已打开标题栏配置面板' };
             }
-        );
-    } catch (err) {
-        ctx.log.warn('chat-toolbar hook fallback: ' + String(err));
-    }
-    await applyToolbar();
-}
+        });
 
-ctx.ui.commands.register({
-    name: 'toolbar',
-    description: '打开聊天标题栏自定义控件配置面板',
-    handler: function() {
-        ctx.ui.present.panel();
-        return { message: '已打开标题栏配置面板' };
-    }
-});
+        ctx.ui.onMessage(async function(method, payload) {
+            if (method === 'getConfig') {
+                return { config: loadConfig(), granted: state.granted };
+            }
+            if (method === 'saveConfig') {
+                var saved = saveConfig(payload || {});
+                applyToolbar();
+                return { ok: true, config: saved };
+            }
+            if (method === 'resetDefault') {
+                var reset = saveConfig(DEFAULT_CONFIG);
+                applyToolbar();
+                return { ok: true, config: reset };
+            }
+            if (method === 'runItem') {
+                await executeItem(payload);
+                return { ok: true };
+            }
+            if (method === 'listMoreMenu') {
+                if (!(await ensureGrant())) return { items: [] };
+                var chat = await findController('ChatController');
+                var h = await findNativeMoreHandle(chat);
+                if (!h) return { items: [] };
+                return await ctx.native.menuItems(h);
+            }
+            return { error: 'Unknown method: ' + method };
+        });
 
-ctx.ui.onMessage(async function(method, payload) {
-    if (method === 'getConfig') {
-        return { config: loadConfig(), granted: state.granted };
-    }
-    if (method === 'saveConfig') {
-        var saved = saveConfig(payload || {});
-        if (!state.granted) {
-            await initNative();
-        } else {
-            await applyToolbar();
+        applyToolbar();
+        ensureGrant().catch(function(err) {
+            ctx.log.warn('chat-toolbar grant request: ' + String(err));
+        });
+    },
+    deactivate: function() {
+        if (ctx) {
+            var oldIDs = state.registeredNavIDs.slice();
+            state.registeredNavIDs = [];
+            for (var i = 0; i < oldIDs.length; i++) {
+                try { ctx.ui.navbar.removeItem(oldIDs[i]); } catch (e) {}
+            }
+            dismissOverflowMenu().catch(function() {});
         }
-        return { ok: true, config: saved };
     }
-    if (method === 'resetDefault') {
-        var reset = saveConfig(DEFAULT_CONFIG);
-        await applyToolbar();
-        return { ok: true, config: reset };
-    }
-    if (method === 'runItem') {
-        await executeItem(payload);
-        return { ok: true };
-    }
-    if (method === 'listMoreMenu') {
-        if (!state.nativeMoreHandle) await applyToolbar();
-        if (!state.nativeMoreHandle) return { items: [] };
-        return await ctx.native.menuItems(state.nativeMoreHandle);
-    }
-    return { error: 'Unknown method: ' + method };
-});
-
-initNative().catch(function(err) {
-    ctx.log.error('chat-toolbar init failed: ' + (err && err.message ? err.message : String(err)));
-});
+};
