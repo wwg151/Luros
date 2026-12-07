@@ -915,6 +915,8 @@ final class PluginJSContext: @unchecked Sendable {
                 progress: dict["progress"]?.doubleValue,
                 symbol: dict["symbol"]?.stringValue,
                 color: dict["color"]?.stringValue,
+                iconSize: dict["iconSize"]?.doubleValue,
+                spacing: dict["spacing"]?.doubleValue,
                 order: Int(dict["order"]?.doubleValue ?? 0)
             )
             let handler: JSValue? = (!onTapVal.isUndefined && !onTapVal.isNull) ? onTapVal : self.navbarSlots[id]?.handler

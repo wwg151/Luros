@@ -77,12 +77,14 @@ final class PluginRuntimeEngine: @unchecked Sendable {
         }
         syncWithDisk()
         Task { @MainActor in
-            PluginNativeExecutor.shared.onEvent = { [weak self] pluginID, subID, payload in
-                guard let self else { return }
-                if self.isStandaloneHost {
-                    self.notifyNativeEvent(pluginID: pluginID, subID: subID, payload: payload)
-                } else {
-                    PluginAppExecutorClient.shared.pushEvent(pluginID: pluginID, subID: subID, payload: payload)
+            if PluginNativeExecutor.shared.onEvent == nil {
+                PluginNativeExecutor.shared.onEvent = { [weak self] pluginID, subID, payload in
+                    guard let self else { return }
+                    if PluginAppExecutorClient.shared.isConnected {
+                        PluginAppExecutorClient.shared.pushEvent(pluginID: pluginID, subID: subID, payload: payload)
+                    } else {
+                        self.notifyNativeEvent(pluginID: pluginID, subID: subID, payload: payload)
+                    }
                 }
             }
             PluginNativeExecutor.shared.onLog = { [weak self] pluginID, level, message in
