@@ -1,8 +1,7 @@
 // Chat Toolbar — customizable chat title-bar controls.
-// Uses native `ctx.ui.navbar` for crisp UIBarButtonItem layout & reliable taps,
-// then enhances each item via `ctx.native` with arbitrary SF Symbols (e.g.
-// `arrow.triangle.branch`), custom icon size (`UIImageSymbolConfiguration`),
-// custom spacing (`UIBarButtonItem.width`), and `hideNativeMore`.
+// Declares navigation bar buttons through `ctx.ui.navbar` (with custom SF
+// Symbols, `iconSize`, and `spacing`) and uses `ctx.native` for controller
+// navigation, deferred menu dispatch, and optional `hideNativeMore`.
 
 var STORAGE_KEY = 'chatToolbar.config.v1';
 var ctx = null;

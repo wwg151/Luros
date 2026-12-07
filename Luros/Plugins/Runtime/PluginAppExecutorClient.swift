@@ -19,7 +19,7 @@ final class PluginAppExecutorClient: @unchecked Sendable {
     private var fd: Int32 = -1
     private var running = false
 
-    var isConnected: Bool {
+    @objc dynamic var isConnected: Bool {
         lock.lock()
         defer { lock.unlock() }
         return fd >= 0
