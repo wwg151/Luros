@@ -38,8 +38,6 @@ final class TerminalPageController: UIViewController {
     private var surfaceCancellables: Set<AnyCancellable> = []
     private var initialAttachTask: Task<Void, Never>?
     private var keyboardSettleTask: Task<Void, Never>?
-    private var resizeSnapshotTask: Task<Void, Never>?
-    private var resizeSnapshot: UIView?
     private var pendingKeyboardInset: CGFloat?
     private var keyboardExtraBottomInset: CGFloat = 0
     private var focusRequested = false
@@ -237,6 +235,7 @@ final class TerminalPageController: UIViewController {
     private func applyBackground(_ color: UIColor) {
         view.backgroundColor = color
         terminalHolder.backgroundColor = color
+        terminalView?.applySurfaceBackground(color)
         let navigation = UINavigationBarAppearance()
         navigation.configureWithOpaqueBackground()
         navigation.backgroundColor = color
@@ -436,6 +435,7 @@ final class TerminalPageController: UIViewController {
         let state = host.state
         terminalHolder.addSubview(view)
         view.snp.remakeConstraints { $0.edges.equalToSuperview() }
+        view.applySurfaceBackground(appearance.background)
         view.setSurfaceVisible(true)
         terminalView = view
         terminalState = state
@@ -506,7 +506,6 @@ final class TerminalPageController: UIViewController {
         keyboardSettleTask?.cancel()
         keyboardSettleTask = nil
         pendingKeyboardInset = nil
-        clearResizeSnapshot()
         current?.resize.setDeferred(false)
         current?.suspendSurface()
         terminalView?.setSurfaceVisible(false)
@@ -516,7 +515,6 @@ final class TerminalPageController: UIViewController {
     private func unmountSurfaceView() {
         initialAttachTask?.cancel()
         initialAttachTask = nil
-        clearResizeSnapshot()
         surfaceCancellables.removeAll()
         terminalView?.removeFromSuperview()
         terminalView = nil
@@ -767,25 +765,42 @@ final class TerminalPageController: UIViewController {
         attachCurrentIfNeeded()
     }
 
-    @objc private func keyboardWillChange(_ notification: Notification) {
+    @objc dynamic private func keyboardWillChange(_ notification: Notification) {
         current?.resize.setDeferred(true)
-        if let target = extraBottomInset(from: notification) {
+        let target = extraBottomInset(from: notification)
+        if let target {
             pendingKeyboardInset = target
         }
-        // Never resize `terminalHolder` during `keyboardWill*`:
-        // - On expand, resizing early blanks the bottom ahead of the rising keyboard.
-        // - On switch, intermediate frames/hides trigger double Metal swapchain rebuilds.
-        // Fallback settles after 450ms if `keyboardDid*` never fires.
-        scheduleKeyboardSettle(delayNanoseconds: 450_000_000)
+        if let target, target < 0.5, keyboardExtraBottomInset >= 0.5 {
+            // Genuine hide vs keyboard switch: on a keyboard switch iOS posts
+            // `keyboardWillShow`/`willChangeFrame` with non-zero height within
+            // 1–2 frames, cancelling this short timer so we never expand to 0.
+            // On a real hide, expanding at ~45ms lets Ghostty resize and redraw
+            // behind the sliding-down keyboard with zero empty gap or pop.
+            scheduleKeyboardSettle(delayNanoseconds: 45_000_000)
+        } else {
+            // Expanding or switching height: never shrink ahead of the rising
+            // keyboard. Wait for `keyboardDid*` (with a 450ms fallback).
+            scheduleKeyboardSettle(delayNanoseconds: 450_000_000)
+        }
     }
 
-    @objc private func keyboardDidChange(_ notification: Notification) {
-        if let target = extraBottomInset(from: notification) {
+    @objc dynamic private func keyboardDidChange(_ notification: Notification) {
+        let target = extraBottomInset(from: notification)
+        if let target {
             pendingKeyboardInset = target
         }
-        // Brief 120ms coalesce after `did*` absorbs back-to-back hide/show or
-        // candidate-bar height changes during keyboard switching.
-        scheduleKeyboardSettle(delayNanoseconds: 120_000_000)
+        if let target, target < 0.5, keyboardExtraBottomInset < 0.5 {
+            keyboardSettleTask?.cancel()
+            keyboardSettleTask = nil
+            pendingKeyboardInset = nil
+            current?.resize.setDeferred(false)
+            return
+        }
+        // Coalesce candidate-bar / IME height adjustments during keyboard
+        // switches so the Metal surface and PTY resize at most once.
+        let delay: UInt64 = (target ?? keyboardExtraBottomInset) < 0.5 ? 45_000_000 : 180_000_000
+        scheduleKeyboardSettle(delayNanoseconds: delay)
     }
 
     private func scheduleKeyboardSettle(delayNanoseconds: UInt64) {
@@ -801,11 +816,9 @@ final class TerminalPageController: UIViewController {
     private func commitSettledKeyboardInset() {
         let target = pendingKeyboardInset ?? keyboardExtraBottomInset
         pendingKeyboardInset = nil
-        if abs(target - keyboardExtraBottomInset) >= 0.5 {
+        if abs(target - keyboardExtraBottomInset) >= 1.5 {
             applyKeyboardBottomInset(target)
         }
-        // Flush PTY resize right after applying layout so both Ghostty's Metal
-        // rebuild and the shell's SIGWINCH redraw settle behind `resizeSnapshot`.
         current?.resize.setDeferred(false)
     }
 
@@ -825,23 +838,7 @@ final class TerminalPageController: UIViewController {
     }
 
     private func applyKeyboardBottomInset(_ inset: CGFloat) {
-        guard abs(inset - keyboardExtraBottomInset) >= 0.5 else { return }
-        // Freeze the current GPU-composited terminal image over `terminalView`
-        // while Ghostty's Metal layer rebuilds its swapchain for the new size.
-        if resizeSnapshot == nil,
-           let tv = terminalView,
-           tv.window != nil,
-           tv.bounds.width > 0,
-           tv.bounds.height > 0,
-           let snap = tv.snapshotView(afterScreenUpdates: false)
-        {
-            snap.backgroundColor = appearance.background
-            snap.isUserInteractionEnabled = false
-            snap.frame = tv.frame
-            terminalHolder.addSubview(snap)
-            resizeSnapshot = snap
-        }
-
+        guard abs(inset - keyboardExtraBottomInset) >= 1.5 else { return }
         keyboardExtraBottomInset = inset
         UIView.performWithoutAnimation {
             CATransaction.begin()
@@ -850,19 +847,5 @@ final class TerminalPageController: UIViewController {
             view.layoutIfNeeded()
             CATransaction.commit()
         }
-
-        resizeSnapshotTask?.cancel()
-        resizeSnapshotTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 200_000_000)
-            guard !Task.isCancelled else { return }
-            self?.clearResizeSnapshot()
-        }
-    }
-
-    private func clearResizeSnapshot() {
-        resizeSnapshotTask?.cancel()
-        resizeSnapshotTask = nil
-        resizeSnapshot?.removeFromSuperview()
-        resizeSnapshot = nil
     }
 }

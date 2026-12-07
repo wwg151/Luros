@@ -36,11 +36,15 @@ the host sends `native.exec` / `native.requestGrant` requests down it and the
 app answers with response frames; the app pushes `native.event` frames up it
 for executor callbacks (`subscribe` and `hook`). Outbound app frames (`reply`
 and `native.event`) are write-serialized, and event pushes run off the main
-actor on a dedicated serial queue so UIKit hooks never block on socket I/O. In
-the in-process fallback the same contract dispatches directly between
-`PluginNativeExecutor` and `PluginRuntimeEngine` on the main actor. Ops time
-out (10 s) and are rate-limited (60 ops/s/plugin) and object-capped (256 live
-owned handles/plugin; weak queried handles do not consume the owned quota).
+actor on a dedicated serial queue so UIKit hooks never block on socket I/O.
+When a new app process connects via `registerAppExecutor`, the host
+automatically re-activates enabled plugins whose `"native"` grant is active so
+hooks, observers, and injected layers attach to the fresh UIKit process without
+a manual reload. In the in-process fallback the same contract dispatches
+directly between `PluginNativeExecutor` and `PluginRuntimeEngine` on the main
+actor. Ops time out (10 s) and are rate-limited (60 ops/s/plugin) and
+object-capped (256 live owned handles/plugin; weak queried handles do not
+consume the owned quota).
 
 ## API (all return Promises)
 

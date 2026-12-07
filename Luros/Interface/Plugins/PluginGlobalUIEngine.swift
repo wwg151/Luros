@@ -118,6 +118,15 @@ final class PluginGlobalUIEngine {
         }
     }
 
+    func handleViewWillAppear(_ controller: UIViewController) {
+        guard Self.isAppScreen(controller) else { return }
+        trackedControllers.add(controller)
+        let snapshot = PluginUISlotManager.shared.snapshot
+        let screen = Self.screenName(for: controller)
+        applyNavBarItems(snapshot.navbarItems, screen: screen, to: controller)
+        applyUniversalNavMenus(snapshot.menuMutations, screen: screen, to: controller)
+    }
+
     func handleViewDidAppear(_ controller: UIViewController) {
         guard Self.isAppScreen(controller) else { return }
         trackedControllers.add(controller)
@@ -879,10 +888,23 @@ private extension UIViewController {
     static func installPluginGlobalLifecycleHooks() {
         guard !didInstallPluginGlobalHooks else { return }
         didInstallPluginGlobalHooks = true
-        guard let original = class_getInstanceMethod(UIViewController.self, #selector(UIViewController.viewDidAppear(_:))),
-              let swizzled = class_getInstanceMethod(UIViewController.self, #selector(UIViewController.luros_plugin_viewDidAppear(_:)))
-        else { return }
-        method_exchangeImplementations(original, swizzled)
+        if let originalWill = class_getInstanceMethod(UIViewController.self, #selector(UIViewController.viewWillAppear(_:))),
+           let swizzledWill = class_getInstanceMethod(UIViewController.self, #selector(UIViewController.luros_plugin_viewWillAppear(_:)))
+        {
+            method_exchangeImplementations(originalWill, swizzledWill)
+        }
+        if let originalDid = class_getInstanceMethod(UIViewController.self, #selector(UIViewController.viewDidAppear(_:))),
+           let swizzledDid = class_getInstanceMethod(UIViewController.self, #selector(UIViewController.luros_plugin_viewDidAppear(_:)))
+        {
+            method_exchangeImplementations(originalDid, swizzledDid)
+        }
+    }
+
+    @objc func luros_plugin_viewWillAppear(_ animated: Bool) {
+        luros_plugin_viewWillAppear(animated)
+        MainActor.assumeIsolated {
+            PluginGlobalUIEngine.shared.handleViewWillAppear(self)
+        }
     }
 
     @objc func luros_plugin_viewDidAppear(_ animated: Bool) {

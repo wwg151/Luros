@@ -171,6 +171,45 @@ final class PluginRuntimeEngine: @unchecked Sendable {
         notify_post(PluginPaths.changedNotification)
     }
 
+    /// Re-activates enabled plugins that declare and have been granted the
+    /// `native` capability whenever a fresh app executor attaches (for example
+    /// after an app restart while `Luros --plugin-host` kept running), so
+    /// native hooks, subscriptions, and layers attach automatically.
+    @objc dynamic func reloadNativePlugins() {
+        let state = store.readState()
+        guard state.nativeMasterOn else { return }
+        let installed = store.installedPlugins()
+        let nativeRecords = installed.filter { record in
+            record.enabled
+                && (record.manifest.capabilities?.contains("native") == true)
+                && (state.entry(for: record.manifest.id)?.nativeGranted == true)
+        }
+        guard !nativeRecords.isEmpty else { return }
+
+        var oldContexts: [PluginJSContext] = []
+        var newContexts: [PluginJSContext] = []
+
+        lock.lock()
+        for record in nativeRecords {
+            let id = record.manifest.id
+            if let existing = contexts.removeValue(forKey: id) {
+                oldContexts.append(existing)
+            }
+            let fresh = makeContext(for: record)
+            contexts[id] = fresh
+            newContexts.append(fresh)
+        }
+        started = true
+        lock.unlock()
+
+        for old in oldContexts { old.deactivate() }
+        for fresh in newContexts { fresh.activate() }
+
+        publishPetBridgeSnapshot()
+        publishUISlotsSnapshot()
+        notify_post(PluginPaths.changedNotification)
+    }
+
     func reload(pluginID: String) throws -> PluginSummary {
         guard let record = store.pluginRecord(id: pluginID) else {
             throw PluginStoreError.pluginNotFound(pluginID)

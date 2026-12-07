@@ -57,10 +57,24 @@ final class TerminalSession {
         case catchUpTimedOut
     }
 
-    /// How many unparsed bytes may queue before the feeder waits for the
-    /// parser. `receive` only enqueues, and with a surface attached the queue
-    /// has no bound of its own.
+    /// How many unparsed bytes may queue during initial replay before the
+    /// feeder waits for the parser.
     static let backlogHighWater = 256 * 1024
+    /// Maximum tail bytes hydrated immediately when opening or reattaching to
+    /// a session with large history (~1,500–2,000 lines), avoiding multi-second
+    /// main-thread stalls and huge scrollback reflows.
+    static let initialReplayByteBudget = 96 * 1024
+    /// Chunk size for coalesced initial replay hydration.
+    static let replayChunkBytes = 32 * 1024
+    /// Per-frame live streaming slice when output bursts heavily; interactive
+    /// bursts at or below this threshold feed immediately with zero delay.
+    static let liveChunkBytes = 16 * 1024
+    /// Unparsed parser queue cap during live streaming so scrolling, selection,
+    /// and keyboard input stay responsive at 60/120 Hz under heavy output.
+    static let liveBacklogHighWater = 64 * 1024
+    /// Frame-pacing interval (~half a 60 Hz frame) between consecutive 16 KiB
+    /// live slices during heavy output bursts.
+    static let liveBurstPaceNanoseconds: UInt64 = 8_000_000
 
     let id: UUID
     let identity: TerminalIdentity
@@ -113,6 +127,10 @@ final class TerminalSession {
     /// after the whole batch's numbering has been settled — a truncation in the
     /// middle of a batch means the bytes after it never belong to this surface.
     private var pendingFeeds: [Data] = []
+    /// Non-nil while draining initial replay pages: retains only the newest
+    /// `initialReplayByteBudget` bytes so the surface hydrates lazily from the
+    /// recent tail rather than parsing megabytes of stale scrollback.
+    private var activeReplayBuffer: ReplayTailBuffer?
     /// Whether this attachment's surface has been seen attached: ghostty
     /// buffers output before then, and drops the oldest past 1 MiB. The latch
     /// records it only for the generation that saw it.
@@ -371,6 +389,10 @@ final class TerminalSession {
         // shell that keeps writing can still reach.
         attachment.replayEnding(at: batch.snapshotLastSeq?.rawValue)
         refreshPhase()
+
+        activeReplayBuffer = ReplayTailBuffer(maxBytes: Self.initialReplayByteBudget)
+        defer { activeReplayBuffer = nil }
+
         let first = try await ingest(batch, token: token)
         guard token == attachToken else { return }
         handle(first, batch: batch, token: token)
@@ -388,6 +410,18 @@ final class TerminalSession {
         if isFinished || attachment.phase == .reconnecting {
             return
         }
+        if !attachment.wantsSurface {
+            releaseSurface()
+            return
+        }
+        if let tailBuffer = activeReplayBuffer {
+            activeReplayBuffer = nil
+            let tailData = tailBuffer.coalesced()
+            if !tailData.isEmpty {
+                try await feedReplayTail(tailData, token: token)
+            }
+        }
+        guard token == attachToken else { return }
         if !attachment.wantsSurface {
             releaseSurface()
             return
@@ -475,6 +509,9 @@ final class TerminalSession {
                 afterSeq: EventSeq(attachment.cursor)
             )
             guard token == attachToken else { return }
+            let previousPhase = phase
+            let previousTitle = title
+            let previousFinished = isFinished
             attachment.recovered()
             let outcome = try await ingest(batch, token: token)
             guard token == attachToken else { return }
@@ -483,9 +520,9 @@ final class TerminalSession {
                 return
             }
             if let emulator {
-                try await relieveBacklog(emulator, token: token)
+                try await relieveBacklog(emulator, token: token, highWater: Self.liveBacklogHighWater)
             }
-            if !batch.events.isEmpty {
+            if phase != previousPhase || title != previousTitle || isFinished != previousFinished {
                 onChange?()
             }
         }
@@ -513,8 +550,10 @@ final class TerminalSession {
     /// rebuild that replaced this attachment, must not have old bytes fed or an
     /// old task's end acted on.
     private func ingest(_ batch: TaskEventBatch, token: Int) async throws -> TerminalAttachment.BatchOutcome {
-        let events = batch.events
-        let items = batchItems(events)
+        let decoded = await decodeBatch(batch.events)
+        guard token == attachToken, !Task.isCancelled else { return .superseded }
+        let items = decoded.items
+        let actionsByEvent = decoded.actions
         let slices = (items.count + Self.eventsPerSlice - 1) / Self.eventsPerSlice
         return try await TerminalIngestLoop.run(
             slices: slices,
@@ -528,7 +567,7 @@ final class TerminalSession {
                     items: chunk,
                     isCurrent: { token == attachToken },
                     applyAtIndex: { offset in
-                        self.apply(events[start + offset], token: token)
+                        self.apply(actionsByEvent[start + offset], token: token)
                     }
                 )
                 if outcome != .completed {
@@ -540,26 +579,66 @@ final class TerminalSession {
                 try await self.feedPending(token: token)
             },
             breathe: {
-                if let emulator = self.emulator {
-                    try await self.relieveBacklog(emulator, token: token)
+                if self.activeReplayBuffer == nil, let emulator = self.emulator {
+                    try await self.relieveBacklog(emulator, token: token, highWater: Self.liveBacklogHighWater)
                 }
-                // A first batch of a busy shell should not hold the main thread
-                // for the whole of it.
+                // Yield between slices so UIKit keeps processing scroll, touch,
+                // and keyboard events even under heavy shell output.
                 await Task.yield()
             }
         )
     }
 
-    /// Feeds the bytes the slice decoded, one `TerminalFeedPlan` piece at a
-    /// time, waiting for the surface first and for room in its queue before
-    /// each.
+    /// Feeds the bytes the slice decoded. During initial replay, appends into
+    /// the bounded tail buffer; during live streaming, coalesces and paces
+    /// bursts above `liveChunkBytes` so the UI stays smooth.
     private func feedPending(token: Int) async throws {
         let feeds = pendingFeeds
-        pendingFeeds.removeAll()
-        for data in feeds {
-            for range in TerminalFeedPlan.chunks(of: data) {
-                guard token == attachToken, !Task.isCancelled else { throw CancellationError() }
-                try await feed(data.subdata(in: range), token: token)
+        pendingFeeds.removeAll(keepingCapacity: true)
+        guard !feeds.isEmpty else { return }
+
+        if activeReplayBuffer != nil {
+            for data in feeds {
+                activeReplayBuffer?.append(data)
+            }
+            return
+        }
+
+        let combined: Data
+        if feeds.count == 1 {
+            combined = feeds[0]
+        } else {
+            let total = feeds.reduce(0) { $0 + $1.count }
+            var merged = Data(capacity: total)
+            for data in feeds {
+                merged.append(data)
+            }
+            combined = merged
+        }
+        guard !combined.isEmpty else { return }
+
+        if combined.count <= Self.liveChunkBytes {
+            try await feed(combined, token: token, highWater: Self.liveBacklogHighWater)
+            return
+        }
+
+        let ranges = TerminalFeedPlan.chunks(of: combined, size: Self.liveChunkBytes)
+        for (index, range) in ranges.enumerated() {
+            guard token == attachToken, !Task.isCancelled else { throw CancellationError() }
+            try await feed(combined.subdata(in: range), token: token, highWater: Self.liveBacklogHighWater)
+            if index + 1 < ranges.count {
+                try await Task.sleep(nanoseconds: Self.liveBurstPaceNanoseconds)
+            }
+        }
+    }
+
+    private func feedReplayTail(_ tail: Data, token: Int) async throws {
+        let ranges = TerminalFeedPlan.chunks(of: tail, size: Self.replayChunkBytes)
+        for (index, range) in ranges.enumerated() {
+            guard token == attachToken, !Task.isCancelled else { throw CancellationError() }
+            try await feed(tail.subdata(in: range), token: token, highWater: Self.backlogHighWater)
+            if index + 1 < ranges.count {
+                await Task.yield()
             }
         }
     }
@@ -567,7 +646,7 @@ final class TerminalSession {
     /// One chunk into the emulator, once the surface exists and its queue has
     /// room: ghostty buffers before the surface attaches (dropping the oldest
     /// past 1 MiB), and with a surface the queue has no bound of its own.
-    private func feed(_ chunk: Data, token: Int) async throws {
+    private func feed(_ chunk: Data, token: Int, highWater: Int = TerminalSession.backlogHighWater) async throws {
         guard token == attachToken, let emulator else { return }
         if !surfaceLatch.ready {
             try await waitForSurface(emulator, token: token)
@@ -581,12 +660,12 @@ final class TerminalSession {
             }
         }
         var waited = 0
-        while emulator.pendingOutputByteCount + chunk.count > Self.backlogHighWater {
+        while emulator.pendingOutputByteCount + chunk.count > highWater {
             guard token == attachToken, !Task.isCancelled else { throw CancellationError() }
             if waited >= 500 {
                 throw TerminalReplayError.backlogStuck
             }
-            try await Task.sleep(nanoseconds: 20_000_000)
+            try await Task.sleep(nanoseconds: 16_000_000)
             waited += 1
         }
         guard token == attachToken else { throw CancellationError() }
@@ -642,37 +721,27 @@ final class TerminalSession {
         retainedSurface = nil
         emulator = nil
         pendingFeeds.removeAll()
+        activeReplayBuffer = nil
         input.setAccepting(false)
         refreshPhase()
         onTruncation?()
     }
 
-    private func batchItems(_ events: [TaskEvent]) -> [TerminalAttachment.BatchItem] {
-        events.map { event in
-            guard event.kind == "outputTruncated" else {
-                return TerminalAttachment.BatchItem(seq: event.seq.rawValue)
-            }
-            var throughSeq: UInt64?
-            if case let .outputTruncated(value)? = TerminalWireEvent.actions(
-                kind: event.kind,
-                payload: event.payload
-            ).first {
-                throughSeq = value
-            }
-            return TerminalAttachment.BatchItem(
-                seq: event.seq.rawValue,
-                truncation: true,
-                throughSeq: throughSeq
-            )
+    private func decodeBatch(_ events: [TaskEvent]) async -> DecodedTerminalBatch {
+        if events.count <= 4 {
+            return TerminalBatchDecoder.decode(events)
         }
+        return await Task.detached(priority: .userInitiated) {
+            TerminalBatchDecoder.decode(events)
+        }.value
     }
 
-    /// One event's actions. It feeds the emulator and records what the page
-    /// draws; it never touches the attachment, which `runBatch` is modifying
-    /// while this runs, and never ends the session directly — a terminal state
-    /// is acted on once the batch call has returned.
-    private func apply(_ event: TaskEvent, token: Int) {
-        for action in TerminalWireEvent.actions(kind: event.kind, payload: event.payload) {
+    /// One event's pre-decoded actions. It queues bytes for the emulator and
+    /// records what the page draws; it never touches the attachment, which
+    /// `runBatch` is modifying while this runs, and never ends the session
+    /// directly — a terminal state is acted on once the batch call has returned.
+    private func apply(_ actions: [TerminalWireAction], token: Int) {
+        for action in actions {
             switch action {
             case let .started(directory, shell):
                 if let directory {
@@ -717,14 +786,18 @@ final class TerminalSession {
 
     /// Lets the parser catch up before more bytes are queued: `receive` only
     /// enqueues, and a queue with no bound is memory the app does not get back.
-    private func relieveBacklog(_ emulator: InMemoryTerminalSession, token: Int) async throws {
+    private func relieveBacklog(
+        _ emulator: InMemoryTerminalSession,
+        token: Int,
+        highWater: Int = TerminalSession.backlogHighWater
+    ) async throws {
         var waited = 0
-        while emulator.pendingOutputByteCount > Self.backlogHighWater {
+        while emulator.pendingOutputByteCount > highWater {
             guard token == attachToken, !Task.isCancelled else { throw CancellationError() }
             if waited >= 500 {
                 throw TerminalReplayError.backlogStuck
             }
-            try await Task.sleep(nanoseconds: 20_000_000)
+            try await Task.sleep(nanoseconds: 16_000_000)
             waited += 1
         }
     }
@@ -811,6 +884,8 @@ final class TerminalSession {
     private func releaseSurface() {
         retainedSurface = nil
         emulator = nil
+        pendingFeeds.removeAll()
+        activeReplayBuffer = nil
         input.setAccepting(false)
         input.endReplay()
         input.attach(nil)
@@ -896,5 +971,82 @@ final class TerminalSession {
         let folder = name.isEmpty ? fallback : name
         guard let shell, !shell.isEmpty else { return folder }
         return folder + " · " + (shell as NSString).lastPathComponent
+    }
+}
+
+private struct DecodedTerminalBatch: Sendable {
+    var items: [TerminalAttachment.BatchItem]
+    var actions: [[TerminalWireAction]]
+}
+
+private enum TerminalBatchDecoder {
+    static func decode(_ events: [TaskEvent]) -> DecodedTerminalBatch {
+        var items: [TerminalAttachment.BatchItem] = []
+        var allActions: [[TerminalWireAction]] = []
+        items.reserveCapacity(events.count)
+        allActions.reserveCapacity(events.count)
+        for event in events {
+            let parsed = TerminalWireEvent.actions(kind: event.kind, payload: event.payload)
+            allActions.append(parsed)
+            if event.kind == "outputTruncated" {
+                var throughSeq: UInt64?
+                if case let .outputTruncated(value)? = parsed.first {
+                    throughSeq = value
+                }
+                items.append(TerminalAttachment.BatchItem(
+                    seq: event.seq.rawValue,
+                    truncation: true,
+                    throughSeq: throughSeq
+                ))
+            } else {
+                items.append(TerminalAttachment.BatchItem(seq: event.seq.rawValue))
+            }
+        }
+        return DecodedTerminalBatch(items: items, actions: allActions)
+    }
+}
+
+/// Bounded rolling tail buffer used during initial replay so reopening a
+/// session with megabytes of history hydrates only the newest lines without
+/// blocking the UI or bloating scrollback reflows.
+private struct ReplayTailBuffer {
+    let maxBytes: Int
+    private(set) var chunks: [Data] = []
+    private(set) var totalBytes = 0
+    private(set) var droppedOlder = false
+
+    mutating func append(_ data: Data) {
+        guard !data.isEmpty else { return }
+        chunks.append(data)
+        totalBytes += data.count
+        while totalBytes > maxBytes, chunks.count > 1 {
+            let removed = chunks.removeFirst()
+            totalBytes -= removed.count
+            droppedOlder = true
+        }
+        if totalBytes > maxBytes, let only = chunks.first {
+            let cutIndex = only.index(only.endIndex, offsetBy: -maxBytes)
+            let alignedStart: Data.Index
+            if let nl = only[cutIndex...].firstIndex(of: 0x0A) {
+                alignedStart = only.index(after: nl)
+            } else {
+                alignedStart = cutIndex
+            }
+            let tail = alignedStart < only.endIndex ? Data(only[alignedStart...]) : Data()
+            chunks = tail.isEmpty ? [] : [tail]
+            totalBytes = tail.count
+            droppedOlder = true
+        }
+    }
+
+    func coalesced() -> Data {
+        guard !chunks.isEmpty else { return Data() }
+        let prefix = droppedOlder ? Data("\u{1B}[0m".utf8) : Data()
+        var combined = Data(capacity: prefix.count + totalBytes)
+        combined.append(prefix)
+        for chunk in chunks {
+            combined.append(chunk)
+        }
+        return combined
     }
 }

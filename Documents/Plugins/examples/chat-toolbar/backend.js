@@ -83,7 +83,7 @@ var state = {
     activeSubID: null,
     registeredNavIDs: [],
     styleTimer: null,
-    followUpTimer: null,
+    settleTimers: [],
     syncing: false,
     syncPending: false,
     overflowBackdropHandle: null,
@@ -236,43 +236,97 @@ async function applyStackSpacingFromButtonView(btnViewHandle, spacing) {
     return null;
 }
 
-function scheduleGeometryFollowUp(imageViewHandles, stackHandle, scale, spacing) {
-    if (state.followUpTimer) {
-        clearTimeout(state.followUpTimer);
-        state.followUpTimer = null;
+function clearSettleTimers() {
+    for (var i = 0; i < state.settleTimers.length; i++) {
+        clearTimeout(state.settleTimers[i]);
     }
-    if (!imageViewHandles.length && !stackHandle) return;
-    state.followUpTimer = setTimeout(function() {
-        state.followUpTimer = null;
-        if (!state.granted) return;
-        (async function() {
-            for (var i = 0; i < imageViewHandles.length; i++) {
-                try {
-                    await ctx.native.set(imageViewHandles[i], 'transform', { scale: scale }, 'transform');
-                } catch (e) {}
-            }
-            if (stackHandle) {
-                try {
-                    await ctx.native.set(stackHandle, 'spacing', Number(spacing));
-                } catch (e) {}
-            }
-        })();
-    }, 150);
+    state.settleTimers = [];
 }
 
-async function applyCustomBarStyles() {
-    if (!state.granted) return;
-    if (state.syncing) {
-        state.syncPending = true;
-        return;
-    }
-    state.syncing = true;
+async function applyGeometryOnly() {
+    if (!state.granted || state.syncing) return;
     try {
         var cfg = loadConfig();
         var chat = await findController('ChatController');
         if (!chat) return;
         var handles = await getRightBarItemHandles(chat);
         if (!handles.length) return;
+
+        var hasOverflow = cfg.items.length > cfg.maxVisible;
+        var directLimit = hasOverflow ? Math.min(cfg.maxVisible, 2) : Math.min(cfg.maxVisible, 3);
+        var visible = cfg.items.slice(0, directLimit);
+        var validLabels = {};
+        if (cfg.items.length > directLimit) validLabels['更多快捷入口'] = true;
+        for (var j = 0; j < visible.length; j++) {
+            validLabels[visible[j].title || '快捷入口'] = true;
+        }
+
+        var scale = Math.max(0.65, Math.min(1.8, Number(cfg.iconSize || 17) / 17.0));
+        var stackDone = false;
+
+        for (var i = 0; i < handles.length; i++) {
+            var h = handles[i];
+            var labelRes = await ctx.native.invoke({ handle: h, selector: 'accessibilityLabel' });
+            var label = labelRes && typeof labelRes.result === 'string' ? labelRes.result : '';
+            if (!validLabels[label]) continue;
+            try {
+                var cv = await ctx.native.invoke({ handle: h, selector: 'customView' });
+                if (cv && cv.handle) continue;
+            } catch (e) {}
+            try {
+                var viewRes = await ctx.native.invoke({ handle: h, selector: 'view' });
+                if (viewRes && viewRes.handle) {
+                    var imgs = await ctx.native.query({ className: 'UIImageView' }, { handle: viewRes.handle, limit: 4 });
+                    var ivs = (imgs && Array.isArray(imgs.views)) ? imgs.views : [];
+                    for (var m = 0; m < ivs.length; m++) {
+                        await ctx.native.set(ivs[m].handle, 'transform', { scale: scale }, 'transform');
+                    }
+                    if (!stackDone) {
+                        var stack = await applyStackSpacingFromButtonView(viewRes.handle, cfg.iconSpacing);
+                        if (stack) stackDone = true;
+                    }
+                }
+            } catch (e) {}
+        }
+    } catch (e) {}
+}
+
+function scheduleLegacySettlePasses() {
+    clearSettleTimers();
+    // Re-read live barItem.view after UIKit post-setImage layout and after
+    // RootInterfaceController finishes async chat restore + syncBarItems.
+    var delays = [160, 850, 1700];
+    for (var i = 0; i < delays.length; i++) {
+        (function(ms) {
+            var t = setTimeout(function() {
+                applyGeometryOnly();
+            }, ms);
+            state.settleTimers.push(t);
+        })(delays[i]);
+    }
+}
+
+async function applyCustomBarStyles(retryCount) {
+    if (!state.granted) return;
+    if (state.syncing) {
+        state.syncPending = true;
+        return;
+    }
+    var attempt = Number(retryCount || 0);
+    var shouldRetry = false;
+    state.syncing = true;
+    try {
+        var cfg = loadConfig();
+        var chat = await findController('ChatController');
+        if (!chat) {
+            shouldRetry = attempt < 3;
+            return;
+        }
+        var handles = await getRightBarItemHandles(chat);
+        if (!handles.length) {
+            shouldRetry = attempt < 3;
+            return;
+        }
 
         var hasOverflow = cfg.items.length > cfg.maxVisible;
         var directLimit = hasOverflow ? Math.min(cfg.maxVisible, 2) : Math.min(cfg.maxVisible, 3);
@@ -290,6 +344,7 @@ async function applyCustomBarStyles() {
         var scale = Math.max(0.65, Math.min(1.8, Number(cfg.iconSize || 17) / 17.0));
         var stackHandle = null;
         var imageViewHandles = [];
+        var matchedLegacyCount = 0;
 
         for (var i = 0; i < handles.length; i++) {
             var h = handles[i];
@@ -315,6 +370,8 @@ async function applyCustomBarStyles() {
                 var cv = await ctx.native.invoke({ handle: h, selector: 'customView' });
                 if (cv && cv.handle) continue;
             } catch (e) {}
+
+            matchedLegacyCount++;
 
             // 1) Set arbitrary SF Symbol (e.g. `arrow.triangle.branch`) on both
             //    UIBarButtonItem and its primaryAction.
@@ -355,27 +412,39 @@ async function applyCustomBarStyles() {
             } catch (e) {}
         }
 
-        // Follow-up geometry pass after UIKit finishes its post-setImage layout.
-        scheduleGeometryFollowUp(imageViewHandles, stackHandle, scale, cfg.iconSpacing);
+        if (matchedLegacyCount > 0 && (imageViewHandles.length === 0 || !stackHandle) && attempt < 3) {
+            shouldRetry = true;
+        } else if (matchedLegacyCount > 0) {
+            // Follow-up geometry passes after UIKit layout and async launch restore settle.
+            scheduleLegacySettlePasses();
+        }
     } catch (e) {
-        ctx.log.warn('chat-toolbar style sync: ' + (e && e.message ? e.message : String(e)));
+        if (attempt < 3) {
+            shouldRetry = true;
+        } else {
+            ctx.log.warn('chat-toolbar style sync: ' + (e && e.message ? e.message : String(e)));
+        }
     } finally {
         state.syncing = false;
         if (state.syncPending) {
             state.syncPending = false;
-            scheduleBarStyleSync(80);
+            scheduleBarStyleSync(80, 0);
+        } else if (shouldRetry) {
+            var delays = [250, 500, 900];
+            scheduleBarStyleSync(delays[attempt] || 900, attempt + 1);
         }
     }
 }
 
-function scheduleBarStyleSync(delayMs) {
+function scheduleBarStyleSync(delayMs, retryCount) {
     if (state.styleTimer) {
         clearTimeout(state.styleTimer);
         state.styleTimer = null;
     }
+    var nextRetry = Number(retryCount || 0);
     state.styleTimer = setTimeout(function() {
         state.styleTimer = null;
-        applyCustomBarStyles();
+        applyCustomBarStyles(nextRetry);
     }, delayMs || 140);
 }
 
@@ -811,10 +880,7 @@ module.exports = {
             clearTimeout(state.styleTimer);
             state.styleTimer = null;
         }
-        if (state.followUpTimer) {
-            clearTimeout(state.followUpTimer);
-            state.followUpTimer = null;
-        }
+        clearSettleTimers();
         if (ctx) {
             if (state.hookID) {
                 try { ctx.native.unhook(state.hookID); } catch (e) {}

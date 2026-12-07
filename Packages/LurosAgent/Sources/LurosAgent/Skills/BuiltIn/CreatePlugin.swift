@@ -115,7 +115,7 @@ extension BuiltInSkills {
         - **Never block touches with decorative overlays**: attach `CALayer`/`CAShapeLayer` to a view's layer, or create host `UIView`s with `{ class: "UIView", interactive: false }`.
         - **Respect weak vs owned handles**: `invoke`/`query`/`controllers` return weak handles (ephemeral autoreleased return values may deallocate between RPC calls). Always call `remove(oldRoot, true)` on subtree rebuilds and `release(handle)` after pushing/presenting a temporary `create()` controller.
         - **Debounce & guard hooks**: debounce layout/KVO/navigation hooks and guard against re-entrancy so bursts stay well below 60 ops/s.
-        - **Explicit cleanup**: call `unhook(id)` and `unsubscribe(id)` in `deactivate()`.
+        - **Explicit cleanup**: call `unhook(id)` and `unsubscribe(id)` in `deactivate()`. Granted `"native"` plugins are automatically re-activated when a fresh app process connects to `Luros --plugin-host`.
 
         ## 5. Tools, Hooks, Pet HUD & Host Services
 

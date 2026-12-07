@@ -30,11 +30,26 @@ final class LurosTerminalView: TerminalView {
         "contentsScale": NSNull(),
         "contents": NSNull(),
         "contentsGravity": NSNull(),
+        "backgroundColor": NSNull(),
     ]
+
+    private var surfaceBackgroundColor: UIColor = TerminalAppearance.shared.background
+
+    @objc dynamic func applySurfaceBackground(_ color: UIColor) {
+        surfaceBackgroundColor = color
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        isOpaque = true
+        backgroundColor = color
+        layer.actions = Self.disabledLayerActions
+        layer.backgroundColor = color.cgColor
+        disableSublayerAnimations()
+    }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        disableSublayerAnimations()
+        applySurfaceBackground(surfaceBackgroundColor)
     }
 
     override func layoutSubviews() {
@@ -44,18 +59,22 @@ final class LurosTerminalView: TerminalView {
         UIView.performWithoutAnimation {
             super.layoutSubviews()
         }
+        layer.actions = Self.disabledLayerActions
+        layer.backgroundColor = surfaceBackgroundColor.cgColor
         disableSublayerAnimations()
     }
 
     private func disableSublayerAnimations() {
         guard let sublayers = layer.sublayers else { return }
+        let bgCG = surfaceBackgroundColor.cgColor
         for sublayer in sublayers where !(sublayer.delegate is UIView) {
             sublayer.actions = Self.disabledLayerActions
-            // Keep the previous IOSurface 1:1 top-left anchored while Ghostty
-            // asynchronously renders the resized surface, preventing the 1–2
-            // frame vertical stretch/squish flash on keyboard height changes.
+            // Keep the previous IOSurface 1:1 top-left anchored with matching
+            // opaque background while Ghostty renders the resized drawable.
             sublayer.contentsGravity = .topLeft
             sublayer.masksToBounds = true
+            sublayer.isOpaque = true
+            sublayer.backgroundColor = bgCG
             sublayer.removeAllAnimations()
         }
     }
