@@ -97,7 +97,7 @@ func qqBotChecks() throws {
 }
 
 func qqPushChecks() async throws {
-    let markdown = "**标题**\n[详情](https://example.com) [🔗帮助](https://example.com/help)"
+    let markdown = "**标题**\n[详情](https://example.com) [帮助](https://example.com/help)"
     check(QQChannel.pushMarkdown(title: "任务通知", text: "摘要", content: markdown) == "任务通知\n" + markdown,
           "QQ notifications prefer the full Markdown over the short fallback")
     check(QQChannel.pushMarkdown(title: "", text: markdown, content: " ") == markdown,
@@ -116,9 +116,17 @@ func qqPushChecks() async throws {
           "the proactive notification uses only the Markdown body")
     check(proactive?["msg_id"] == nil && proactive?["msg_seq"] == nil,
           "the proactive notification does not need an incoming message")
-    check((proactive?["markdown"] as? [String: String])?["content"] ==
-          "**标题**\n[🔗详情](https://example.com) [🔗帮助](https://example.com/help)",
-          "QQ link syntax preserves bold text and does not add a second link marker")
+    check((proactive?["markdown"] as? [String: String])?["content"] == markdown,
+          "QQ Markdown is sent as written, with no link marker added")
+
+    requests = []
+    let marked = "**标题**\n[🔗帮助](https://example.com/help)"
+    _ = try await QQBotTransport.sendPush("摘要", markdown: marked, replyTo: nil) { payload in
+        requests.append(payload)
+        return nil
+    }
+    check((requests.first?["markdown"] as? [String: String])?["content"] == marked,
+          "a link marker the sender wrote itself is kept as written")
 
     requests = []
     let refused = QQBotTransport.APIError(status: 200, code: 123, message: "Markdown 不可用")

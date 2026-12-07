@@ -214,10 +214,7 @@ struct QQBotTransport: Sendable {
         try Task.checkCancellation()
         if let markdown, !markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             payload["msg_type"] = 2
-            payload["markdown"] = ["content": markdown.replacingOccurrences(
-                of: #"(?<![!\\])\[(?!🔗)([^\[\]\r\n]+)\](\(https?://[^\s]+?\))"#,
-                with: "[🔗$1]$2", options: .regularExpression
-            )]
+            payload["markdown"] = ["content": markdown]
             do {
                 return try await post(payload)
             } catch let error as APIError where error.isRejection {
