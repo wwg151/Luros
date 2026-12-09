@@ -14,6 +14,7 @@ final class ChatTraceSteps: UIView {
     /// A line inside was folded or unfolded: the row holding this has to
     /// measure itself again.
     @objc dynamic var onExpansionChange: (() -> Void)?
+    @objc dynamic var onThoughtScrollChange: ((ChatThoughtRow) -> Void)?
 
     private let stack = UIStackView()
     var hasSteps: Bool { !order.isEmpty }
@@ -106,6 +107,7 @@ final class ChatTraceSteps: UIView {
         if case .thinking = step.role {
             let row = ChatThoughtRow(step: step)
             row.onToggle = { [weak self] in self?.onExpansionChange?() }
+            row.onScrollFollowingChanged = { [weak self] thought in self?.onThoughtScrollChange?(thought) }
             return row
         }
         let row = ChatToolCallRow(step: step)
@@ -246,6 +248,7 @@ final class ChatTraceSteps: UIView {
 final class ChatThoughtRow: UIView {
     /// The line was tapped: the text is open now or it is not.
     @objc dynamic var onToggle: (() -> Void)?
+    @objc dynamic var onScrollFollowingChanged: ((ChatThoughtRow) -> Void)?
     let stepID: UUID
 
     private var step: ChatMessage
@@ -271,7 +274,8 @@ final class ChatThoughtRow: UIView {
     /// at the place the reader left.
     private var pendingFollow = false
     private var pendingOffset: CGFloat?
-    private var followScheduled = false
+    @objc dynamic private var followScheduled = false
+    @objc dynamic private var applyingThoughtOffset = false
     /// The translate button's row: shown only for a thought that has finished
     /// and is open, since there is nothing to translate in a line.
     private let translateRow = UIStackView()
@@ -376,6 +380,11 @@ final class ChatThoughtRow: UIView {
         thoughtScroll.showsVerticalScrollIndicator = true
         thoughtScroll.delegate = thoughtScroll
         thoughtScroll.onScrolled = { [weak self] offset in self?.thoughtScrolled(offset) }
+        thoughtScroll.onInteractionEnded = { [weak self] in
+            guard let self else { return }
+            if needsThoughtScrollToLatest { onScrollFollowingChanged?(self) }
+            if pendingFollow || pendingOffset != nil { scheduleFollow() }
+        }
         thoughtLabel.font = Style.bodyFont
         thoughtLabel.adjustsFontForContentSizeCategory = true
         thoughtLabel.textColor = .secondaryLabel
@@ -500,14 +509,14 @@ final class ChatThoughtRow: UIView {
             // A reader who has not scrolled away follows the newest words;
             // one who has keeps the place they were reading. A row rebuilt by
             // the list comes back to that place too.
-            if ChatThoughtScroll.state(for: step.id)?.follows ?? true {
-                pendingFollow = true
-                scheduleFollow()
-            } else if pendingOffset == nil, let saved = ChatThoughtScroll.state(for: step.id) {
-                pendingOffset = saved.offset
-            }
+            let saved = ChatThoughtScroll.state(for: step.id)
+            pendingFollow = saved?.follows ?? true
+            pendingOffset = pendingFollow ? nil : saved?.offset
+            scheduleFollow()
             setNeedsLayout()
         } else {
+            pendingFollow = false
+            pendingOffset = nil
             updateScrollHeightLock()
         }
         shownTranslationRevision = ChatThoughtTranslation.revision(for: step.id)
@@ -649,41 +658,67 @@ final class ChatThoughtRow: UIView {
         super.layoutSubviews()
         guard showsBody else { return }
         updateScrollHeightLock()
-        let highest = max(0, thoughtScroll.contentSize.height - thoughtScroll.bounds.height)
-        if pendingFollow {
-            thoughtScroll.setContentOffset(CGPoint(x: 0, y: highest), animated: false)
-            // A pass at no width measured nothing; the one that counts comes
-            // at the row's real width.
-            if thoughtScroll.bounds.width > 0 { pendingFollow = false }
-        } else if let offset = pendingOffset {
-            thoughtScroll.setContentOffset(CGPoint(x: 0, y: min(max(0, offset), highest)), animated: false)
-            if thoughtScroll.bounds.width > 0 { pendingOffset = nil }
-        }
+        if pendingFollow || pendingOffset != nil { scheduleFollow() }
     }
 
-    /// Once the box has reached its cap, growing text no longer changes the
-    /// row's height, so the row is not laid out again: the bottom is taken on
-    /// the next runloop, after the label has its new height.
-    private func scheduleFollow() {
-        guard !followScheduled else { return }
+    @objc dynamic private var thoughtBottomOffset: CGFloat {
+        max(0, thoughtScroll.contentSize.height - thoughtScroll.bounds.height)
+    }
+
+    @objc dynamic var needsThoughtScrollToLatest: Bool {
+        showsBody && ChatThoughtScroll.state(for: step.id)?.follows == false
+    }
+
+    @objc dynamic func resumeThoughtScrollFollowing() {
+        guard needsThoughtScrollToLatest else { return }
+        ChatThoughtScroll.set(step.id, offset: thoughtBottomOffset, follows: true)
+        pendingOffset = nil
+        pendingFollow = true
+        applyThoughtScrollTarget()
+        scheduleFollow()
+    }
+
+    /// Past the cap, growing text does not change the row height. Apply the
+    /// target only after the label and scroll view have their new sizes.
+    @objc dynamic private func scheduleFollow() {
+        guard window != nil, !followScheduled else { return }
         followScheduled = true
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            self.followScheduled = false
-            guard self.showsBody, self.pendingFollow else { return }
-            self.thoughtScroll.layoutIfNeeded()
-            let highest = max(0, self.thoughtScroll.contentSize.height - self.thoughtScroll.bounds.height)
-            self.thoughtScroll.setContentOffset(CGPoint(x: 0, y: highest), animated: false)
-            if self.thoughtScroll.bounds.width > 0 { self.pendingFollow = false }
+            followScheduled = false
+            guard !thoughtScroll.isDragging, !thoughtScroll.isDecelerating else { return }
+            applyThoughtScrollTarget()
         }
     }
 
-    /// The reader moved the box: they follow the newest words only while
-    /// they are at its bottom, and a scroll up stops the auto-follow.
-    private func thoughtScrolled(_ offset: CGFloat) {
-        guard showsBody else { return }
-        let highest = max(0, thoughtScroll.contentSize.height - thoughtScroll.bounds.height)
-        ChatThoughtScroll.set(step.id, offset: offset, follows: offset >= highest - 4)
+    @objc dynamic private func applyThoughtScrollTarget() {
+        guard window != nil, showsBody, pendingFollow || pendingOffset != nil else { return }
+        applyingThoughtOffset = true
+        defer { applyingThoughtOffset = false }
+        layoutIfNeeded()
+        thoughtScroll.layoutIfNeeded()
+        guard thoughtScroll.bounds.width > 0, thoughtScroll.bounds.height > 0 else { return }
+        let bottom = thoughtBottomOffset
+        let offset = pendingFollow ? bottom : min(max(0, pendingOffset ?? 0), bottom)
+        pendingFollow = false
+        pendingOffset = nil
+        if abs(thoughtScroll.contentOffset.y - offset) > 0.5 {
+            thoughtScroll.setContentOffset(CGPoint(x: 0, y: offset), animated: false)
+        }
+    }
+
+    /// Only a drag or its deceleration can change the saved reading place.
+    /// Layout and automatic offsets must not pause or restart following.
+    @objc dynamic private func thoughtScrolled(_ offset: CGFloat) {
+        guard showsBody, !applyingThoughtOffset,
+              thoughtScroll.isDragging || thoughtScroll.isDecelerating else { return }
+        let bottom = thoughtBottomOffset
+        let follows = offset >= bottom - 4
+        let wasFollowing = ChatThoughtScroll.state(for: step.id)?.follows ?? true
+        ChatThoughtScroll.set(step.id, offset: min(max(0, offset), bottom), follows: follows)
+        pendingFollow = follows
+        pendingOffset = nil
+        if follows != wasFollowing { onScrollFollowingChanged?(self) }
     }
 
     private func updateChevron(animated: Bool) {

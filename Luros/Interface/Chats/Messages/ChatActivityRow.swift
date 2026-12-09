@@ -15,6 +15,7 @@ final class ChatActivityRow: ListRowView {
     /// A step inside was folded or unfolded: the list has to measure the row
     /// again.
     @objc dynamic var onToggle: (() -> Void)?
+    @objc dynamic var onThoughtScrollChange: ((ChatThoughtRow) -> Void)?
     /// The reader asked for the trace's page, where a step is shown whole.
     @objc dynamic var onOpenPage: (() -> Void)?
     private let header = ThinkingStatusLabel()
@@ -63,6 +64,7 @@ final class ChatActivityRow: ListRowView {
         bannerView.isHidden = true
         addSubview(bannerView)
         expansion.onExpansionChange = { [weak self] in self?.onToggle?() }
+        expansion.onThoughtScrollChange = { [weak self] thought in self?.onThoughtScrollChange?(thought) }
         expansion.isHidden = true
         addSubview(expansion)
         let press = UILongPressGestureRecognizer(target: self, action: #selector(openPage(_:)))

@@ -82,6 +82,8 @@ final class ChatController: UIViewController {
     /// away; the tap still reaches what it landed on.
     private let keyboardDismissTap = UITapGestureRecognizer()
     private let latestMessageButton = UIButton(type: .system)
+    @objc dynamic private weak var pausedThought: ChatThoughtRow?
+    @objc dynamic private var latestButtonTargetsThought = false
     /// One tick per message the reader sent, at the list's trailing edge
     /// while it scrolls: dragged, it moves the list between them.
     private let messageRuler = ChatMessageRuler()
@@ -435,7 +437,7 @@ final class ChatController: UIViewController {
         latestMessageButton.isHidden = true
         latestMessageButton.alpha = 0
         latestMessageButton.addAction(UIAction { [weak self] _ in
-            self?.revealLatestMessage()
+            self?.revealLatestFromButton()
         }, for: .touchUpInside)
         let collapsePress = UILongPressGestureRecognizer(
             target: self,
@@ -564,6 +566,7 @@ final class ChatController: UIViewController {
                 .when { $0.role.isActivity }
                 .height { message, context in ChatActivityRow.height(for: message, width: context.width) }
                 .configure { [weak self] row, message, _ in
+                    row.onThoughtScrollChange = { [weak self] thought in self?.thoughtScrollFollowingChanged(thought) }
                     row.show(message)
                     // The steps were folded or unfolded: the row is measured
                     // again, and what is under it moves, without the list
@@ -2329,8 +2332,54 @@ extension ChatController: UIScrollViewDelegate {
         max(0, messageList.maximumContentOffset.y - messageList.contentOffset.y)
     }
 
+    @objc dynamic private var visiblePausedThought: ChatThoughtRow? {
+        guard let thought = pausedThought, thought.needsThoughtScrollToLatest,
+              thought.window != nil else { return nil }
+        var view: UIView? = thought
+        while let ancestor = view, ancestor !== messageList {
+            guard !ancestor.isHidden else { return nil }
+            view = ancestor.superview
+        }
+        guard view === messageList else { return nil }
+        let viewport = messageList.bounds.inset(by: messageList.adjustedContentInset)
+        guard viewport.width > 0, viewport.height > 0 else { return nil }
+        return thought.convert(thought.bounds, to: messageList).intersects(viewport) ? thought : nil
+    }
+
+    @objc dynamic private func thoughtScrollFollowingChanged(_ thought: ChatThoughtRow) {
+        if thought.needsThoughtScrollToLatest {
+            guard thought.isDescendant(of: messageList) else { return }
+            if pausedThought !== thought, thought.window != nil {
+                followedTurn = nil
+                holdsLatestMessage = false
+            }
+            pausedThought = thought
+        } else if pausedThought === thought {
+            pausedThought = nil
+        }
+        updateLatestMessageButton()
+    }
+
+    @objc dynamic private func revealLatestFromButton() {
+        if let thought = visiblePausedThought {
+            thought.resumeThoughtScrollFollowing()
+            pausedThought = nil
+            resumeFollowingAtLatest()
+            updateLatestMessageButton()
+        } else {
+            revealLatestMessage()
+        }
+    }
+
     private func updateLatestMessageButton() {
-        let alpha: CGFloat = followedTurn == nil && distanceFromLatestMessage > 2 ? 1 : 0
+        let hasPausedThought = visiblePausedThought != nil
+        if latestButtonTargetsThought != hasPausedThought {
+            latestButtonTargetsThought = hasPausedThought
+            latestMessageButton.accessibilityLabel = hasPausedThought
+                ? String(localized: "Back to Latest") : String(localized: "Scroll to latest message")
+        }
+        let showsLatest = hasPausedThought || (followedTurn == nil && distanceFromLatestMessage > 2)
+        let alpha: CGFloat = showsLatest ? 1 : 0
         guard latestMessageButton.alpha != alpha else { return }
         if alpha > 0 {
             latestMessageButton.isHidden = false
