@@ -3489,9 +3489,12 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   another cross-fades its text. Approvals appear only in the trace, as a row naming the operation over its decision. The next pending request replaces the section; it collapses
   after the last decision. Test conversations are temporary fixtures created and
   removed by the test driver; no preview-only approval or Stop handlers ship. `updateMessages`
-  follows a turn's output to its end, or for at most a page when it streams
-  faster than 50 tokens a second, and never after a drag; a
-  keyboard or composer height change keeps a reader at the latest message
+  keeps a reader following the live tail above the composer across streaming
+  batches and subsequent row measurements. Dragging away pauses following;
+  returning to the end or tapping the latest-message button resumes it. During
+  output the button explicitly enables following before the next layout, even
+  when the same tap first resumes a visible paused thought. A keyboard or
+  composer height change keeps a reader at the latest message
   there and leaves any other where it was. A reader at the latest message when the page changes width (the
   sidebar opening or closing) is kept there while the rows wrap again and
   are measured, until a drag. A reader anywhere else is put back on the
