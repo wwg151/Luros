@@ -269,7 +269,7 @@ enum Preferences {
     }
 
     static var compressionRetention: Double {
-        get { compressionFraction("chat.compressionRetention", fallback: 0.20, range: compressionRetentionRange) }
+        get { compressionFraction("chat.compressionRetention", fallback: 0.30, range: compressionRetentionRange) }
         set { UserDefaults.standard.set(steppedCompressionFraction(newValue, in: compressionRetentionRange), forKey: "chat.compressionRetention") }
     }
 
