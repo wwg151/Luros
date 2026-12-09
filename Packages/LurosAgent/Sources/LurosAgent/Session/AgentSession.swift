@@ -298,7 +298,11 @@ public actor AgentSession {
             sessionId: configuration.id,
             cwd: root.path,
             maxTurns: configuration.maxTurns,
-            autoCompact: AgentAutoCompactOptions(config: journal.observingCompaction(NativeCompactionFallback.configuration)),
+            autoCompact: Self.automaticCompaction(
+                configuration.modelDefaults,
+                journal: journal,
+                usage: AgentContextCompactor.currentUsage(messages: transcript, model: resolved.model),
+            ),
             authResolver: resolved.authResolver,
         ))
         agent.state.serviceTier = configuration.serviceTier
@@ -416,6 +420,33 @@ public actor AgentSession {
     public func setModelDefaults(_ defaults: AgentModelDefaults?) {
         guard let defaults else { return }
         modelDefaults = defaults
+    }
+
+    private static func automaticCompaction(
+        _ defaults: AgentModelDefaults,
+        journal: SessionJournal,
+        usage: AgentContextUsage,
+    ) -> AgentAutoCompactOptions {
+        // kwwk treats zero as disabled. The app handles that endpoint once
+        // per completed turn to avoid compacting again after every tool call.
+        let threshold = defaults.automaticCompressionThreshold ?? 0.75
+        return AgentAutoCompactOptions(
+            threshold: defaults.automaticCompressionEnabled != false && threshold.isFinite && threshold > 0
+                ? min(threshold, 1) : nil,
+            config: journal.observingCompaction(compactionConfiguration(defaults, usage: usage)),
+        )
+    }
+
+    static func compactionConfiguration(
+        _ defaults: AgentModelDefaults,
+        usage: AgentContextUsage,
+    ) -> AgentContextCompactionConfig {
+        var config = NativeCompactionFallback.configuration
+        if let retention = defaults.compressionRetention, retention.isFinite, usage.tokens > 0 {
+            let fraction = min(max(retention, 0.10), 0.80)
+            config.keepRecentTokens = max(1, Int(Double(usage.tokens) * fraction))
+        }
+        return config
     }
 
     // MARK: - Control
@@ -1270,6 +1301,7 @@ public actor AgentSession {
                     reports: item.reports, told: toldBefore, restartUntold: restartBefore))
                 agent.steer(message)
             } else {
+                agent.autoCompact = Self.automaticCompaction(modelDefaults, journal: journal, usage: contextUsage)
                 aborted = false
                 runFailed = false
                 openingMessageID = item.id
@@ -1475,6 +1507,7 @@ public actor AgentSession {
     private func runCompaction(_ agent: Agent, sessionID: String) async -> AgentContextCompactionOutcome {
         let originalModel = agent.state.model
         let originalAuthResolver = agent.authResolver
+        let compactionConfig = journal.observingCompaction(Self.compactionConfiguration(modelDefaults, usage: contextUsage))
         do {
             if let compression = modelDefaults.compression {
                 let resolved = try await ProviderResolver.resolve(
@@ -1494,7 +1527,7 @@ public actor AgentSession {
                     agent: agent,
                     backgroundManager: agent.autoCompact?.backgroundManager,
                     sessionId: sessionID,
-                    config: agent.autoCompact?.config ?? NativeCompactionFallback.configuration,
+                    config: compactionConfig,
                     // the maintenance window is what keeps a run out
                     ignoreStreaming: true,
                     cancellation: cancellation,

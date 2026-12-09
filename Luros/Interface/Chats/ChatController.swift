@@ -141,10 +141,10 @@ final class ChatController: UIViewController {
     /// not synchronously read and decode the file on the main thread.
     private var todoCache: TodoCache?
 
-    /// The conversations compacting themselves now, and how full each was
-    /// when it last tried, so one fill compacts once.
+    /// At most one app-initiated attempt per turn, even when the recap is
+    /// still above the selected threshold (which can be zero).
     private var autoCompacting: Set<UUID> = []
-    private var autoCompactAttempt: [UUID: Int] = [:]
+    private var autoCompactAttempt: [UUID: UUID] = [:]
     /// The request the composer shows in place of the input, and the
     /// conversation its Stop stops. Each change to either lays the whole
     /// window out on the composer's spring, so the composer is told only of
@@ -713,6 +713,7 @@ final class ChatController: UIViewController {
             composer.beginEditing()
         }
         sayUnsent()
+        refreshRuntime()
         watchRuns()
     }
 
@@ -972,24 +973,23 @@ final class ChatController: UIViewController {
         ConversationNotices.shared.withdraw(session: runtime.records[chat.id]?.sessionID)
     }
 
-    /// Fills the reader's threshold: the conversation compacts itself, as if
-    /// they had asked, rather than waiting to run out of room. Once per
-    /// fill — a compaction that did not bring the figure down is not tried
-    /// again until the conversation grows past where it was.
+    /// At the reader's threshold, try between turns as soon as there is
+    /// history to compact. The worker also checks before model requests.
     private func compactIfFull(
         _ id: UUID,
         usage: ChatContextUsage?,
         isWorking: Bool,
         isCompacting: Bool,
+        turn: UUID?,
     ) {
-        guard let usage, usage.window > 0,
+        guard Preferences.automaticCompression, !isWorking, !isCompacting,
+              let usage, usage.window > 0, usage.tokens > 0,
               usage.fraction >= Preferences.compressionThreshold,
-              !isWorking, !isCompacting,
-              !autoCompacting.contains(id),
-              autoCompactAttempt[id] != usage.tokens,
+              let turn, !autoCompacting.contains(id),
+              autoCompactAttempt[id] != turn,
               runtime.canCompact(id)
         else { return }
-        autoCompactAttempt[id] = usage.tokens
+        autoCompactAttempt[id] = turn
         autoCompacting.insert(id)
         Task { @MainActor in
             _ = try? await runtime.compact(id)
@@ -1116,6 +1116,7 @@ final class ChatController: UIViewController {
                 usage: transcript.contextUsage,
                 isWorking: summary.isWorking,
                 isCompacting: transcript.isCompacting,
+                turn: transcript.messages.last(where: { $0.role == .user && !$0.isQueued })?.turnMessageID,
             )
             quietWatch.wake(at: transcript.quietDeadline) { [weak self] in self?.refreshRuntime() }
             // also when the session stopped, or a turn began, with no event
