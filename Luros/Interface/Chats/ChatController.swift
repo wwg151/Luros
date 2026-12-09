@@ -175,6 +175,20 @@ final class ChatController: UIViewController {
     private var holdsLatestMessage = false
     @objc dynamic private var isHoldingLatestMessage = false
     @objc dynamic private var latestMessageHoldScheduled = false
+    @objc dynamic private var latestMessageDisplayLink: CADisplayLink?
+
+    @MainActor
+    private final class LatestMessageFrameTarget: NSObject {
+        @objc dynamic weak var controller: ChatController?
+
+        @objc dynamic func advanceLatestMessage(_ link: CADisplayLink) {
+            guard let controller else {
+                link.invalidate()
+                return
+            }
+            controller.advanceLatestMessage(link)
+        }
+    }
     /// A process disclosure owns the viewport until its new height settles.
     @objc dynamic private var isResizingProcess = false
     /// Where a reader elsewhere in the conversation was when the page last
@@ -531,6 +545,7 @@ final class ChatController: UIViewController {
     }
 
     private func replaceMessageList() {
+        stopLatestMessageMotion()
         // A fresh list holds nothing: the next projection is new to it whole.
         shownRows = []
         let contentInset = messageList.contentInset
@@ -731,6 +746,7 @@ final class ChatController: UIViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
+        stopLatestMessageMotion()
         ChatPerformance.stop()
         runReconcile?.cancel()
         runReconcile = nil
@@ -2229,6 +2245,7 @@ extension ChatController: ComposerView.Delegate {
 
 extension ChatController: UIScrollViewDelegate {
     func scrollViewWillBeginDragging(_: UIScrollView) {
+        stopLatestMessageMotion()
         holdsLatestMessage = false
         readingPlace = nil
         // The reader owns the list until they return to the latest message.
@@ -2343,18 +2360,64 @@ extension ChatController: UIScrollViewDelegate {
         }
     }
 
+    @objc dynamic private var canHoldLatestMessage: Bool {
+        holdsLatestMessage && !isHoldingLatestMessage && !isResizingProcess
+            && !messageList.hasActiveReaderScroll && !isReadingPanel && visiblePausedThought == nil
+    }
+
     @objc dynamic private func holdLatestMessage() {
-        guard holdsLatestMessage, !isHoldingLatestMessage, !isResizingProcess,
-              !messageList.hasActiveReaderScroll, !isReadingPanel,
-              visiblePausedThought == nil, distanceFromLatestMessage > 0.5 else { return }
+        guard canHoldLatestMessage, distanceFromLatestMessage > 0.5 else { return }
+        let ridesLayoutAnimation = UIView.inheritedAnimationDuration > 0
+        if !ridesLayoutAnimation, !UIAccessibility.isReduceMotionEnabled,
+           !needsInitialScroll, !isSwitchingChat, messageList.window != nil,
+           latestMessageDisplayLink != nil || (followedTurn != nil && chat?.isWorking == true)
+        {
+            guard latestMessageDisplayLink == nil else { return }
+            let target = LatestMessageFrameTarget()
+            target.controller = self
+            let link = CADisplayLink(target: target, selector: #selector(LatestMessageFrameTarget.advanceLatestMessage(_:)))
+            latestMessageDisplayLink = link
+            link.add(to: .main, forMode: .common)
+            return
+        }
+        stopLatestMessageMotion()
         isHoldingLatestMessage = true
         defer { isHoldingLatestMessage = false }
-        if UIView.inheritedAnimationDuration > 0 {
-            // inside the sidebar's animation, which ListView leaves to the
-            // host when the offset is set directly
+        if ridesLayoutAnimation {
+            // Ride the sidebar's animation rather than starting a second one.
             messageList.contentOffset = messageList.maximumContentOffset
         } else {
             messageList.scrollToBottom(animated: false)
+        }
+    }
+
+    @objc dynamic private func stopLatestMessageMotion() {
+        latestMessageDisplayLink?.invalidate()
+        latestMessageDisplayLink = nil
+    }
+
+    @objc dynamic private func advanceLatestMessage(_ link: CADisplayLink) {
+        guard latestMessageDisplayLink === link else {
+            link.invalidate()
+            return
+        }
+        guard canHoldLatestMessage, messageList.window != nil, distanceFromLatestMessage > 0.5 else {
+            stopLatestMessageMotion()
+            return
+        }
+        // Each frame sees the newest end. Cap the lag on a large batch so
+        // the newest text doesn't spend the animation behind the composer.
+        let offset = messageList.contentOffset
+        let remaining = messageList.maximumContentOffset.y - offset.y
+        let frame = min(max(link.targetTimestamp - link.timestamp, 1.0 / 120), 1.0 / 30)
+        let eased = remaining * CGFloat(1 - exp(-frame / 0.040))
+        let step = UIAccessibility.isReduceMotionEnabled || remaining <= 1 ? remaining
+            : max(0.5, eased, remaining - 24)
+        isHoldingLatestMessage = true
+        messageList.setContentOffset(CGPoint(x: offset.x, y: offset.y + step), animated: false)
+        isHoldingLatestMessage = false
+        if distanceFromLatestMessage <= 0.5 || abs(messageList.contentOffset.y - offset.y) < 0.01 {
+            stopLatestMessageMotion()
         }
     }
 

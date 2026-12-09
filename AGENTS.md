@@ -3490,7 +3490,10 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   after the last decision. Test conversations are temporary fixtures created and
   removed by the test driver; no preview-only approval or Stop handlers ship. `updateMessages`
   keeps a reader following the live tail above the composer across streaming
-  batches and subsequent row measurements. Dragging away pauses following;
+  batches and subsequent row measurements. The outer list eases toward the
+  latest end on display frames while a turn streams, without restarting an
+  animation per batch. Large batches cap the distance left to ease, and
+  Reduce Motion keeps immediate placement. Dragging away pauses following;
   returning to the end or tapping the latest-message button resumes it. During
   output the button explicitly enables following before the next layout, even
   when the same tap first resumes a visible paused thought. A keyboard or
