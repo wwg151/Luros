@@ -435,7 +435,7 @@ final class SettingsViewController: TableController {
 
 /// Settings ▸ Preferences: app and chat choices, with inline context controls.
 final class ChatPreferencesController: TableController {
-    private enum Section: Hashable { case app, chat, context }
+    private enum Section: Hashable { case app, chat, context, retention }
 
     private enum Row: Hashable {
         /// The language the next launch draws the interface in.
@@ -487,7 +487,7 @@ final class ChatPreferencesController: TableController {
     private func updateRows() {
         dataSource.headerTitle = { section in
             switch section {
-            case .app: nil
+            case .app, .retention: nil
             case .chat: String(localized: "Chat")
             case .context: String(localized: "Context Management")
             }
@@ -498,11 +498,12 @@ final class ChatPreferencesController: TableController {
             case .chat: nil
             case .context:
                 String(localized: "Context compaction starts when usage reaches this percentage, adjustable from 0 to 100%.")
-                    + "\n\n"
-                    + String(localized: "How much recent conversation to keep verbatim after compaction. Higher values keep more, adjustable from 10% to 80%.")
+            case .retention:
+                String(localized: "How much recent conversation to keep verbatim after compaction. Higher values keep more, adjustable from 10% to 80%.")
             }
         }
         let enabled = Preferences.automaticCompression
+        // This provider can replace cells; UIKit reconfigure requires the same instances.
         dataSource.update([
             (.app, [
                 RowContent(row: .language, detail: Preferences.Language.summary),
@@ -521,10 +522,12 @@ final class ChatPreferencesController: TableController {
                 RowContent(row: .automaticCompression, enabled: enabled),
                 RowContent(row: .compressionThreshold, detail: Preferences.percentText(Preferences.compressionThreshold)),
                 RowContent(row: .thresholdSlider, enabled: enabled),
+            ]),
+            (.retention, [
                 RowContent(row: .compressionRetention, detail: Preferences.percentText(Preferences.compressionRetention)),
                 RowContent(row: .retentionSlider),
             ]),
-        ], reconfigure: true)
+        ], animatingDifferences: false)
     }
 
     private func cell(in tableView: UITableView, content value: RowContent) -> UITableViewCell {
