@@ -75,6 +75,9 @@ final class TerminalSession {
     /// Frame-pacing interval (~half a 60 Hz frame) between consecutive 16 KiB
     /// live slices during heavy output bursts.
     static let liveBurstPaceNanoseconds: UInt64 = 8_000_000
+    /// Maximum TUI redraw payload fed atomically inside a DEC Mode 2026
+    /// synchronized output frame so Ink/full-screen CLIs never flash blank.
+    static let maxSyncFrameBytes = 64 * 1024
 
     let id: UUID
     let identity: TerminalIdentity
@@ -131,6 +134,10 @@ final class TerminalSession {
     /// `initialReplayByteBudget` bytes so the surface hydrates lazily from the
     /// recent tail rather than parsing megabytes of stale scrollback.
     private var activeReplayBuffer: ReplayTailBuffer?
+    /// Holds a bare screen/line-erase fragment (e.g. `\x1b[2J` or Ink's
+    /// `\x1b[2K\x1b[1A` prefix) for up to 16 ms so it coalesces with the
+    /// immediately following redraw bytes inside one atomic Mode 2026 frame.
+    private var pendingClearPrefix: Data?
     /// Whether this attachment's surface has been seen attached: ghostty
     /// buffers output before then, and drops the oldest past 1 MiB. The latch
     /// records it only for the generation that saw it.
@@ -237,6 +244,7 @@ final class TerminalSession {
         attachToken += 1
         attachTask?.cancel()
         attachTask = nil
+        pendingClearPrefix = nil
         input.setAccepting(false)
         input.endReplay()
         input.attach(nil)
@@ -503,12 +511,26 @@ final class TerminalSession {
     /// until the task is finished or the page moves on. A failure is thrown to
     /// the attach loop, which retries from the same cursor.
     private func follow(token: Int, taskID: TaskID) async throws {
+        defer { pendingClearPrefix = nil }
         while !Task.isCancelled, token == attachToken, !isFinished {
-            let batch = try await LurosService.app.ptyAttach(
-                taskID: taskID,
-                afterSeq: EventSeq(attachment.cursor)
-            )
+            let batch: TaskEventBatch
+            if pendingClearPrefix != nil {
+                batch = try await LurosService.app.ptyAttach(
+                    taskID: taskID,
+                    afterSeq: EventSeq(attachment.cursor),
+                    waitMilliseconds: 16
+                )
+            } else {
+                batch = try await LurosService.app.ptyAttach(
+                    taskID: taskID,
+                    afterSeq: EventSeq(attachment.cursor)
+                )
+            }
             guard token == attachToken else { return }
+            if batch.events.isEmpty, let prefix = pendingClearPrefix {
+                pendingClearPrefix = nil
+                try await feed(prefix, token: token, highWater: Self.liveBacklogHighWater)
+            }
             let previousPhase = phase
             let previousTitle = title
             let previousFinished = isFinished
@@ -517,6 +539,12 @@ final class TerminalSession {
             guard token == attachToken else { return }
             handle(outcome, batch: batch, token: token)
             if isFinished || attachment.phase == .reconnecting {
+                if let prefix = pendingClearPrefix {
+                    pendingClearPrefix = nil
+                    if !isFinished {
+                        try? await feed(prefix, token: token, highWater: Self.liveBacklogHighWater)
+                    }
+                }
                 return
             }
             if let emulator {
@@ -604,18 +632,50 @@ final class TerminalSession {
             return
         }
 
+        let hadPrefix = pendingClearPrefix != nil
+        let prefix = pendingClearPrefix
+        pendingClearPrefix = nil
+
         let combined: Data
-        if feeds.count == 1 {
+        if prefix == nil, feeds.count == 1 {
             combined = feeds[0]
         } else {
-            let total = feeds.reduce(0) { $0 + $1.count }
+            let total = (prefix?.count ?? 0) + feeds.reduce(0) { $0 + $1.count }
             var merged = Data(capacity: total)
+            if let prefix {
+                merged.append(prefix)
+            }
             for data in feeds {
                 merged.append(data)
             }
             combined = merged
         }
         guard !combined.isEmpty else { return }
+
+        if combined.count <= Self.maxSyncFrameBytes {
+            let analysis = TerminalSyncFrame.analyze(combined)
+            if !hadPrefix, analysis.isBareErasePrefix {
+                // Hold a bare erase-only chunk briefly (<= 16 ms) so the
+                // following redraw chunk lands in the same atomic Mode 2026
+                // frame instead of painting a blank frame between them.
+                pendingClearPrefix = combined
+                return
+            }
+            if analysis.hasSyncSequence {
+                // Respect caller-managed DEC Mode 2026 frames atomically
+                // without injecting mid-frame pacing pauses.
+                try await feed(combined, token: token, highWater: Self.backlogHighWater)
+                return
+            }
+            if analysis.hasScreenRedraw {
+                // Wrap unguarded TUI erase+redraw frames (e.g. Ink / full-screen
+                // CLIs) in DEC Mode 2026 so Ghostty swaps the completed GPU
+                // frame atomically without flashing the cleared intermediate grid.
+                let wrapped = TerminalSyncFrame.wrap(combined)
+                try await feed(wrapped, token: token, highWater: Self.backlogHighWater)
+                return
+            }
+        }
 
         if combined.count <= Self.liveChunkBytes {
             try await feed(combined, token: token, highWater: Self.liveBacklogHighWater)
@@ -722,6 +782,7 @@ final class TerminalSession {
         emulator = nil
         pendingFeeds.removeAll()
         activeReplayBuffer = nil
+        pendingClearPrefix = nil
         input.setAccepting(false)
         refreshPhase()
         onTruncation?()
@@ -886,6 +947,7 @@ final class TerminalSession {
         emulator = nil
         pendingFeeds.removeAll()
         activeReplayBuffer = nil
+        pendingClearPrefix = nil
         input.setAccepting(false)
         input.endReplay()
         input.attach(nil)
@@ -1048,5 +1110,89 @@ private struct ReplayTailBuffer {
             combined.append(chunk)
         }
         return combined
+    }
+}
+
+/// Detects TUI clear/erase-and-redraw frames and wraps unguarded ones in DEC
+/// Synchronized Output (`\x1b[?2026h` ... `\x1b[?2026l`), which Ghostty handles
+/// natively by holding the previous GPU frame until the redraw finishes.
+private enum TerminalSyncFrame {
+    struct Analysis {
+        var hasSyncSequence = false
+        var hasScreenRedraw = false
+        var isBareErasePrefix = false
+    }
+
+    private static let beginSync = Data([0x1B, 0x5B, 0x3F, 0x32, 0x30, 0x32, 0x36, 0x68]) // ESC[?2026h
+    private static let endSync = Data([0x1B, 0x5B, 0x3F, 0x32, 0x30, 0x32, 0x36, 0x6C])   // ESC[?2026l
+
+    static func wrap(_ data: Data) -> Data {
+        var out = Data(capacity: beginSync.count + data.count + endSync.count)
+        out.append(beginSync)
+        out.append(data)
+        out.append(endSync)
+        return out
+    }
+
+    static func analyze(_ data: Data) -> Analysis {
+        var result = Analysis()
+        guard data.count >= 3 else { return result }
+        data.withUnsafeBytes { raw in
+            guard let bytes = raw.bindMemory(to: UInt8.self).baseAddress else { return }
+            let count = raw.count
+            var i = 0
+            var hasDisplayErase = false
+            var eraseLineCount = 0
+            var lastEraseEnd = -1
+
+            while i + 2 < count {
+                guard bytes[i] == 0x1B, bytes[i + 1] == 0x5B else {
+                    i += 1
+                    continue
+                }
+                let b2 = bytes[i + 2]
+                // ESC[?2026h / ESC[?2026l
+                if b2 == 0x3F, i + 7 < count,
+                   bytes[i + 3] == 0x32, bytes[i + 4] == 0x30,
+                   bytes[i + 5] == 0x32, bytes[i + 6] == 0x36,
+                   (bytes[i + 7] == 0x68 || bytes[i + 7] == 0x6C)
+                {
+                    result.hasSyncSequence = true
+                    i += 8
+                    continue
+                }
+                // ESC[J (erase display from cursor)
+                if b2 == 0x4A {
+                    hasDisplayErase = true
+                    lastEraseEnd = i + 3
+                    i += 3
+                    continue
+                }
+                // ESC[0J / ESC[2J / ESC[3J
+                if i + 3 < count, bytes[i + 3] == 0x4A,
+                   (b2 == 0x30 || b2 == 0x32 || b2 == 0x33)
+                {
+                    hasDisplayErase = true
+                    lastEraseEnd = i + 4
+                    i += 4
+                    continue
+                }
+                // ESC[2K (Ink-style multi-line eraseLines)
+                if i + 3 < count, b2 == 0x32, bytes[i + 3] == 0x4B {
+                    eraseLineCount += 1
+                    lastEraseEnd = i + 4
+                    i += 4
+                    continue
+                }
+                i += 2
+            }
+
+            let hasRedraw = hasDisplayErase || eraseLineCount >= 2
+            result.hasScreenRedraw = hasRedraw
+            if hasRedraw, !result.hasSyncSequence, lastEraseEnd >= 0 {
+                result.isBareErasePrefix = (count - lastEraseEnd) <= 32
+            }
+        }
+        return result
     }
 }
