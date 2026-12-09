@@ -377,14 +377,21 @@ final class ChatThoughtRow: UIView {
         thoughtPanel.layer.cornerCurve = .continuous
         thoughtPanel.isHidden = true
         thoughtScroll.alwaysBounceVertical = false
+        thoughtScroll.contentInsetAdjustmentBehavior = .never
         thoughtScroll.showsVerticalScrollIndicator = true
         thoughtScroll.delegate = thoughtScroll
         thoughtScroll.onScrolled = { [weak self] offset in self?.thoughtScrolled(offset) }
-        thoughtScroll.onInteractionEnded = { [weak self] in
-            guard let self else { return }
-            if needsThoughtScrollToLatest { onScrollFollowingChanged?(self) }
-            if pendingFollow || pendingOffset != nil { scheduleFollow() }
+        thoughtScroll.onReadingEnded = { [weak self] in
+            guard let self, showsBody else { return }
+            // Read the final position against the text the reader could reach.
+            saveThoughtScrollPosition(thoughtScroll.contentOffset.y)
         }
+        thoughtScroll.onInteractionEnded = { [weak self] in
+            guard let self, showsBody else { return }
+            refreshThoughtText()
+            if needsThoughtScrollToLatest { onScrollFollowingChanged?(self) }
+        }
+        thoughtScroll.onViewportLayout = { [weak self] in self?.thoughtViewportDidLayout() }
         thoughtLabel.font = Style.bodyFont
         thoughtLabel.adjustsFontForContentSizeCategory = true
         thoughtLabel.textColor = .secondaryLabel
@@ -504,16 +511,7 @@ final class ChatThoughtRow: UIView {
         // into the label when it is open, or a stream copies it on every
         // token for a label nobody is looking at.
         if showsBody {
-            updateScrollHeightLock()
-            thoughtLabel.text = ChatThoughtTranslation.text(for: step.id, original: step.text)
-            // A reader who has not scrolled away follows the newest words;
-            // one who has keeps the place they were reading. A row rebuilt by
-            // the list comes back to that place too.
-            let saved = ChatThoughtScroll.state(for: step.id)
-            pendingFollow = saved?.follows ?? true
-            pendingOffset = pendingFollow ? nil : saved?.offset
-            scheduleFollow()
-            setNeedsLayout()
+            refreshThoughtText()
         } else {
             pendingFollow = false
             pendingOffset = nil
@@ -661,6 +659,30 @@ final class ChatThoughtRow: UIView {
         if pendingFollow || pendingOffset != nil { scheduleFollow() }
     }
 
+    @objc dynamic private func refreshThoughtText() {
+        // Keep the bottom reachable while a finger or momentum is moving the box.
+        // `step` already holds the latest snapshot; the end callback draws it.
+        guard BlockScrollView.activeReader !== thoughtScroll else { return }
+        updateScrollHeightLock()
+        thoughtLabel.text = ChatThoughtTranslation.text(for: step.id, original: step.text)
+        let saved = ChatThoughtScroll.state(for: step.id)
+        pendingFollow = saved?.follows ?? true
+        pendingOffset = pendingFollow ? nil : saved?.offset
+        thoughtScroll.setNeedsLayout()
+        setNeedsLayout()
+        scheduleFollow()
+    }
+
+    @objc dynamic private func thoughtViewportDidLayout() {
+        guard window != nil, showsBody, !applyingThoughtOffset,
+              BlockScrollView.activeReader !== thoughtScroll else { return }
+        if !needsThoughtScrollToLatest,
+           abs(thoughtScroll.contentOffset.y - thoughtBottomOffset) > 0.5 {
+            pendingFollow = true
+        }
+        if pendingFollow || pendingOffset != nil { scheduleFollow() }
+    }
+
     @objc dynamic private var thoughtBottomOffset: CGFloat {
         max(0, thoughtScroll.contentSize.height - thoughtScroll.bounds.height)
     }
@@ -686,13 +708,13 @@ final class ChatThoughtRow: UIView {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             followScheduled = false
-            guard !thoughtScroll.isDragging, !thoughtScroll.isDecelerating else { return }
             applyThoughtScrollTarget()
         }
     }
 
     @objc dynamic private func applyThoughtScrollTarget() {
-        guard window != nil, showsBody, pendingFollow || pendingOffset != nil else { return }
+        guard window != nil, showsBody, pendingFollow || pendingOffset != nil,
+              BlockScrollView.activeReader !== thoughtScroll else { return }
         applyingThoughtOffset = true
         defer { applyingThoughtOffset = false }
         layoutIfNeeded()
@@ -710,8 +732,12 @@ final class ChatThoughtRow: UIView {
     /// Only a drag or its deceleration can change the saved reading place.
     /// Layout and automatic offsets must not pause or restart following.
     @objc dynamic private func thoughtScrolled(_ offset: CGFloat) {
-        guard showsBody, !applyingThoughtOffset,
-              thoughtScroll.isDragging || thoughtScroll.isDecelerating else { return }
+        guard !applyingThoughtOffset, BlockScrollView.activeReader === thoughtScroll else { return }
+        saveThoughtScrollPosition(offset)
+    }
+
+    @objc dynamic private func saveThoughtScrollPosition(_ offset: CGFloat) {
+        guard showsBody else { return }
         let bottom = thoughtBottomOffset
         let follows = offset >= bottom - 4
         let wasFollowing = ChatThoughtScroll.state(for: step.id)?.follows ?? true

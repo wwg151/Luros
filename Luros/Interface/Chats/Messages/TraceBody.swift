@@ -482,6 +482,8 @@ final class BlockScrollView: UIScrollView, UIScrollViewDelegate {
     /// Where the reader has got to, reported so a remounted row can restore it.
     @objc dynamic var onScrolled: ((CGFloat) -> Void)?
     @objc dynamic var onInteractionEnded: (() -> Void)?
+    @objc dynamic var onReadingEnded: (() -> Void)?
+    @objc dynamic var onViewportLayout: (() -> Void)?
 
     func scrollViewWillBeginDragging(_: UIScrollView) {
         Self.activeReader = self
@@ -506,6 +508,7 @@ final class BlockScrollView: UIScrollView, UIScrollViewDelegate {
 
     @objc dynamic private func endReading() {
         if Self.activeReader === self { Self.activeReader = nil }
+        onReadingEnded?()
         onInteractionEnded?()
     }
 
@@ -519,6 +522,7 @@ final class BlockScrollView: UIScrollView, UIScrollViewDelegate {
         super.layoutSubviews()
         let next = contentSize.height > bounds.height + 0.5
         if isScrollEnabled != next { isScrollEnabled = next }
+        onViewportLayout?()
     }
 
     override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
