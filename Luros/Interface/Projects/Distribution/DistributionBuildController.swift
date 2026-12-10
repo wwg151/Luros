@@ -1,3 +1,4 @@
+import Darwin
 import LurosCore
 import LurosProtocol
 import Then
@@ -40,11 +41,11 @@ final class DistributionBuildController: TableController {
     }
 
     private enum Section: Hashable {
-        case summary(BuildBootstrap), progress(BuildBootstrap), outcome(BuildBootstrap)
+        case summary(BuildBootstrap), progress(BuildBootstrap), outcome(BuildBootstrap), log
     }
 
     private enum Row: Hashable {
-        case summary(BuildBootstrap), stage(BuildBootstrap, Stage), log(BuildBootstrap, Stage), outcome(BuildBootstrap), finding(BuildBootstrap, Int), install
+        case summary(BuildBootstrap), stage(BuildBootstrap, Stage), log(BuildBootstrap, Stage), outcome(BuildBootstrap), finding(BuildBootstrap, Int), install, liveLog, resources
     }
 
     private struct Result {
@@ -84,6 +85,12 @@ final class DistributionBuildController: TableController {
     private var pendingReveal: Row?
     private var ticker: Task<Void, Never>?
     private var logRefresh: Task<Void, Never>?
+    /// The page's one inline build log and its resource gauge, below the targets.
+    private lazy var liveLogCell = LiveBuildLogCell()
+    private lazy var resourceCell = BuildResourceCell()
+    private var resourceMonitor = DeviceResourceSampler()
+    private var resourceTimer: Timer?
+    private var liveLogRefreshPending = false
     private var ipaArtifact: BuildArtifact? {
         guard isIPA, let target = targets.first, let artifact = results[target]?.artifact, artifact.isIPA else { return nil }
         return artifact
@@ -220,18 +227,61 @@ final class DistributionBuildController: TableController {
                 }
                 return cell
             }
+            if content.row == .liveLog {
+                return self?.liveLogCell
+            }
+            if content.row == .resources {
+                return self?.resourceCell
+            }
             let cell = tableView.dequeueReusableCell(withIdentifier: "Build", for: indexPath)
             self?.configure(cell, value: content)
             return cell
         }
+        dataSource.headerTitle = { section in
+            switch section {
+            case .progress: String(localized: "Steps")
+            case .log: String(localized: "Build Log")
+            case .summary, .outcome: nil
+            }
+        }
         start()
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        startResourceMonitoring()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        stopResourceMonitoring()
+    }
+
+    private func startResourceMonitoring() {
+        stopResourceMonitoring()
+        resourceCell.update(resourceMonitor.sample())
+        resourceTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.resourceCell.update(self.resourceMonitor.sample())
+            }
+        }
+    }
+
+    private func stopResourceMonitoring() {
+        resourceTimer?.invalidate()
+        resourceTimer = nil
     }
 
     // MARK: - Rows
 
     override func tableView(_: UITableView, estimatedHeightForRowAt indexPath: IndexPath) -> CGFloat {
         if case .log = dataSource?.itemIdentifier(for: indexPath) { return BuildWorkflowLogCell.estimatedHeight }
-        return 52
+        switch dataSource?.itemIdentifier(for: indexPath) {
+        case .liveLog?: return 260
+        case .resources?: return 64
+        default: return 52
+        }
     }
 
     override func tableView(_: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
@@ -277,7 +327,7 @@ final class DistributionBuildController: TableController {
         case .summary:
             content.textProperties.font = .preferredFont(forTextStyle: .headline)
             content.secondaryTextProperties.numberOfLines = 0
-        case .stage, .log:
+        case .stage, .log, .liveLog, .resources:
             break // rendered by their own cells
         case let .outcome(target):
             content.textProperties.numberOfLines = 0
@@ -391,6 +441,7 @@ final class DistributionBuildController: TableController {
             }
             if !rows.isEmpty { sections.append((.outcome(target), rows)) }
         }
+        sections.append((.log, [RowContent(row: .liveLog), RowContent(row: .resources)]))
         dataSource.update(sections, reconfigure: true, animatingDifferences: clockTick ? false : nil) { [weak self] in
             self?.revealExpandedStep()
         }
@@ -456,7 +507,7 @@ final class DistributionBuildController: TableController {
             for target in pending {
                 guard !Task.isCancelled else { break }
                 results[target] = Result()
-                logLines.append("▸ " + target.rawValue)
+                appendGlobalLog("▸ " + target.rawValue)
                 revealLatest(.preparing, target: target)
                 updateRows()
                 do {
@@ -475,7 +526,7 @@ final class DistributionBuildController: TableController {
                         appendLog(message, target: target, step: step, tone: cancelled ? .normal : .error, diagnosticMessage: message)
                     }
                     if logLines.last != message, logLines.last?.hasSuffix(": " + message) != true {
-                        logLines.append(message)
+                        appendGlobalLog(message)
                     }
                     results[target]?.clock.finish(at: Date())
                     if cancelled { break }
@@ -540,7 +591,7 @@ final class DistributionBuildController: TableController {
             if results[target]?.clock.enter(.readyToDistribute, at: end) == true {
                 revealLatest(.readyToDistribute, target: target)
                 let line = String(localized: "Ready to Distribute")
-                logLines.append(line)
+                appendGlobalLog(line)
                 appendLog(line, target: target, step: .readyToDistribute)
             }
             results[target]?.clock.finish(at: end)
@@ -646,7 +697,7 @@ final class DistributionBuildController: TableController {
             let next = Stage(event: name, method: method)
             let entered = results[target]?.clock.enter(next, at: event.time) == true
             let line = "▸ " + name
-            logLines.append(line)
+            appendGlobalLog(line)
             appendLog(line, target: target, step: next)
             if entered {
                 revealLatest(next, target: target)
@@ -654,7 +705,7 @@ final class DistributionBuildController: TableController {
             }
         case "log":
             guard let line = event.payload?["line"]?.stringValue else { return }
-            logLines.append(line)
+            appendGlobalLog(line)
             appendLog(line, target: target, step: step)
         case "diagnostic":
             // persisted-read: a live task event, not saved data
@@ -670,17 +721,34 @@ final class DistributionBuildController: TableController {
                 .compactMap(\.self).joined(separator: ":")
             let message = diagnostic.severity.rawValue + ": " + diagnostic.message
             let line = location.isEmpty ? message : location + ": " + message
-            logLines.append(line)
+            appendGlobalLog(line)
             appendLog(line, target: target, step: step, tone: tone, diagnosticMessage: diagnostic.message, location: location)
         case TaskEvent.stateKind:
             guard let state = event.payload?["state"]?.stringValue else { return }
             let message = event.payload?["message"]?.stringValue
             let line = [state, message].compactMap(\.self).joined(separator: ": ")
-            logLines.append(line)
+            appendGlobalLog(line)
             appendLog(line, target: target, step: step, tone: state == TaskState.failed.rawValue ? .error : .normal,
                       diagnosticMessage: message)
         default:
             break
+        }
+    }
+
+    private func appendGlobalLog(_ line: String) {
+        logLines.append(line)
+        scheduleLiveLogRefresh()
+    }
+
+    /// Coalesces rapid compiler/Gradle log bursts to at most 10 updates/sec
+    /// so the inline log stays smooth without competing with the build.
+    private func scheduleLiveLogRefresh() {
+        guard !liveLogRefreshPending else { return }
+        liveLogRefreshPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self else { return }
+            self.liveLogRefreshPending = false
+            self.liveLogCell.update(self.logLines)
         }
     }
 
@@ -735,5 +803,268 @@ final class DistributionBuildController: TableController {
             await DistributionPublishing.release(packages, projectName: projectName, from: self)
             isPreparingPackage = false
         }
+    }
+}
+
+/// Embedded live monospace log viewer shown directly below the distribution
+/// build stages. Keeps the trailing 250 lines
+/// rendered in a compact scrollable viewport and auto-follows the end unless
+/// the user scrolls up to inspect earlier output.
+private final class LiveBuildLogCell: UITableViewCell {
+    private static let maxDisplayedLines = 250
+    private let textView = UITextView()
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        selectionStyle = .none
+        isAccessibilityElement = false
+
+        textView.translatesAutoresizingMaskIntoConstraints = false
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.alwaysBounceVertical = true
+        textView.backgroundColor = .clear
+        textView.font = .monospacedSystemFont(
+            ofSize: max(11, UIFont.preferredFont(forTextStyle: .caption2).pointSize),
+            weight: .regular,
+        )
+        textView.textColor = .secondaryLabel
+        textView.textContainerInset = UIEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
+        textView.textContainer.lineFragmentPadding = 0
+        textView.text = String(localized: "Waiting for build output…")
+        textView.accessibilityLabel = String(localized: "Build Log")
+
+        contentView.addSubview(textView)
+        NSLayoutConstraint.activate([
+            textView.topAnchor.constraint(equalTo: contentView.topAnchor),
+            textView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+            textView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            textView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            textView.heightAnchor.constraint(equalToConstant: 240),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("Use init(style:reuseIdentifier:)")
+    }
+
+    func update(_ lines: [String]) {
+        guard !lines.isEmpty else {
+            textView.text = String(localized: "Waiting for build output…")
+            textView.textColor = .secondaryLabel
+            return
+        }
+        let distanceFromBottom = textView.contentSize.height - (textView.contentOffset.y + textView.bounds.height)
+        let shouldFollow = !textView.isTracking && !textView.isDecelerating && distanceFromBottom <= 36
+
+        let tail = lines.count > Self.maxDisplayedLines
+            ? Array(lines.suffix(Self.maxDisplayedLines))
+            : lines
+        textView.textColor = .label
+        textView.text = tail.joined(separator: "\n")
+
+        if shouldFollow {
+            textView.layoutIfNeeded()
+            let maxOffsetY = max(0, textView.contentSize.height - textView.bounds.height)
+            textView.setContentOffset(CGPoint(x: 0, y: maxOffsetY), animated: false)
+        }
+    }
+}
+
+/// Live system-wide CPU and memory sampler using Mach host statistics
+/// (`HOST_CPU_LOAD_INFO` + `HOST_VM_INFO64`), zero heap allocation per tick.
+private struct DeviceResourceSample {
+    let cpuFraction: Double?
+    let memoryUsedBytes: UInt64
+    let memoryTotalBytes: UInt64
+
+    var memoryFraction: Double {
+        guard memoryTotalBytes > 0 else { return 0 }
+        return min(1.0, max(0.0, Double(memoryUsedBytes) / Double(memoryTotalBytes)))
+    }
+}
+
+private struct DeviceResourceSampler {
+    private var previousTicks: (user: UInt32, system: UInt32, idle: UInt32, nice: UInt32)?
+
+    mutating func sample() -> DeviceResourceSample {
+        let cpu = sampleCPU()
+        let (used, total) = sampleMemory()
+        return DeviceResourceSample(
+            cpuFraction: cpu,
+            memoryUsedBytes: used,
+            memoryTotalBytes: total,
+        )
+    }
+
+    private mutating func sampleCPU() -> Double? {
+        var load = host_cpu_load_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info_data_t>.stride / MemoryLayout<integer_t>.stride)
+        let kr = withUnsafeMutablePointer(to: &load) { ptr in
+            ptr.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { intPtr in
+                host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, intPtr, &count)
+            }
+        }
+        guard kr == KERN_SUCCESS else { return nil }
+        let current = (load.cpu_ticks.0, load.cpu_ticks.1, load.cpu_ticks.2, load.cpu_ticks.3)
+        defer { previousTicks = current }
+        guard let prev = previousTicks else { return nil }
+        let dUser = UInt64(current.0 &- prev.user)
+        let dSys = UInt64(current.1 &- prev.system)
+        let dIdle = UInt64(current.2 &- prev.idle)
+        let dNice = UInt64(current.3 &- prev.nice)
+        let total = dUser + dSys + dIdle + dNice
+        guard total > 0 else { return 0 }
+        return min(1.0, max(0.0, Double(dUser + dSys + dNice) / Double(total)))
+    }
+
+    private func sampleMemory() -> (used: UInt64, total: UInt64) {
+        let total = ProcessInfo.processInfo.physicalMemory
+        var vm = vm_statistics64_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.stride / MemoryLayout<integer_t>.stride)
+        let kr = withUnsafeMutablePointer(to: &vm) { ptr in
+            ptr.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { intPtr in
+                host_statistics64(mach_host_self(), HOST_VM_INFO64, intPtr, &count)
+            }
+        }
+        guard kr == KERN_SUCCESS else { return (0, total) }
+        let pageSize = UInt64(vm_kernel_page_size)
+        let internalPages = UInt64(vm.internal_page_count)
+        let purgeablePages = UInt64(vm.purgeable_count)
+        let appPages = internalPages > purgeablePages ? (internalPages - purgeablePages) : 0
+        let wiredPages = UInt64(vm.wire_count)
+        let compressedPages = UInt64(vm.compressor_page_count)
+        let used = min(total, (appPages + wiredPages + compressedPages) * pageSize)
+        return (used, total)
+    }
+}
+
+/// Compact live CPU & Memory gauge row placed directly beneath the inline
+/// build log. Updates in place once per second without diffing the table.
+private final class BuildResourceCell: UITableViewCell {
+    private let cpuValueLabel = UILabel()
+    private let cpuBar = UIProgressView(progressViewStyle: .default)
+    private let memValueLabel = UILabel()
+    private let memBar = UIProgressView(progressViewStyle: .default)
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        selectionStyle = .none
+        isAccessibilityElement = true
+        accessibilityLabel = String(localized: "System Resources")
+        accessibilityTraits = .updatesFrequently
+
+        let cpuColumn = makeMetricColumn(
+            symbol: "cpu",
+            title: String(localized: "CPU"),
+            valueLabel: cpuValueLabel,
+            progressBar: cpuBar,
+        )
+        let memColumn = makeMetricColumn(
+            symbol: "memorychip",
+            title: String(localized: "RAM"),
+            valueLabel: memValueLabel,
+            progressBar: memBar,
+        )
+
+        let stack = UIStackView(arrangedSubviews: [cpuColumn, memColumn])
+        stack.axis = .horizontal
+        stack.spacing = 16
+        stack.distribution = .fillEqually
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 10),
+            stack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -10),
+            stack.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("Use init(style:reuseIdentifier:)")
+    }
+
+    private func makeMetricColumn(
+        symbol: String,
+        title: String,
+        valueLabel: UILabel,
+        progressBar: UIProgressView,
+    ) -> UIView {
+        let icon = UIImageView(image: UIImage(systemName: symbol))
+        icon.tintColor = .secondaryLabel
+        icon.contentMode = .scaleAspectFit
+        icon.setContentHuggingPriority(.required, for: .horizontal)
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            icon.widthAnchor.constraint(equalToConstant: 14),
+            icon.heightAnchor.constraint(equalToConstant: 14),
+        ])
+
+        let titleLabel = UILabel()
+        titleLabel.text = title
+        titleLabel.font = .preferredFont(forTextStyle: .caption1)
+        titleLabel.textColor = .secondaryLabel
+        titleLabel.setContentHuggingPriority(.required, for: .horizontal)
+
+        valueLabel.font = .monospacedDigitSystemFont(
+            ofSize: UIFont.preferredFont(forTextStyle: .caption1).pointSize,
+            weight: .medium,
+        )
+        valueLabel.textColor = .label
+        valueLabel.textAlignment = .right
+        valueLabel.adjustsFontSizeToFitWidth = true
+        valueLabel.minimumScaleFactor = 0.8
+        valueLabel.text = "—"
+
+        let header = UIStackView(arrangedSubviews: [icon, titleLabel, valueLabel])
+        header.axis = .horizontal
+        header.alignment = .center
+        header.spacing = 4
+
+        progressBar.trackTintColor = .systemFill
+        progressBar.progress = 0
+        progressBar.layer.cornerRadius = 2
+        progressBar.clipsToBounds = true
+        progressBar.translatesAutoresizingMaskIntoConstraints = false
+        progressBar.heightAnchor.constraint(equalToConstant: 4).isActive = true
+
+        let col = UIStackView(arrangedSubviews: [header, progressBar])
+        col.axis = .vertical
+        col.spacing = 6
+        return col
+    }
+
+    func update(_ sample: DeviceResourceSample) {
+        let cpuText: String
+        if let cpu = sample.cpuFraction {
+            let pct = Int((cpu * 100).rounded())
+            cpuText = "\(pct)%"
+            cpuBar.setProgress(Float(cpu), animated: true)
+            cpuBar.progressTintColor = Self.tint(for: cpu, warn: 0.65, critical: 0.85)
+        } else {
+            cpuText = "—"
+            cpuBar.setProgress(0, animated: false)
+            cpuBar.progressTintColor = .systemGreen
+        }
+        cpuValueLabel.text = cpuText
+
+        let memFrac = sample.memoryFraction
+        let usedGB = Double(sample.memoryUsedBytes) / 1_073_741_824.0
+        let totalGB = Double(sample.memoryTotalBytes) / 1_073_741_824.0
+        let memText = String(format: "%.1f / %.1f GB", usedGB, totalGB)
+        memValueLabel.text = memText
+        memBar.setProgress(Float(memFrac), animated: true)
+        memBar.progressTintColor = Self.tint(for: memFrac, warn: 0.65, critical: 0.82)
+
+        accessibilityValue = "\(String(localized: "CPU")) \(cpuText), \(String(localized: "RAM")) \(memText)"
+    }
+
+    private static func tint(for fraction: Double, warn: Double, critical: Double) -> UIColor {
+        if fraction >= critical { return .systemRed }
+        if fraction >= warn { return .systemOrange }
+        return .systemGreen
     }
 }
