@@ -215,10 +215,6 @@ final class PetHUDController {
         refresh()
     }
 
-    func restoreOnLaunchIfNeeded() {
-        ensureRunningIfEnabled()
-    }
-
     func ensureRunningIfEnabled() {
         let shouldAutoRun = isEnabled && (lifecycleMode == .independent || lifecycleMode == .exitWithApp)
         guard shouldAutoRun else {
