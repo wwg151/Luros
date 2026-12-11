@@ -3,6 +3,7 @@ name: Build Luros and Deploy Repo
 on:
   push:
     branches: ["*"]
+    tags: ["v*"]
     paths-ignore:
       - "**/*.md"
   workflow_dispatch:
@@ -143,3 +144,92 @@ jobs:
             git commit -m "chore: update Luros packages ($SOURCE_SHA)"
             git push
           fi
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@main
+        with:
+          path: src
+          persist-credentials: false
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@main
+        with:
+          name: luros-${{ github.sha }}
+          path: packages
+
+      - name: Read version and release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^MARKETING_VERSION *= *//p' src/Configuration/Version.xcconfig | tr -d '[:space:]')"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error title=Version::Configuration/Version.xcconfig has no usable MARKETING_VERSION (got '$version')"
+            exit 1
+          fi
+          notes="src/Documents/Releases/${version}.md"
+          if [[ ! -f "$notes" ]]; then
+            echo "::error title=Release notes::$notes is missing; write it before releasing ${version}"
+            exit 1
+          fi
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF#refs/tags/v}" != "$version" ]]; then
+            echo "::error title=Tag::the tag names ${GITHUB_REF#refs/tags/v}, but Version.xcconfig says ${version}"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "NOTES=$notes" >> "$GITHUB_ENV"
+
+      - name: Verify both bootstraps
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd packages
+          shopt -s nullglob
+          for architecture in iphoneos-arm64 iphoneos-arm64e; do
+            matches=("com.fluoxetine.luros_${VERSION}_${architecture}.deb")
+            if (( ${#matches[@]} != 1 )); then
+              echo "::error title=Package::expected one com.fluoxetine.luros_${VERSION}_${architecture}.deb, found ${#matches[@]}"
+              exit 1
+            fi
+            test "$(dpkg-deb -f "${matches[0]}" Package)" = "com.fluoxetine.luros"
+            test "$(dpkg-deb -f "${matches[0]}" Architecture)" = "$architecture"
+            test "$(dpkg-deb -f "${matches[0]}" Version)" = "$VERSION"
+          done
+          sha256sum com.fluoxetine.luros_*.deb > SHA256SUMS
+
+      - name: Create or refresh the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="v${VERSION}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            if [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
+              echo "::notice title=Release::${tag} already exists; bump the version to release again."
+              exit 0
+            fi
+            gh release upload "$tag" packages/com.fluoxetine.luros_*.deb packages/SHA256SUMS --clobber
+            gh release edit "$tag" --title "Luros ${VERSION}" --notes-file "$NOTES"
+          else
+            target=()
+            if [[ "$GITHUB_REF" != refs/tags/* ]]; then
+              target=(--target "$GITHUB_SHA")
+            fi
+            gh release create "$tag" \
+              packages/com.fluoxetine.luros_*.deb \
+              packages/SHA256SUMS \
+              "${target[@]}" \
+              --title "Luros ${VERSION}" \
+              --notes-file "$NOTES"
+          fi
+
