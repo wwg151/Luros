@@ -90,21 +90,28 @@ public struct PluginUIManifest: Codable, Sendable, Hashable {
     public var placement: [String]?
     public var title: String?
     public var localizedTitles: [String: String]?
+    public var presentation: String?
 
     public init(
         entry: String,
         placement: [String]? = nil,
         title: String? = nil,
-        localizedTitles: [String: String]? = nil
+        localizedTitles: [String: String]? = nil,
+        presentation: String? = nil
     ) {
         self.entry = entry
         self.placement = placement
         self.title = title
         self.localizedTitles = localizedTitles
+        self.presentation = presentation
     }
 
     public var showsInSidebar: Bool {
         placement?.contains("sidebar") == true
+    }
+
+    public var prefersFullScreen: Bool {
+        presentation?.lowercased() == "fullscreen"
     }
 }
 
