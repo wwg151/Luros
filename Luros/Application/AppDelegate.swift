@@ -43,8 +43,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // when the channel's page opens. The host may still be starting,
         // hence the retries.
         Task { await ChannelLanguage.pushWeChatIfChanged(retries: 5) }
-        // Installed before the first screen builds, so global UI slots are in place.
+        PetHUDController.shared.restoreOnLaunchIfNeeded()
         PluginUISlotManager.shared.start()
+        Task { await PluginHostClient.shared.ensureHostStarted(forceStart: false) }
         return true
     }
 
@@ -98,18 +99,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     @objc dynamic var window: UIWindow?
-    /// Work that may wait for the first frame; started on the first activation only.
-    private var startedDeferredLaunchWork = false
 
     func sceneDidBecomeActive(_: UIScene) {
         (window?.rootViewController as? RootInterfaceController)?.checkShareInbox()
         PetHUDController.shared.ensureRunningIfEnabled()
-        // The plugin host is not needed to draw the first frame: ping it once
-        // the scene is active instead of during didFinishLaunching.
-        if !startedDeferredLaunchWork {
-            startedDeferredLaunchWork = true
-            Task { await PluginHostClient.shared.ensureHostStarted(forceStart: false) }
-        }
     }
 
     @objc dynamic func scene(
