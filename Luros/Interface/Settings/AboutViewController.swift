@@ -237,7 +237,7 @@ final class AboutViewController: UITableViewController {
                     message: message,
                     preferredStyle: .alert
                 )
-                alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
+                alert.addAction(UIAlertAction(title: String(localized: "Done"), style: .default))
                 self.present(alert, animated: true)
             }
         }
