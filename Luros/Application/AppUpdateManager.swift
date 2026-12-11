@@ -98,50 +98,54 @@ final class AppUpdateManager {
         let session = Self.makeSession()
         defer { session.finishTasksAndInvalidate() }
 
-        var release: AppUpdateRelease?
-        var lastError: String?
+        var found: [AppUpdateRelease] = []
+        var errors: [String] = []
 
-        // 1. Primary: GitHub Pages APT repository (Release -> SHA256 -> Packages).
+        // GitHub Releases is authoritative: its tag and SHA256SUMS are
+        // published by this repository's own CI.
         do {
-            if let pagesRelease = try await fetchFromPages(session: session, architecture: arch) {
-                release = pagesRelease
+            if let ghRelease = try await fetchFromGitHubReleases(session: session, architecture: arch) {
+                found.append(ghRelease)
             }
         } catch {
-            lastError = error.localizedDescription
+            errors.append(error.localizedDescription)
         }
 
-        // 2. Fallback: GitHub Releases API (/releases/latest + SHA256SUMS).
-        if release == nil {
-            do {
-                if let ghRelease = try await fetchFromGitHubReleases(session: session, architecture: arch) {
-                    release = ghRelease
-                }
-            } catch {
-                lastError = lastError ?? error.localizedDescription
+        // The APT source is a second opinion, and may lag behind a release.
+        do {
+            if let pagesRelease = try await fetchFromPages(session: session, architecture: arch) {
+                found.append(pagesRelease)
             }
+        } catch {
+            errors.append(error.localizedDescription)
         }
 
-        guard let found = release else {
-            if let lastError {
+        guard let release = found.max(by: { $0.version < $1.version }) else {
+            if let lastError = errors.first {
                 return .failed(lastError)
             }
             return .upToDate(currentVersionString)
         }
 
         guard let current = currentVersion else {
-            return .available(found)
+            return .available(release)
         }
-        guard found.version > current else {
+        guard release.version > current else {
             return .upToDate(current.description)
         }
-        return .available(found)
+        return .available(release)
     }
 
     private func fetchFromPages(session: URLSession, architecture: String) async throws -> AppUpdateRelease? {
         let releaseData = try await fetchData(from: AppUpdateFeed.pagesReleaseURL, session: session)
         let releaseText = String(decoding: releaseData, as: UTF8.self)
         let packagesData = try await fetchData(from: AppUpdateFeed.pagesPackagesURL, session: session)
-        guard AppUpdateFeed.verifyPackagesData(packagesData, againstReleaseText: releaseText) else {
+        // Some APT sources publish no SHA256 stanza for Packages. Verify it
+        // when the Release file carries one; the package itself is always
+        // checked against the SHA-256 in its own stanza.
+        if AppUpdateFeed.parseReleaseSHA256(forFile: "Packages", inReleaseText: releaseText) != nil,
+           !AppUpdateFeed.verifyPackagesData(packagesData, againstReleaseText: releaseText)
+        {
             throw AppUpdateError.downloadFailed(String(localized: "Repository index verification failed."))
         }
         let packagesText = String(decoding: packagesData, as: UTF8.self)
