@@ -562,7 +562,11 @@ if grep -nE '@[A-Z_]+@' "$debian/control" "$debian/postinst" "$debian/prerm" "$d
     exit 65
 fi
 
-dpkg-deb --root-owner-group -Zzstd -b "$staging" "$temporary_deb"
+# xz, not zstd: the app's self-update stages the package and reads its
+# control member with DebControlPeek, which understands gzip and xz only.
+# A zstd control.tar leaves the updater answering "the update package's
+# control metadata could not be read".
+dpkg-deb --root-owner-group -Zxz -b "$staging" "$temporary_deb"
 [[ "$(dpkg-deb -f "$temporary_deb" Package)" == "$package_id" ]]
 [[ "$(dpkg-deb -f "$temporary_deb" Version)" == "$version" ]]
 [[ "$(dpkg-deb -f "$temporary_deb" Architecture)" == "$architecture" ]]
