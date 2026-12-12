@@ -27,7 +27,7 @@ final class GitGlassTabs: UIView {
         super.init(frame: .zero)
         clipsToBounds = false
 
-        if #available(iOS 26.0, *) {
+        if !LiquidGlassAppearance.usesCustomGlass {
             let effect = UIVisualEffectView()
             effect.layer.cornerRadius = 23
             effect.layer.cornerCurve = .continuous
@@ -93,6 +93,8 @@ final class GitGlassTabs: UIView {
             glass.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
             if #available(iOS 26.0, *) {
                 glass.effect = UIGlassEffect(style: .regular)
+            } else {
+                glass.effect = UIBlurEffect(style: .systemThickMaterial)
             }
         }
     }

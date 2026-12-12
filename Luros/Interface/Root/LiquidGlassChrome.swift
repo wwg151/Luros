@@ -7,6 +7,21 @@ import UIKit
 enum LiquidGlassAppearance {
     static let changed = Notification.Name("com.fluoxetine.luros.liquidGlassAppearanceChanged")
     private static let clearKey = "ui.liquidGlass.clearStyle"
+    private static let enabledKey = "ui.liquidGlass.enabled"
+
+    static var isEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
+        set {
+            _ = usesCustomGlass
+            UserDefaults.standard.set(newValue, forKey: enabledKey)
+        }
+    }
+
+    /// Keep one control hierarchy until relaunch, including newly presented sheets.
+    static let usesCustomGlass: Bool = {
+        if #available(iOS 26, *) { return false }
+        return isEnabled
+    }()
 
     static var isClearStyle: Bool {
         get { UserDefaults.standard.bool(forKey: clearKey) }

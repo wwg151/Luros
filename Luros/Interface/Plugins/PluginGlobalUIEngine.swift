@@ -1205,7 +1205,7 @@ private final class PluginOverlayWidgetView: UIView {
         self.item = item
         self.onMove = onMove
         self.onTap = onTap
-        if #available(iOS 26, *) {
+        if !LiquidGlassAppearance.usesCustomGlass {
             let effect = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
             effect.clipsToBounds = true
             effect.layer.cornerCurve = .continuous

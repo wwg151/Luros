@@ -83,7 +83,7 @@ final class SidebarController: UIViewController {
     private var glassTabs: LiquidGlassSegmentedControl?
 
     private lazy var tabs: UIView = {
-        if #available(iOS 26, *) {
+        if !LiquidGlassAppearance.usesCustomGlass {
             let control = UISegmentedControl(items: Page.allCases.map { String(localized: $0.title) })
             control.selectedSegmentIndex = Page.sessions.rawValue
             // The picked page is a pane of the drawer's glass, not a white pill
@@ -265,14 +265,14 @@ final class SidebarController: UIViewController {
         super.traitCollectionDidChange(previousTraitCollection)
         if traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
             invalidateBackdrop()
-            if #unavailable(iOS 26) {
+            if LiquidGlassAppearance.usesCustomGlass {
                 LiquidGlassBackdropCache.shared.scheduleAppearanceRefresh()
             }
         }
     }
 
     func invalidateBackdrop() {
-        if #available(iOS 26, *) { return }
+        if !LiquidGlassAppearance.usesCustomGlass { return }
         LiquidGlass.invalidateBackdrop(for: backdropStage)
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }

@@ -68,7 +68,7 @@ final class SidebarFilesController: UIViewController {
 
     private lazy var newButton: UIButton = {
         let button: UIButton
-        if #available(iOS 26, *) {
+        if !LiquidGlassAppearance.usesCustomGlass {
             button = UIButton(type: .system)
             button.setImage(UIImage(systemName: "plus"), for: .normal)
         } else {

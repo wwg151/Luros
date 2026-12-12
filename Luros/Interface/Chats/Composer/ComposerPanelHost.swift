@@ -64,7 +64,7 @@ class ComposerPanel: UIView {
             effect.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             addSubview(effect)
             glassView = effect
-        } else {
+        } else if LiquidGlassAppearance.usesCustomGlass {
             let liquidGlass = LiquidGlassView(
                 style: .custom(LiquidGlassPreset.surface(shadowOpacity: 0.14)),
                 shape: .roundedRect(cornerRadius: ComposerMetrics.Radius.lg, continuous: true),
@@ -75,6 +75,17 @@ class ComposerPanel: UIView {
             LiquidGlassPreset.bind(liquidGlass) { LiquidGlassPreset.surface(shadowOpacity: 0.14) }
             insertSubview(liquidGlass, at: 0)
             liquidGlassView = liquidGlass
+        } else {
+            layer.borderWidth = 1 / UIScreen.main.scale
+            layer.borderColor = UIColor.separator.cgColor
+            let effect = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
+            effect.isUserInteractionEnabled = false
+            effect.layer.cornerRadius = ComposerMetrics.Radius.lg
+            effect.layer.cornerCurve = .continuous
+            effect.clipsToBounds = true
+            effect.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            insertSubview(effect, at: 0)
+            glassView = effect
         }
 
         titleLabel.font = .preferredFont(forTextStyle: .subheadline)

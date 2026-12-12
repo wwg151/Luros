@@ -40,8 +40,12 @@ final class MessageActionSheet: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .clear
-        if #unavailable(iOS 26) {
+        if #available(iOS 26, *) {
+            view.backgroundColor = .clear
+        } else {
+            view.backgroundColor = LiquidGlassAppearance.usesCustomGlass ? .clear : .systemGroupedBackground
+        }
+        if LiquidGlassAppearance.usesCustomGlass {
             let glass = LiquidGlassView(
                 style: .custom(LiquidGlassPreset.sheet()),
                 shape: .roundedRect(cornerRadius: 28, continuous: true),
@@ -204,8 +208,12 @@ final class EditMessageSheet: UIViewController, UITextViewDelegate, UIAdaptivePr
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .clear
-        if #unavailable(iOS 26) {
+        if #available(iOS 26, *) {
+            view.backgroundColor = .clear
+        } else {
+            view.backgroundColor = LiquidGlassAppearance.usesCustomGlass ? .clear : .systemBackground
+        }
+        if LiquidGlassAppearance.usesCustomGlass {
             let glass = LiquidGlassView(
                 style: .custom(LiquidGlassPreset.sheet()),
                 shape: .roundedRect(cornerRadius: 28, continuous: true),

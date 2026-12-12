@@ -78,8 +78,12 @@ final class ComposerChoiceSheet: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .clear
-        if #unavailable(iOS 26) {
+        if #available(iOS 26, *) {
+            view.backgroundColor = .clear
+        } else {
+            view.backgroundColor = LiquidGlassAppearance.usesCustomGlass ? .clear : .systemGroupedBackground
+        }
+        if LiquidGlassAppearance.usesCustomGlass {
             let glass = LiquidGlassView(
                 style: .custom(LiquidGlassPreset.sheet()),
                 shape: .roundedRect(cornerRadius: 28, continuous: true),
@@ -320,7 +324,7 @@ private final class ChoiceRow: UIControl {
 
     init(title: String, detail: String?, chosen: Bool) {
         super.init(frame: .zero)
-        if #available(iOS 26, *) {
+        if !LiquidGlassAppearance.usesCustomGlass {
             backgroundColor = .tertiarySystemFill
         } else {
             backgroundColor = chosen

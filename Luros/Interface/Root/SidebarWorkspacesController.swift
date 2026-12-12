@@ -26,7 +26,7 @@ final class SidebarWorkspacesController: UIViewController {
 
     private lazy var newButton: UIButton = {
         let button: UIButton
-        if #available(iOS 26, *) {
+        if !LiquidGlassAppearance.usesCustomGlass {
             var configuration = UIButton.Configuration.plain()
             configuration.title = String(localized: "New Project")
             configuration.image = UIImage(systemName: "plus")
@@ -91,7 +91,7 @@ final class SidebarWorkspacesController: UIViewController {
         newButton.snp.makeConstraints { x in
             x.top.equalToSuperview().offset(4)
             x.trailing.equalToSuperview().offset(-16)
-            if #available(iOS 26, *) {
+            if !LiquidGlassAppearance.usesCustomGlass {
                 x.height.equalTo(28)
             } else {
                 x.height.equalTo(32)

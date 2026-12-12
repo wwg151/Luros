@@ -240,7 +240,7 @@ final class ChatController: UIViewController {
         navigationItem.titleView = titleView
         navigationItem.largeTitleDisplayMode = .never
         let more: UIBarButtonItem
-        if #available(iOS 26, *) {
+        if !LiquidGlassAppearance.usesCustomGlass {
             more = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: nil)
             more.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self, weak more] completion in
                 guard let self, let more else { completion([]); return }
@@ -538,7 +538,7 @@ final class ChatController: UIViewController {
             },
         ]
         view.addSubview(latestMessageButton)
-        if #unavailable(iOS 26) {
+        if LiquidGlassAppearance.usesCustomGlass {
             let glass = LiquidGlassView(
                 style: .custom(LiquidGlassPreset.control(shadowOpacity: 0.16)),
                 shape: .circle,
@@ -601,7 +601,13 @@ final class ChatController: UIViewController {
             latestConfiguration = .glass()
         } else {
             latestConfiguration = .plain()
-            latestConfiguration.background.backgroundColor = .clear
+            if LiquidGlassAppearance.usesCustomGlass {
+                latestConfiguration.background.backgroundColor = .clear
+            } else {
+                let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+                blur.isUserInteractionEnabled = false
+                latestConfiguration.background.customView = blur
+            }
         }
         latestConfiguration.image = UIImage(systemName: "chevron.down")
         latestConfiguration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
@@ -957,7 +963,7 @@ final class ChatController: UIViewController {
     }
 
     private func scheduleBackdropInvalidation(force: Bool = false, minInterval: CFTimeInterval = 1.0 / 30.0) {
-        if #available(iOS 26, *) { return }
+        if !LiquidGlassAppearance.usesCustomGlass { return }
         guard backdropStage.window != nil else { return }
         let now = CACurrentMediaTime()
         if force || (now - lastBackdropInvalidation) >= minInterval {

@@ -40,8 +40,8 @@ final class GitGlassBackground: UIView {
         super.init(frame: .zero)
         isUserInteractionEnabled = false
         clipsToBounds = false
-        if #available(iOS 26.0, *) {
-            let effect = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+        if !LiquidGlassAppearance.usesCustomGlass {
+            let effect = UIVisualEffectView()
             effect.isUserInteractionEnabled = false
             if let cornerRadius {
                 effect.layer.cornerRadius = cornerRadius
@@ -107,6 +107,8 @@ final class GitGlassBackground: UIView {
                 effectView.backgroundColor = .clear
                 if #available(iOS 26.0, *) {
                     effectView.effect = UIGlassEffect(style: .regular)
+                } else {
+                    effectView.effect = UIBlurEffect(style: .systemThickMaterial)
                 }
             }
         }
@@ -132,8 +134,8 @@ enum GitGlassButton {
     @MainActor
     static func icon(_ symbol: String, pointSize: CGFloat = 17, label: String) -> UIButton {
         var configuration: UIButton.Configuration
-        if #available(iOS 26.0, *) {
-            configuration = .glass()
+        if !LiquidGlassAppearance.usesCustomGlass {
+            configuration = GitGlassButton.configuration(prominent: false)
         } else {
             configuration = .plain()
             configuration.background.backgroundColor = .clear
@@ -143,7 +145,7 @@ enum GitGlassButton {
         configuration.baseForegroundColor = GitTheme.onSurface
         let button = HitExpandedButton(configuration: configuration)
         button.accessibilityLabel = label
-        if #unavailable(iOS 26.0) {
+        if LiquidGlassAppearance.usesCustomGlass {
             let glass = LiquidGlassView(
                 style: .custom(LiquidGlassPreset.control(shadowOpacity: 0.14)),
                 shape: .circle,
@@ -169,8 +171,8 @@ enum GitGlassButton {
         destructive: Bool = false,
     ) -> UIButton {
         var configuration: UIButton.Configuration
-        if #available(iOS 26.0, *) {
-            configuration = prominent ? .prominentGlass() : .glass()
+        if !LiquidGlassAppearance.usesCustomGlass {
+            configuration = GitGlassButton.configuration(prominent: prominent)
         } else {
             configuration = .plain()
             configuration.background.backgroundColor = .clear
@@ -185,7 +187,7 @@ enum GitGlassButton {
         let button = UIButton(configuration: configuration)
         button.titleLabel?.adjustsFontSizeToFitWidth = true
         button.titleLabel?.minimumScaleFactor = 0.8
-        if #unavailable(iOS 26.0) {
+        if LiquidGlassAppearance.usesCustomGlass {
             @MainActor func configForButton() -> LiquidGlassConfiguration {
                 if prominent {
                     return LiquidGlassPreset.tinted(GitTheme.primary, intensity: 0.42, shadowOpacity: 0.10)
@@ -396,8 +398,8 @@ class GitBottomSheetController: UIViewController {
                 $0.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             }
             var closeConfiguration: UIButton.Configuration
-            if #available(iOS 26.0, *) {
-                closeConfiguration = .glass()
+            if !LiquidGlassAppearance.usesCustomGlass {
+                closeConfiguration = GitGlassButton.configuration(prominent: false)
             } else {
                 closeConfiguration = .plain()
                 closeConfiguration.background.backgroundColor = .clear
@@ -406,7 +408,7 @@ class GitBottomSheetController: UIViewController {
             closeConfiguration.cornerStyle = .capsule
             let close = UIButton(configuration: closeConfiguration)
             close.accessibilityLabel = String(localized: "Close")
-            if #unavailable(iOS 26.0) {
+            if LiquidGlassAppearance.usesCustomGlass {
                 let glass = LiquidGlassView(
                     style: .custom(LiquidGlassPreset.control(shadowOpacity: 0.12)),
                     shape: .circle,

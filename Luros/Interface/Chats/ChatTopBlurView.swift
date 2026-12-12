@@ -41,13 +41,15 @@ final class ChatTopBlurView: UIView, LiquidGlassRenderable {
     /// Shared backdrop source refracted by the Metal progressive variable blur on iOS 16–25.
     weak var backdropSourceView: UIView? {
         didSet {
-            guard backdropSourceView !== oldValue else { return }
+            guard LiquidGlassAppearance.usesCustomGlass, backdropSourceView !== oldValue else { return }
             needsRender = true
             LiquidGlassScheduler.shared.wake(minimumDuration: 0.30)
         }
     }
 
     private let frost = CAGradientLayer()
+    private var blurView: UIVisualEffectView?
+    private var blurMask: CAGradientLayer?
     private var metalLayer: CAMetalLayer?
     private var needsRender = true
     private var lastFingerprint: RenderFingerprint?
@@ -80,7 +82,19 @@ final class ChatTopBlurView: UIView, LiquidGlassRenderable {
         }
         guard #available(iOS 26, *) else {
             clipsToBounds = false
-            if let engine = LiquidGlassEngine.shared {
+            if !LiquidGlassAppearance.usesCustomGlass {
+                let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterial))
+                blur.isUserInteractionEnabled = false
+                blur.isAccessibilityElement = false
+                blur.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                let mask = CAGradientLayer()
+                mask.colors = [UIColor.black.cgColor, UIColor.clear.cgColor]
+                mask.locations = [0, 1]
+                blur.layer.mask = mask
+                addSubview(blur)
+                blurView = blur
+                blurMask = mask
+            } else if let engine = LiquidGlassEngine.shared {
                 let mLayer = CAMetalLayer()
                 mLayer.device = engine.device
                 mLayer.pixelFormat = .bgra8Unorm
@@ -126,6 +140,7 @@ final class ChatTopBlurView: UIView, LiquidGlassRenderable {
         if let observer { NotificationCenter.default.removeObserver(observer) }
         if #unavailable(iOS 26) {
             Task { @MainActor in
+                guard LiquidGlassAppearance.usesCustomGlass else { return }
                 LiquidGlassScheduler.shared.updateDisplayLinkState()
             }
         }
@@ -151,6 +166,8 @@ final class ChatTopBlurView: UIView, LiquidGlassRenderable {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         frost.frame = bounds
+        blurView?.frame = bounds
+        blurMask?.frame = bounds
         veil?.frame = bounds
         if let metalLayer {
             let canvas = canvasBoundsForMetal
@@ -167,14 +184,14 @@ final class ChatTopBlurView: UIView, LiquidGlassRenderable {
             }
         }
         CATransaction.commit()
-        if #unavailable(iOS 26), window != nil {
+        if LiquidGlassAppearance.usesCustomGlass, window != nil {
             LiquidGlassScheduler.shared.wake(minimumDuration: 0.30)
         }
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
-        if #unavailable(iOS 26), traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
+        if LiquidGlassAppearance.usesCustomGlass, traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
             lastFingerprint = nil
             needsRender = true
             LiquidGlassBackdropCache.shared.scheduleAppearanceRefresh()
@@ -198,6 +215,23 @@ final class ChatTopBlurView: UIView, LiquidGlassRenderable {
         }
         let reduceTransparency = UIAccessibility.isReduceTransparencyEnabled
         layer.filters = reduceTransparency ? nil : variableBlurFilter.map { [$0] }
+        if let blurView {
+            blurView.isHidden = reduceTransparency
+            // The material is milk in light mode and thin in both, so the bar
+            // read as a window onto the page and as white rather than as the
+            // page. Its own colour, laid on all but solid and thinning only
+            // at the very bottom, is the frosted edge it should be.
+            frost.colors = [UIColor.clear.cgColor, UIColor.clear.cgColor]
+            veil?.gradient.locations = reduceTransparency ? [0, 0.85, 1] : [0, 0.7, 1]
+            veil?.gradient.colors = color.map {
+                [
+                    $0.cgColor,
+                    $0.withAlphaComponent(reduceTransparency ? 1.0 : 0.85).cgColor,
+                    $0.withAlphaComponent(0).cgColor,
+                ]
+            } ?? [UIColor.clear.cgColor, UIColor.clear.cgColor, UIColor.clear.cgColor]
+            return
+        }
         if let veil {
             frost.colors = [UIColor.clear.cgColor, UIColor.clear.cgColor]
             let useMetalBlur = !reduceTransparency && (metalLayer != nil)
@@ -226,7 +260,8 @@ final class ChatTopBlurView: UIView, LiquidGlassRenderable {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if #unavailable(iOS 26) {
+        if blurView != nil { return }
+        if LiquidGlassAppearance.usesCustomGlass {
             if window != nil {
                 LiquidGlassScheduler.shared.register(self)
                 needsRender = true

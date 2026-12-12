@@ -660,7 +660,7 @@ extension UISwitch: LurosToggleControl {}
 @MainActor
 public enum LurosSwitch {
     public static func make() -> UIControl & LurosToggleControl {
-        if #available(iOS 26, *) {
+        if !LiquidGlassAppearance.usesCustomGlass {
             return UISwitch()
         }
         return LiquidGlassSwitch()

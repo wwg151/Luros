@@ -65,7 +65,7 @@ final class SidebarSessionsController: UIViewController {
 
     private lazy var newChatButton: UIButton = {
         let button: UIButton
-        if #available(iOS 26, *) {
+        if !LiquidGlassAppearance.usesCustomGlass {
             button = UIButton(type: .system)
             button.setImage(UIImage(systemName: "square.and.pencil"), for: .normal)
         } else {

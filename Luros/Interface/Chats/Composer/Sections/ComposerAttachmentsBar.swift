@@ -107,7 +107,13 @@ private final class AttachmentCell: UICollectionViewCell {
         } else {
             configuration = .plain()
             configuration.baseForegroundColor = .white
-            configuration.background.backgroundColor = .clear
+            if LiquidGlassAppearance.usesCustomGlass {
+                configuration.background.backgroundColor = .clear
+            } else {
+                let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+                blur.isUserInteractionEnabled = false
+                configuration.background.customView = blur
+            }
         }
         configuration.image = UIImage(
             systemName: "xmark",
@@ -116,7 +122,7 @@ private final class AttachmentCell: UICollectionViewCell {
         configuration.cornerStyle = .capsule
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
         deleteButton.configuration = configuration
-        if #unavailable(iOS 26) {
+        if LiquidGlassAppearance.usesCustomGlass {
             @MainActor func badgeConfig() -> LiquidGlassConfiguration {
                 var c = LiquidGlassPreset.control(shadowOpacity: 0.14)
                 c.shadowRadius = 6.0

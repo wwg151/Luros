@@ -716,7 +716,7 @@ private final class DesktopPetSliderCell: UITableViewCell {
     private var onChange: ((Float) -> Void)?
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
-        if #available(iOS 26, *) {
+        if !LiquidGlassAppearance.usesCustomGlass {
             nativeSlider = UISlider()
             glassSlider = nil
         } else {

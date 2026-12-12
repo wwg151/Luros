@@ -32,7 +32,7 @@ final class ComposerGiantButton: UIButton {
             effect.isUserInteractionEnabled = false
             backgroundView = effect
             contentContainer = effect.contentView
-        } else {
+        } else if LiquidGlassAppearance.usesCustomGlass {
             let liquidGlass = LiquidGlassView(
                 style: .custom(LiquidGlassPreset.control(shadowOpacity: 0.14)),
                 shape: .roundedRect(cornerRadius: 16, continuous: true),
@@ -43,6 +43,14 @@ final class ComposerGiantButton: UIButton {
             LiquidGlassPreset.bind(liquidGlass) { LiquidGlassPreset.control(shadowOpacity: 0.14) }
             liquidGlassView = liquidGlass
             contentContainer = liquidGlass.contentView
+        } else {
+            let effect = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
+            effect.clipsToBounds = true
+            effect.layer.cornerRadius = 16
+            effect.layer.cornerCurve = .continuous
+            effect.isUserInteractionEnabled = false
+            backgroundView = effect
+            contentContainer = effect.contentView
         }
         super.init(frame: .zero)
         clipsToBounds = false

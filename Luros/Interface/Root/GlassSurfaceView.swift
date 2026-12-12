@@ -47,7 +47,7 @@ final class GlassSurfaceView: UIView {
             addSubview(effect)
             effect.snp.makeConstraints { $0.edges.equalToSuperview() }
             effectView = effect
-        } else if cornerRadius > 0 {
+        } else if cornerRadius > 0, LiquidGlassAppearance.usesCustomGlass {
             let config = LiquidGlassPreset.surface(shadowOpacity: 0)
             let liquidGlass = LiquidGlassView(
                 style: .custom(config),
@@ -63,6 +63,9 @@ final class GlassSurfaceView: UIView {
         } else {
             let effect = UIVisualEffectView()
             effect.effect = UIBlurEffect(style: material)
+            effect.layer.cornerRadius = cornerRadius
+            effect.layer.cornerCurve = .continuous
+            effect.clipsToBounds = cornerRadius > 0
             addSubview(effect)
             effect.snp.makeConstraints { $0.edges.equalToSuperview() }
             effectView = effect

@@ -164,7 +164,7 @@ final class GitController: UIViewController {
             for page in self.pages {
                 (page as? GitPage)?.applySession()
             }
-            if #unavailable(iOS 26) {
+            if LiquidGlassAppearance.usesCustomGlass {
                 LiquidGlass.invalidateBackdrop(for: self.scroll)
             }
         }
@@ -687,7 +687,7 @@ extension GitController: GitPageHost {
     }
 
     func gitInvalidateTabsBackdrop(force: Bool = false) {
-        if #available(iOS 26, *) { return }
+        if !LiquidGlassAppearance.usesCustomGlass { return }
         let now = CACurrentMediaTime()
         if force || (now - lastTabsBackdropInvalidation) >= (1.0 / 60.0) {
             trailingTabsInvalidation?.cancel()

@@ -75,7 +75,7 @@ final class SidebarSearchField: UIView {
         surface.clipsToBounds = true
         addSubview(surface)
         surface.snp.makeConstraints { x in x.edges.equalToSuperview() }
-        if #unavailable(iOS 26) {
+        if LiquidGlassAppearance.usesCustomGlass {
             let config = LiquidGlassPreset.control(shadowOpacity: 0.08)
             let glass = LiquidGlassView(
                 style: .custom(config),

@@ -114,7 +114,7 @@ class ComposerView: ComposerSectionView {
             effectView.clipsToBounds = true
             addSubview(effectView)
             glassEffectView = effectView
-        } else {
+        } else if LiquidGlassAppearance.usesCustomGlass {
             let config = LiquidGlassPreset.surface(shadowOpacity: 0.16)
             let liquidGlass = LiquidGlassView(
                 style: .custom(config),
@@ -126,6 +126,14 @@ class ComposerView: ComposerSectionView {
             LiquidGlassPreset.bind(liquidGlass) { LiquidGlassPreset.surface(shadowOpacity: 0.16) }
             addSubview(liquidGlass)
             liquidGlassView = liquidGlass
+        } else {
+            let effectView = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
+            effectView.isUserInteractionEnabled = false
+            effectView.layer.cornerRadius = shadowContainer.layer.cornerRadius
+            effectView.layer.cornerCurve = .continuous
+            effectView.clipsToBounds = true
+            addSubview(effectView)
+            glassEffectView = effectView
         }
 
         applyShadowStyle()

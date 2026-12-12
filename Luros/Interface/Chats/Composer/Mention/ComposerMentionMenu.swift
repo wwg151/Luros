@@ -28,7 +28,7 @@ final class ComposerMentionMenu: UIView {
             effect.clipsToBounds = true
             glassEffectView = effect
             contentHost = effect.contentView
-        } else {
+        } else if LiquidGlassAppearance.usesCustomGlass {
             let liquidGlass = LiquidGlassView(
                 style: .custom(LiquidGlassPreset.surface(shadowOpacity: 0.16)),
                 shape: .roundedRect(cornerRadius: ComposerMetrics.Radius.lg, continuous: true),
@@ -38,6 +38,8 @@ final class ComposerMentionMenu: UIView {
             LiquidGlassPreset.bind(liquidGlass) { LiquidGlassPreset.surface(shadowOpacity: 0.16) }
             liquidGlassView = liquidGlass
             contentHost = liquidGlass.contentView
+        } else {
+            contentHost = UIView()
         }
         super.init(frame: frame)
 
@@ -47,6 +49,16 @@ final class ComposerMentionMenu: UIView {
             addSubview(glassEffectView)
         } else if let liquidGlassView {
             addSubview(liquidGlassView)
+        } else {
+            backgroundColor = .secondarySystemGroupedBackground
+            layer.cornerRadius = ComposerMetrics.Radius.lg
+            layer.cornerCurve = .continuous
+            layer.borderWidth = 1 / UIScreen.main.scale
+            layer.borderColor = UIColor.separator.cgColor
+            clipsToBounds = true
+            contentHost.frame = bounds
+            contentHost.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            addSubview(contentHost)
         }
 
         tableView.dataSource = self

@@ -727,7 +727,7 @@ final class RootInterfaceController: UIViewController {
                 ? String(localized: "Hide Sidebar")
                 : String(localized: "Show Sidebar")
             let barItem: RootBarItem
-            if #available(iOS 26, *) {
+            if !LiquidGlassAppearance.usesCustomGlass {
                 barItem = RootBarItem(
                     image: UIImage(systemName: symbolName),
                     primaryAction: UIAction { [weak self] _ in self?.toggleSidebar() },

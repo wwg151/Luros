@@ -432,7 +432,7 @@ final class PluginGlobalBannerView: UIView {
         clipsToBounds = false
         layer.cornerRadius = 16
         layer.cornerCurve = .continuous
-        if #unavailable(iOS 26) {
+        if LiquidGlassAppearance.usesCustomGlass {
             let glass = LiquidGlassView(
                 style: .custom(LiquidGlassPreset.control(shadowOpacity: 0.12)),
                 shape: .roundedRect(cornerRadius: 16, continuous: true),

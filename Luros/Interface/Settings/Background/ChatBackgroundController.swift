@@ -29,6 +29,7 @@ final class ChatBackgroundController: TableController {
         case opacity
         case remove
         case bubble(ChatBubbleStyle)
+        case enableGlass
         case clearGlass
     }
 
@@ -73,7 +74,7 @@ final class ChatBackgroundController: TableController {
         }
         dataSource.footerTitle = { section in
             section == .glass
-                ? String(localized: "Uses frosted Regular glass by default. Turn on for crystal-clear glass.")
+                ? String(localized: "Restart Luros after changing Enable Glass.") + "\n" + String(localized: "Uses frosted Regular glass by default. Turn on for crystal-clear glass.")
                 : nil
         }
         updateRows()
@@ -161,10 +162,17 @@ final class ChatBackgroundController: TableController {
         if #unavailable(iOS 26) {
             sections.append((.glass, [
                 RowContent(
+                    row: .enableGlass,
+                    title: String(localized: "Enable Glass"),
+                    detail: nil,
+                    selected: LiquidGlassAppearance.isEnabled,
+                    preview: nil,
+                ),
+                RowContent(
                     row: .clearGlass,
                     title: String(localized: "Clear Glass"),
                     detail: nil,
-                    selected: false,
+                    selected: LiquidGlassAppearance.isEnabled,
                     preview: nil,
                 ),
             ]))
@@ -207,17 +215,30 @@ final class ChatBackgroundController: TableController {
             cell.accessibilityTraits = [.button]
             content.textProperties.color = .systemRed
             cell.contentConfiguration = content
-        case .clearGlass:
+        case .enableGlass, .clearGlass:
             cell.clipsToBounds = false
             cell.contentView.clipsToBounds = false
             let toggle = (cell.accessoryView as? (UIControl & LurosToggleControl)) ?? LurosSwitch.make()
             toggle.removeTarget(nil, action: nil, for: .valueChanged)
-            toggle.isOn = LiquidGlassAppearance.isClearStyle
+            let master = value.row == .enableGlass
+            toggle.isEnabled = master || LiquidGlassAppearance.isEnabled
+            toggle.isUserInteractionEnabled = toggle.isEnabled
+            toggle.alpha = toggle.isEnabled ? 1 : 0.5
+            toggle.isOn = master ? LiquidGlassAppearance.isEnabled : LiquidGlassAppearance.isClearStyle
+            if !toggle.isEnabled {
+                content.textProperties.color = .secondaryLabel
+                cell.contentConfiguration = content
+            }
             toggle.accessibilityLabel = value.title
             toggle.addAction(
-                UIAction(identifier: UIAction.Identifier("clear-glass")) { [weak toggle] _ in
+                UIAction(identifier: UIAction.Identifier("glass-setting")) { [weak self, weak toggle] _ in
                     guard let toggle else { return }
-                    LiquidGlassAppearance.isClearStyle = toggle.isOn
+                    if master {
+                        LiquidGlassAppearance.isEnabled = toggle.isOn
+                        self?.updateRows()
+                    } else {
+                        LiquidGlassAppearance.isClearStyle = toggle.isOn
+                    }
                 },
                 for: .valueChanged,
             )
@@ -257,7 +278,7 @@ final class ChatBackgroundController: TableController {
             }
         case .remove:
             confirmRemoval()
-        case .clearGlass:
+        case .enableGlass, .clearGlass:
             break
         }
     }
@@ -412,7 +433,7 @@ private final class OpacityCell: UITableViewCell {
     var onChange: ((Double) -> Void)?
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
-        if #available(iOS 26, *) {
+        if !LiquidGlassAppearance.usesCustomGlass {
             nativeSlider = UISlider()
             glassSlider = nil
         } else {
