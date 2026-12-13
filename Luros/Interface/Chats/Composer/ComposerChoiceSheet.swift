@@ -80,10 +80,8 @@ final class ComposerChoiceSheet: UIViewController {
         super.viewDidLoad()
         if #available(iOS 26, *) {
             view.backgroundColor = .clear
-        } else {
-            view.backgroundColor = LiquidGlassAppearance.usesCustomGlass ? .clear : .systemGroupedBackground
-        }
-        if LiquidGlassAppearance.usesCustomGlass {
+        } else if LiquidGlassAppearance.isEnabled {
+            view.backgroundColor = .clear
             let glass = LiquidGlassView(
                 style: .custom(LiquidGlassPreset.sheet()),
                 shape: .roundedRect(cornerRadius: 28, continuous: true),
@@ -96,6 +94,8 @@ final class ComposerChoiceSheet: UIViewController {
             view.insertSubview(glass, at: 0)
             glass.snp.makeConstraints { make in make.edges.equalToSuperview() }
             liquidGlassView = glass
+        } else {
+            view.backgroundColor = .systemGroupedBackground
         }
 
         let titleLabel = UILabel()
@@ -299,7 +299,9 @@ final class ComposerChoiceSheet: UIViewController {
                     min(context.maximumDetentValue, height)
                 }]
                 controller.prefersGrabberVisible = true
-                controller.preferredCornerRadius = 28
+                if #unavailable(iOS 26), LiquidGlassAppearance.isEnabled {
+                    controller.preferredCornerRadius = 28
+                }
                 controller.prefersEdgeAttachedInCompactHeight = true
             }
         } else {
@@ -324,7 +326,9 @@ private final class ChoiceRow: UIControl {
 
     init(title: String, detail: String?, chosen: Bool) {
         super.init(frame: .zero)
-        if !LiquidGlassAppearance.usesCustomGlass {
+        if #available(iOS 26, *) {
+            backgroundColor = .tertiarySystemFill
+        } else if !LiquidGlassAppearance.isEnabled {
             backgroundColor = .tertiarySystemFill
         } else {
             backgroundColor = chosen

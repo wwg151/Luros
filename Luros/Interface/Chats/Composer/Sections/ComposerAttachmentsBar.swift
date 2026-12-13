@@ -77,6 +77,8 @@ private final class AttachmentCell: UICollectionViewCell {
     private let nameLabel = UILabel()
     private let textLabel = UILabel()
     private let deleteButton = UIButton(type: .system)
+    private var deleteGlassView: LiquidGlassView?
+    private var appearanceObserver: NSObjectProtocol?
     @objc dynamic var remove: (() -> Void)?
 
     override init(frame: CGRect) {
@@ -107,13 +109,7 @@ private final class AttachmentCell: UICollectionViewCell {
         } else {
             configuration = .plain()
             configuration.baseForegroundColor = .white
-            if LiquidGlassAppearance.usesCustomGlass {
-                configuration.background.backgroundColor = .clear
-            } else {
-                let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
-                blur.isUserInteractionEnabled = false
-                configuration.background.customView = blur
-            }
+            configuration.background.backgroundColor = .clear
         }
         configuration.image = UIImage(
             systemName: "xmark",
@@ -122,7 +118,7 @@ private final class AttachmentCell: UICollectionViewCell {
         configuration.cornerStyle = .capsule
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
         deleteButton.configuration = configuration
-        if LiquidGlassAppearance.usesCustomGlass {
+        if #unavailable(iOS 26) {
             @MainActor func badgeConfig() -> LiquidGlassConfiguration {
                 var c = LiquidGlassPreset.control(shadowOpacity: 0.14)
                 c.shadowRadius = 6.0
@@ -142,11 +138,44 @@ private final class AttachmentCell: UICollectionViewCell {
             deleteButton.insertSubview(glass, at: 0)
             glass.frame = deleteButton.bounds
             glass.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            deleteGlassView = glass
+
+            appearanceObserver = NotificationCenter.default.addObserver(
+                forName: LiquidGlassAppearance.changed,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.applyDeleteButtonStyle()
+                }
+            }
+            applyDeleteButtonStyle()
         }
         deleteButton.accessibilityLabel = String(localized: "Remove Attachment")
         deleteButton.addAction(UIAction { [weak self] _ in self?.remove?() }, for: .touchUpInside)
         isAccessibilityElement = true
         accessibilityTraits = .button
+    }
+
+    deinit {
+        if let appearanceObserver {
+            NotificationCenter.default.removeObserver(appearanceObserver)
+        }
+    }
+
+    private func applyDeleteButtonStyle() {
+        guard #unavailable(iOS 26), var configuration = deleteButton.configuration else { return }
+        let useGlass = LiquidGlassAppearance.isEnabled
+        deleteGlassView?.isHidden = !useGlass
+        if useGlass {
+            configuration.background.customView = nil
+            configuration.background.backgroundColor = .clear
+        } else {
+            let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+            blur.isUserInteractionEnabled = false
+            configuration.background.customView = blur
+        }
+        deleteButton.configuration = configuration
     }
 
     @available(*, unavailable)
