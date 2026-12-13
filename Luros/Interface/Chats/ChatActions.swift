@@ -19,6 +19,7 @@ enum ChatActions {
         anchor: UIBarButtonItem,
         onOpenGit: @escaping () -> Void,
         onNewChat: @escaping () -> Void,
+        onPrepareDistribution: @escaping (String) -> Void,
         onDelete: @escaping (UUID) -> Void,
         completion: @escaping ([UIMenuElement]) -> Void,
     ) {
@@ -65,6 +66,7 @@ enum ChatActions {
                 distributionBlocker: (project?.buildMethod ?? .missingDescription).shortBlocker,
                 chatActions: chatActions,
                 leadingFolderActions: [git],
+                onPrepareDistribution: onPrepareDistribution,
             )
             completion(projectActions.children + [deletion])
         }

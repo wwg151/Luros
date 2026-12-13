@@ -27,7 +27,7 @@ final class ProjectDistributionController: TableController {
     }
 
     private enum Row: Hashable {
-        case project, platform, obfuscation(BuildConfiguration), androidPerformance, androidSigning, package(BuildBootstrap), apk(BuildConfiguration), publish, target(BuildBootstrap), configuration(BuildConfiguration), checking, ready, blocker(Int), configureSigning, issue(Int), prepare, unavailable
+        case project, platform, icon, obfuscation(BuildConfiguration), androidPerformance, androidSigning, package(BuildBootstrap), apk(BuildConfiguration), publish, target(BuildBootstrap), configuration(BuildConfiguration), checking, ready, blocker(Int), configureSigning, issue(Int), prepare, unavailable
     }
 
     private struct RowContent: Equatable {
@@ -39,8 +39,13 @@ final class ProjectDistributionController: TableController {
         var spokenValue: String?
         var selected = false
         var enabled = true
+        var iconBytes: Data?
     }
 
+    private var icon: DistributionIconFile?
+    private var iconReader: Task<Void, Never>?
+    private var iconRepository: DistributionRepository?
+    private weak var iconPage: DistributionIconController?
     private let projectName: String
     /// Asks the project's conversation to prepare the package; nil where
     /// the page was not opened from one.
@@ -176,7 +181,19 @@ final class ProjectDistributionController: TableController {
             refreshCheck()
         }
         refreshPackages()
+        refreshIcon()
         hasAppeared = true
+    }
+
+    private func refreshIcon() {
+        iconReader?.cancel()
+        let name = projectName
+        iconReader = Task { [weak self] in
+            let found = await DistributionProject.icon(named: name)
+            guard let self, !Task.isCancelled else { return }
+            icon = found
+            updateRows()
+        }
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
@@ -193,6 +210,13 @@ final class ProjectDistributionController: TableController {
             presentAPKActions(apk, at: indexPath)
         case .publish:
             publish()
+        case .icon:
+            guard let icon else { return }
+            let page = DistributionIconController(projectName: projectName, icon: icon, repository: iconRepository) { [weak self] in
+                self?.refreshIcon()
+            }
+            iconPage = page
+            navigationController?.pushViewController(page, animated: true)
         case let .target(target) where target != selectedTarget:
             selectedTarget = target
             refreshCheck()
@@ -236,6 +260,11 @@ final class ProjectDistributionController: TableController {
         switch value.row {
         case .project, .platform:
             break
+        case .icon:
+            if let bytes = value.iconBytes { content.image = UIImage(data: bytes, scale: 8) }
+            cell.accessoryType = .disclosureIndicator
+            cell.selectionStyle = .default
+            cell.accessibilityTraits = .button
         case let .apk(configuration):
             content.image = UIImage(systemName: "shippingbox.fill")
             content.imageProperties.tintColor = .systemGreen
@@ -446,6 +475,9 @@ final class ProjectDistributionController: TableController {
                 selected: signingReady,
             ))
         }
+        if let icon, method != .gradle, !isIPA {
+            projectRows.append(RowContent(row: .icon, text: String(localized: "Image"), secondaryText: icon.localPath, iconBytes: icon.png))
+        }
         var sections: [(Section, [RowContent])] = [(.project, projectRows)]
         if method == .gradle {
             let builtAPKs = [BuildConfiguration.release, .debug].compactMap { androidAPKs[$0] }
@@ -597,6 +629,9 @@ final class ProjectDistributionController: TableController {
                 } else {
                     // the link needs no network; a failure leaves every package unpublished
                     let linked = try? await LurosService.app.distributionRepositoryList(repositories: false).linked
+                    guard !Task.isCancelled else { return }
+                    iconRepository = linked
+                    iconPage?.updateRepository(linked)
                     found = await DistributionPackages.newest(
                         projectID: project.id,
                         package: project.package,
@@ -779,9 +814,7 @@ final class ProjectDistributionController: TableController {
                 animated: true,
             )
         }
-        // a version packaged before needs no question when its package is listed above
-        let asked = issues.filter { $0.code != DistributionAdvice.versionPackaged || packages[target] == nil }
-        guard !asked.isEmpty else {
+        guard !issues.isEmpty else {
             open()
             return
         }
@@ -1014,6 +1047,18 @@ enum DistributionProject {
             throw LurosError(.badRequest, blocker)
         }
         return project.id
+    }
+
+    static func icon(named name: String) async -> DistributionIconFile? {
+        guard let project = try? await resolve(named: name), !project.isIPA else { return nil }
+        let packageID: String?
+        switch project.method {
+        case .description: packageID = project.package?.id
+        case .script: packageID = await DistributionPackages.uniqueReleasePackageID(projectID: project.id)
+        default: return nil
+        }
+        guard let packageID, !Task.isCancelled else { return nil }
+        return await Task.detached { DistributionIconFile.read(projectName: name, packageID: packageID) }.value
     }
 
     /// What the distribution pages read from a project's manifest.

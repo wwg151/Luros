@@ -26,6 +26,7 @@ enum ProjectActions {
         distributionBlocker: String? = nil,
         chatActions: [UIKit.UIAction] = [],
         leadingFolderActions: [UIKit.UIAction] = [],
+        onPrepareDistribution: ((String) -> Void)? = nil,
     ) -> UIMenu {
         let folders = folderActions(
             from: presenter,
@@ -62,7 +63,7 @@ enum ProjectActions {
             attributes: distributionBlocker == nil ? [] : .disabled,
         ) { [weak presenter] _ in
             presenter?.presentPageAsFormSheet(
-                ProjectDistributionController(projectName: projectName),
+                ProjectDistributionController(projectName: projectName, onPrepare: onPrepareDistribution),
             )
         }
         return UIMenu(children: [
