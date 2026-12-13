@@ -1,4 +1,5 @@
 import Litext
+import LurosCore
 import Then
 import UIKit
 
@@ -244,7 +245,7 @@ final class RootInterfaceController: UIViewController {
         )
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(syncViewedChat),
+            selector: #selector(becameActiveForLaunch),
             name: UIApplication.didBecomeActiveNotification,
             object: nil,
         )
@@ -298,9 +299,89 @@ final class RootInterfaceController: UIViewController {
         super.viewDidAppear(animated)
         guard WelcomeFlow.shouldPresent else {
             StorageWarning.checkFreeSpace(from: self)
+            checkLaunchUpdate()
             return
         }
         presentWelcome()
+    }
+
+    @objc private dynamic func becameActiveForLaunch() {
+        syncViewedChat()
+        if !WelcomeFlow.shouldPresent { checkLaunchUpdate() }
+    }
+
+    private static var didCheckLaunchUpdate = false
+    private static let skippedUpdateKey = "Luros.skippedLaunchUpdateVersion"
+
+    private func checkLaunchUpdate() {
+        guard !Self.didCheckLaunchUpdate,
+              view.window?.windowScene?.activationState == .foregroundActive else { return }
+        Self.didCheckLaunchUpdate = true
+        Task { @MainActor [weak self] in
+            let manager = AppUpdateManager.shared
+            guard case let .available(release) = await manager.checkForUpdates(),
+                  let self, !manager.isUpdating else { return }
+            if let raw = UserDefaults.standard.string(forKey: Self.skippedUpdateKey),
+               let skipped = SemanticVersion(raw), release.version <= skipped { return }
+            self.showLaunchUpdate(release)
+        }
+    }
+
+    // Keep the card in the home view, behind any sheet already on screen.
+    private func showLaunchUpdate(_ release: AppUpdateRelease) {
+        let card = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterial))
+        card.layer.cornerRadius = 18
+        card.layer.cornerCurve = .continuous
+        card.clipsToBounds = true
+        let title = UILabel()
+        title.font = .preferredFont(forTextStyle: .headline)
+        title.adjustsFontForContentSizeCategory = true
+        title.numberOfLines = 0
+        title.textAlignment = .center
+        title.text = String(localized: "Update available · v\(release.version.description)")
+
+        var skip = UIButton.Configuration.tinted()
+        skip.title = String(localized: "Skip This Version")
+        var update = UIButton.Configuration.filled()
+        update.title = String(localized: "Update Now")
+        let later = UIButton(configuration: skip, primaryAction: UIAction { [weak card] _ in
+            UserDefaults.standard.set(release.version.description, forKey: Self.skippedUpdateKey)
+            card?.removeFromSuperview()
+        })
+        let now = UIButton(configuration: update, primaryAction: UIAction { [weak self, weak card] _ in
+            guard let self, self.presentedViewController == nil,
+                  !AppUpdateManager.shared.isUpdating else { return }
+            card?.removeFromSuperview()
+            self.presentUpdateSheet(for: release)
+        })
+        let actions = UIStackView(arrangedSubviews: [later, now])
+        actions.axis = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .vertical : .horizontal
+        actions.distribution = .fillEqually
+        actions.spacing = 10
+        let stack = UIStackView(arrangedSubviews: [title, actions])
+        stack.axis = .vertical
+        stack.spacing = 12
+        card.contentView.addSubview(stack)
+        view.addSubview(card)
+        card.translatesAutoresizingMaskIntoConstraints = false
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        let safe = view.safeAreaLayoutGuide
+        let width = card.widthAnchor.constraint(equalTo: safe.widthAnchor, constant: -24)
+        width.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            width, card.widthAnchor.constraint(lessThanOrEqualToConstant: 440),
+            card.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            card.topAnchor.constraint(equalTo: safe.topAnchor, constant: 8),
+            stack.topAnchor.constraint(equalTo: card.contentView.topAnchor, constant: 16),
+            stack.bottomAnchor.constraint(equalTo: card.contentView.bottomAnchor, constant: -16),
+            stack.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: card.contentView.trailingAnchor, constant: -16),
+            later.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            now.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+        ])
+        card.alpha = 0
+        UIView.animate(withDuration: 0.2) { card.alpha = 1 }
+        UIAccessibility.post(notification: .layoutChanged, argument: title)
     }
 
     /// Space freed while the app was away lets the chats kept in memory

@@ -250,7 +250,13 @@ final class AboutViewController: UITableViewController {
         }
     }
 
-    private func presentUpdateSheet(for release: AppUpdateRelease) {
+    deinit {
+        checkTask?.cancel()
+    }
+}
+
+extension UIViewController {
+    func presentUpdateSheet(for release: AppUpdateRelease) {
         let sheet = AppUpdateSheetController(release: release)
         let nav = UINavigationController(rootViewController: sheet)
         if let presentation = nav.sheetPresentationController {
@@ -258,9 +264,5 @@ final class AboutViewController: UITableViewController {
             presentation.prefersGrabberVisible = true
         }
         present(nav, animated: true)
-    }
-
-    deinit {
-        checkTask?.cancel()
     }
 }
