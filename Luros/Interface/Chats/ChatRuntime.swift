@@ -852,7 +852,9 @@ final class ChatRuntime {
             // quit, or the host restarted): there is no run left to stop, and
             // the row must not keep saying it is. Waiting on a host that has
             // nothing to stop is what made Stop look broken.
-            records[id]?.summary.isWorking = works(id)
+            // Read records before opening the dictionary's mutable subscript.
+            let stillWorks = works(id)
+            records[id]?.summary.isWorking = stillWorks
             records[id]?.run = .ended
             changed(id, urgent: true)
             return
