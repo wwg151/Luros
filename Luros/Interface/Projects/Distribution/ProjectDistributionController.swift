@@ -8,7 +8,7 @@ import UIKit
 /// (`DistributionPackages`), each Built, Shared or Published: the selected
 /// ones are published together in one commit, and any one is shared from
 /// its row, as its build made it, so a version already packaged needs no
-/// second build. Below them, pick a target, see what the package should not
+/// second build. Below them, pick one or both targets, see what the package should not
 /// carry yet, then build on its own page (`DistributionBuildController`).
 /// What the check finds is advice: Build still goes ahead after a
 /// confirmation, which a version packaged before does not ask for when its
@@ -51,7 +51,15 @@ final class ProjectDistributionController: TableController {
     /// the page was not opened from one.
     private let onPrepare: ((String) -> Void)?
     @objc private dynamic var displayName: String?
-    private var selectedTarget: BuildBootstrap? = .roothide
+    private var selectedTargets: Set<BuildBootstrap> = [.roothide]
+    private var checkedProjectID: String?
+    private var buildTargets: [BuildBootstrap] {
+        choosesConfiguration ? [.roothide] : BuildBootstrap.allCases.filter { selectedTargets.contains($0) }
+    }
+    // A nil bootstrap asks the distribution check to consider both targets.
+    private var selectedTarget: BuildBootstrap? {
+        buildTargets.count == 1 ? buildTargets.first : nil
+    }
     /// The configuration an `.ipa` project builds: it has no bootstrap to
     /// choose between, only Debug or Release.
     private var selectedConfiguration: BuildConfiguration = .release
@@ -130,6 +138,7 @@ final class ProjectDistributionController: TableController {
             self?.configure(cell, value: content)
             return cell
         }
+        dataSource.allowsEditing = true
         dataSource.headerTitle = { [weak self] section in
             switch section {
             case .project: nil
@@ -149,11 +158,11 @@ final class ProjectDistributionController: TableController {
             case .packages:
                 self?.method == .gradle
                     ? String(localized: "Share an .apk or install it on a connected Android device over Wireless ADB without rebuilding.")
-                    : String(localized: "Publish the selected packages to your package repository together, or share one. Each is the file its build made, unchanged.")
+                    : String(localized: "Select packages to publish together, or share one from its row. Swipe left to remove a local package.")
             case .target:
                 self?.choosesConfiguration == true
                     ? String(localized: "Choose Debug or Release, then tap “Build”.")
-                    : String(localized: "Choose one target, then tap “Build”. To build the other target, come back and build again.")
+                    : String(localized: "Select one or both targets, then tap “Build”. Each target is built separately.")
             case .readiness:
                 self?.activeBlockers.isEmpty == false
                     ? String(localized: "Fix these before building.")
@@ -196,6 +205,24 @@ final class ProjectDistributionController: TableController {
         }
     }
 
+    override func tableView(_: UITableView, editingStyleForRowAt indexPath: IndexPath) -> UITableViewCell.EditingStyle {
+        if case .package = dataSource.itemIdentifier(for: indexPath) { return .delete }
+        return .none
+    }
+
+    override func tableView(_: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        guard !isPreparingPackage, case let .package(target) = dataSource.itemIdentifier(for: indexPath),
+              let id = packages[target]?.artifactID else { return nil }
+        let remove = UIContextualAction(style: .destructive, title: String(localized: "Remove")) { [weak self] _, _, completion in
+            completion(false)
+            self?.remove(id)
+        }
+        remove.image = UIImage(systemName: "trash")
+        let actions = UISwipeActionsConfiguration(actions: [remove])
+        actions.performsFirstActionWithFullSwipe = false
+        return actions
+    }
+
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: !UIAccessibility.isReduceMotionEnabled)
         switch dataSource.itemIdentifier(for: indexPath) {
@@ -217,8 +244,8 @@ final class ProjectDistributionController: TableController {
             }
             iconPage = page
             navigationController?.pushViewController(page, animated: true)
-        case let .target(target) where target != selectedTarget:
-            selectedTarget = target
+        case let .target(target):
+            if selectedTargets.remove(target) == nil { selectedTargets.insert(target) }
             refreshCheck()
         case let .configuration(configuration) where configuration != selectedConfiguration:
             selectedConfiguration = configuration
@@ -290,6 +317,10 @@ final class ProjectDistributionController: TableController {
                     guard let self, let cell else { return false }
                     share(target, from: cell)
                     return true
+                },
+                UIAccessibilityCustomAction(name: String(localized: "Remove")) { [weak self] _ in
+                    guard let self, let id = packages[target]?.artifactID else { return false }
+                    return remove(id)
                 },
             ]
         case .publish:
@@ -527,7 +558,7 @@ final class ProjectDistributionController: TableController {
                     )
                 }
                 : BuildBootstrap.allCases.map { target in
-                    RowContent(row: .target(target), text: target.rawValue, selected: target == selectedTarget)
+                    RowContent(row: .target(target), text: target.rawValue, selected: selectedTargets.contains(target))
                 }))
         }
         if !readiness.isEmpty {
@@ -535,7 +566,7 @@ final class ProjectDistributionController: TableController {
         }
         dataSource.update(sections, reconfigure: true)
         navigationItem.rightBarButtonItem?.isEnabled = canBuild && effectiveBlockers.isEmpty && !checking
-            && checkFailure == nil && selectedTarget != nil
+            && checkFailure == nil && !buildTargets.isEmpty && !isPreparingPackage
     }
 
     // MARK: - The check
@@ -570,6 +601,7 @@ final class ProjectDistributionController: TableController {
             do {
                 let project = try await DistributionProject.resolve(named: projectName)
                 guard !Task.isCancelled else { return }
+                checkedProjectID = project.id
                 method = project.method
                 isIPA = project.isIPA
                 obfuscationEnabled = project.obfuscation
@@ -771,6 +803,30 @@ final class ProjectDistributionController: TableController {
         }
     }
 
+    @discardableResult
+    @objc private dynamic func remove(_ id: String) -> Bool {
+        guard !isPreparingPackage, presentedViewController == nil,
+              let package = packages.values.first(where: { $0.artifactID == id }), package.projectID == checkedProjectID
+        else { return false }
+        packageReader?.cancel()
+        isPreparingPackage = true
+        updateRows()
+        Task { [self] in
+            do {
+                try await DistributionPackages.remove(package)
+                packages[package.bootstrap] = nil
+                selectedPackages.remove(id)
+            } catch {
+                presentNotice(title: "Unable to Remove Build", message: error.readableMessage)
+            }
+            isPreparingPackage = false
+            updateRows()
+            refreshPackages()
+            refreshIcon()
+        }
+        return true
+    }
+
     private func share(_ target: BuildBootstrap, from anchor: UIView) {
         guard let package = packages[target], !isPreparingPackage, presentedViewController == nil else { return }
         isPreparingPackage = true
@@ -800,19 +856,29 @@ final class ProjectDistributionController: TableController {
     // MARK: - Actions
 
     @objc private dynamic func build() {
-        guard !checking, checkFailure == nil, let target = selectedTarget, let method, method.canBuild, activeBlockers.isEmpty else { return }
+        let targets = buildTargets
+        guard !checking, !isPreparingPackage, checkFailure == nil, !targets.isEmpty,
+              let projectID = checkedProjectID, let method, method.canBuild, activeBlockers.isEmpty else { return }
         let open = { [weak self] in
             guard let self else { return }
-            navigationController?.pushViewController(
-                DistributionBuildController(
+            let controller: UIViewController
+            if choosesConfiguration {
+                controller = DistributionBuildController(
                     projectName: projectName,
-                    target: target,
+                    target: .roothide,
                     method: method,
                     configuration: selectedConfiguration,
                     isIPA: isIPA,
-                ),
-                animated: true,
-            )
+                )
+            } else {
+                controller = DebDistributionBuildController(
+                    projectName: projectName,
+                    projectID: projectID,
+                    targets: targets,
+                    method: method,
+                )
+            }
+            navigationController?.pushViewController(controller, animated: true)
         }
         guard !issues.isEmpty else {
             open()

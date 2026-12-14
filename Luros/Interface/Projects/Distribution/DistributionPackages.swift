@@ -1,3 +1,4 @@
+import Darwin
 import LurosCore
 import LurosProtocol
 import CryptoKit
@@ -6,7 +7,7 @@ import Foundation
 /// A release package a build left in `Builds/`, offered only while the file
 /// there still has the bytes the build recorded, so what is shared or
 /// published is the package that build made, never built or packaged again.
-struct DistributionPackage {
+struct DistributionPackage: Sendable {
     /// How far it has gone. Published (the linked repository's clone holds
     /// these bytes under the name publishing gives them) says more than
     /// Shared (a share sheet completed with them), which says more than
@@ -24,6 +25,7 @@ struct DistributionPackage {
     }
 
     var artifactID: String
+    var projectID: String
     var bootstrap: BuildBootstrap
     var packageID: String
     var version: String
@@ -137,6 +139,7 @@ enum DistributionPackages {
                     guard let file = try? verify(path: record.path, digest: record.digest) else { continue }
                     found[target] = DistributionPackage(
                         artifactID: record.artifactID,
+                        projectID: record.projectID,
                         bootstrap: target,
                         packageID: record.packageID,
                         version: record.packageVersion,
@@ -229,6 +232,63 @@ enum DistributionPackages {
         return name
     }
 
+    /// Removes only the named artifact's regular package and record, after
+    /// verifying both live under Luros's Builds folder. Published repository
+    /// files and build logs/products remain untouched.
+    static func remove(_ package: DistributionPackage) async throws {
+        try await Task.detached {
+            guard UUID(uuidString: package.artifactID) != nil, UUID(uuidString: package.projectID) != nil,
+                  let dataRoot = CanonicalPath.resolve(DataFolder.app.root.path),
+                  let builds = CanonicalPath.resolve(buildsFolder.path), builds == dataRoot + "/Builds"
+            else { throw LurosError(.notFound, String(localized: "The package is no longer available. Build it again.")) }
+            let dataDirectory = try openDirectory(dataRoot)
+            defer { close(dataDirectory) }
+            let root = try openDirectory("Builds", relativeTo: dataDirectory)
+            defer { close(root) }
+            let records = try openDirectory("artifacts", relativeTo: root)
+            defer { close(records) }
+            let name = package.artifactID + ".json"
+            let descriptor = openat(records, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+            defer { try? handle.close() }
+            var metadata = stat()
+            guard fstat(descriptor, &metadata) == 0, metadata.st_mode & S_IFMT == S_IFREG,
+                  metadata.st_size > 0, metadata.st_size <= 1 << 20,
+                  let data = try handle.read(upToCount: (1 << 20) + 1), data.count == metadata.st_size
+            else { throw LurosError(.conflict, String(localized: "The package changed after it was built. Build it again before exporting.")) }
+            let record = try JSONCoding.decode(Record.self, from: data)
+            let work = builds + "/" + package.projectID + "/" + package.artifactID
+            let directory = package.file.deletingLastPathComponent().path
+            let recordPath = BootstrapRootPath.rebased(record.path, onto: builds)
+            guard record.artifactID == package.artifactID, record.projectID == package.projectID,
+                  record.digest == package.digest, !record.isIPA, !record.isAPK, record.configuration == "Release",
+                  package.file.pathExtension == "deb", directory == work || directory == work + "/package",
+                  CanonicalPath.resolve(recordPath) == package.file.path
+            else { throw LurosError(.conflict, String(localized: "The package changed after it was built. Build it again before exporting.")) }
+            let project = try openDirectory(package.projectID, relativeTo: root)
+            defer { close(project) }
+            let build = try openDirectory(package.artifactID, relativeTo: project)
+            defer { close(build) }
+            let container = try (directory == work ? build : openDirectory("package", relativeTo: build))
+            defer { if container != build { close(container) } }
+            let filename = package.file.lastPathComponent
+            guard sha256(ofFileAt: filename, relativeTo: container) == package.digest else {
+                throw LurosError(.conflict, String(localized: "The package changed after it was built. Build it again before exporting."))
+            }
+            guard unlinkat(container, filename, 0) == 0, unlinkat(records, name, 0) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+        }.value
+    }
+
+    private static func openDirectory(_ path: String, relativeTo directory: Int32 = AT_FDCWD) throws -> Int32 {
+        let descriptor = openat(directory, path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        return descriptor
+    }
+
+
     /// Every record that reads, in no particular order.
     private static func records() -> [Record] {
         let folder = buildsFolder.appendingPathComponent("artifacts", isDirectory: true)
@@ -267,9 +327,13 @@ enum DistributionPackages {
 
     /// `sha256:` and the file's hex digest, read a mebibyte at a time; nil
     /// when it cannot be read to its end.
-    private static func sha256(ofFileAt path: String) -> String? {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+    private static func sha256(ofFileAt path: String, relativeTo directory: Int32 = AT_FDCWD) -> String? {
+        let descriptor = openat(directory, path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard descriptor >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         defer { try? handle.close() }
+        var metadata = stat()
+        guard fstat(descriptor, &metadata) == 0, metadata.st_mode & S_IFMT == S_IFREG else { return nil }
         var hash = SHA256()
         while true {
             let chunk: Data?
