@@ -41,11 +41,11 @@ final class DebDistributionBuildController: TableController {
     }
 
     private enum Section: Hashable {
-        case summary(BuildBootstrap), progress(BuildBootstrap), outcome(BuildBootstrap), log
+        case summary(BuildBootstrap), progress(BuildBootstrap), outcome(BuildBootstrap), resources
     }
 
     private enum Row: Hashable {
-        case summary(BuildBootstrap), stage(BuildBootstrap, Stage), log(BuildBootstrap, Stage), outcome(BuildBootstrap), finding(BuildBootstrap, Int), liveLog, resources
+        case summary(BuildBootstrap), stage(BuildBootstrap, Stage), log(BuildBootstrap, Stage), outcome(BuildBootstrap), finding(BuildBootstrap, Int), resources
     }
 
     private struct Result {
@@ -77,12 +77,11 @@ final class DebDistributionBuildController: TableController {
     private var pendingReveal: Row?
     private var ticker: Task<Void, Never>?
     private var logRefresh: Task<Void, Never>?
-    /// The page's one inline build log and its resource gauge, below the targets.
-    private lazy var liveLogCell = LiveBuildLogCell()
+    /// The page's resource gauge, below the targets.
     private lazy var resourceCell = BuildResourceCell()
     private var resourceMonitor = DeviceResourceSampler()
     private var resourceTimer: Timer?
-    private var liveLogRefreshPending = false
+    /// Every line the build logged, for Share Full Log.
     private var logLines: [String] = []
     private var dataSource: TableDataSource<Section, Row, RowContent>!
     /// While the package is read back for Share Package or Publish to
@@ -208,9 +207,6 @@ final class DebDistributionBuildController: TableController {
                 }
                 return cell
             }
-            if content.row == .liveLog {
-                return self?.liveLogCell
-            }
             if content.row == .resources {
                 return self?.resourceCell
             }
@@ -221,8 +217,7 @@ final class DebDistributionBuildController: TableController {
         dataSource.headerTitle = { section in
             switch section {
             case .progress: String(localized: "Steps")
-            case .log: String(localized: "Build Log")
-            case .summary, .outcome: nil
+            case .summary, .outcome, .resources: nil
             }
         }
         start()
@@ -259,7 +254,6 @@ final class DebDistributionBuildController: TableController {
     override func tableView(_: UITableView, estimatedHeightForRowAt indexPath: IndexPath) -> CGFloat {
         if case .log = dataSource?.itemIdentifier(for: indexPath) { return BuildWorkflowLogCell.estimatedHeight }
         switch dataSource?.itemIdentifier(for: indexPath) {
-        case .liveLog?: return 260
         case .resources?: return 64
         default: return 52
         }
@@ -308,7 +302,7 @@ final class DebDistributionBuildController: TableController {
         case .summary:
             content.textProperties.font = .preferredFont(forTextStyle: .headline)
             content.secondaryTextProperties.numberOfLines = 0
-        case .stage, .log, .liveLog, .resources:
+        case .stage, .log, .resources:
             break // rendered by their own cells
         case let .outcome(target):
             content.textProperties.numberOfLines = 0
@@ -416,7 +410,7 @@ final class DebDistributionBuildController: TableController {
             }
             if !rows.isEmpty { sections.append((.outcome(target), rows)) }
         }
-        sections.append((.log, [RowContent(row: .liveLog), RowContent(row: .resources)]))
+        sections.append((.resources, [RowContent(row: .resources)]))
         dataSource.update(sections, reconfigure: true, animatingDifferences: clockTick ? false : nil) { [weak self] in
             self?.revealExpandedStep()
         }
@@ -660,19 +654,6 @@ final class DebDistributionBuildController: TableController {
 
     private func appendGlobalLog(_ line: String) {
         logLines.append(line)
-        scheduleLiveLogRefresh()
-    }
-
-    /// Coalesces rapid compiler/Gradle log bursts to at most 10 updates/sec
-    /// so the inline log stays smooth without competing with the build.
-    private func scheduleLiveLogRefresh() {
-        guard !liveLogRefreshPending else { return }
-        liveLogRefreshPending = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            guard let self else { return }
-            self.liveLogRefreshPending = false
-            self.liveLogCell.update(self.logLines)
-        }
     }
 
     @objc private dynamic func shareLog() {
@@ -777,11 +758,11 @@ final class DistributionBuildController: TableController {
     }
 
     private enum Section: Hashable {
-        case progress, outcome, log
+        case progress, outcome, resources
     }
 
     private enum Row: Hashable {
-        case stage(Stage), outcome, finding(Int), install, liveLog, resources
+        case stage(Stage), outcome, finding(Int), install, resources
     }
 
     private struct RowContent: Equatable {
@@ -809,12 +790,11 @@ final class DistributionBuildController: TableController {
     @objc private dynamic var outcome: String?
     private var finishedState: TaskState?
     private lazy var stepCells = Dictionary(uniqueKeysWithValues: Stage.stages(for: method).map { ($0, TaskStepCell(stage: String($0.rawValue))) })
-    private lazy var liveLogCell = LiveBuildLogCell()
     private lazy var resourceCell = BuildResourceCell()
     private var resourceMonitor = DeviceResourceSampler()
     private var resourceTimer: Timer?
+    /// Every line the build logged, for the log page and Share Full Log.
     private var logLines: [String] = []
-    private var logRefreshPending = false
     @objc private dynamic weak var logPage: TaskLogController?
     private var dataSource: TableDataSource<Section, Row, RowContent>!
     /// While the package is read back for Share Package or Publish to
@@ -939,9 +919,6 @@ final class DistributionBuildController: TableController {
             if case let .stage(stage) = content.row {
                 return self?.stepCells[stage]
             }
-            if content.row == .liveLog {
-                return self?.liveLogCell
-            }
             if content.row == .resources {
                 return self?.resourceCell
             }
@@ -952,8 +929,7 @@ final class DistributionBuildController: TableController {
         dataSource.headerTitle = { section in
             switch section {
             case .progress: String(localized: "Steps")
-            case .outcome: nil
-            case .log: String(localized: "Build Log")
+            case .outcome, .resources: nil
             }
         }
         start()
@@ -1001,7 +977,7 @@ final class DistributionBuildController: TableController {
         cell.accessibilityTraits = .staticText
         cell.accessibilityValue = nil
         switch value.row {
-        case .stage, .liveLog, .resources:
+        case .stage, .resources:
             break
         case .outcome:
             content.textProperties.numberOfLines = 0
@@ -1069,7 +1045,7 @@ final class DistributionBuildController: TableController {
                 sections.append((.outcome, rows))
             }
         }
-        sections.append((.log, [RowContent(row: .liveLog), RowContent(row: .resources)]))
+        sections.append((.resources, [RowContent(row: .resources)]))
         dataSource.update(sections, reconfigure: true)
     }
 
@@ -1105,7 +1081,6 @@ final class DistributionBuildController: TableController {
         installStatus = nil
         stage = .preparing
         logLines = []
-        liveLogCell.update([])
         logPage?.update(logLines)
         work = Task { [weak self] in
             guard let self else { return }
@@ -1284,19 +1259,6 @@ final class DistributionBuildController: TableController {
         guard let line else { return }
         logLines.append(line)
         logPage?.update(logLines)
-        scheduleLiveLogRefresh()
-    }
-
-    /// Coalesces rapid compiler/Gradle log bursts to at most 10 updates/sec
-    /// so the inline log stays smooth without competing with the build.
-    private func scheduleLiveLogRefresh() {
-        guard !logRefreshPending else { return }
-        logRefreshPending = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            guard let self else { return }
-            self.logRefreshPending = false
-            self.liveLogCell.update(self.logLines)
-        }
     }
 
     @objc private dynamic func openLog() {
@@ -1347,72 +1309,6 @@ final class DistributionBuildController: TableController {
             guard let self else { return }
             await DistributionPublishing.release([item], projectName: projectName, from: self)
             isPreparingPackage = false
-        }
-    }
-}
-
-/// Embedded live monospace log viewer shown directly below the distribution
-/// build stages for both iOS and Android builds. Keeps the trailing 250 lines
-/// rendered in a compact scrollable viewport and auto-follows the end unless
-/// the user scrolls up to inspect earlier output.
-private final class LiveBuildLogCell: UITableViewCell {
-    private static let maxDisplayedLines = 250
-    private let textView = UITextView()
-
-    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
-        super.init(style: style, reuseIdentifier: reuseIdentifier)
-        selectionStyle = .none
-        isAccessibilityElement = false
-
-        textView.translatesAutoresizingMaskIntoConstraints = false
-        textView.isEditable = false
-        textView.isSelectable = true
-        textView.alwaysBounceVertical = true
-        textView.backgroundColor = .clear
-        textView.font = .monospacedSystemFont(
-            ofSize: max(11, UIFont.preferredFont(forTextStyle: .caption2).pointSize),
-            weight: .regular,
-        )
-        textView.textColor = .secondaryLabel
-        textView.textContainerInset = UIEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
-        textView.textContainer.lineFragmentPadding = 0
-        textView.text = String(localized: "Waiting for build output…")
-        textView.accessibilityLabel = String(localized: "Build Log")
-
-        contentView.addSubview(textView)
-        NSLayoutConstraint.activate([
-            textView.topAnchor.constraint(equalTo: contentView.topAnchor),
-            textView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-            textView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            textView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            textView.heightAnchor.constraint(equalToConstant: 240),
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("Use init(style:reuseIdentifier:)")
-    }
-
-    func update(_ lines: [String]) {
-        guard !lines.isEmpty else {
-            textView.text = String(localized: "Waiting for build output…")
-            textView.textColor = .secondaryLabel
-            return
-        }
-        let distanceFromBottom = textView.contentSize.height - (textView.contentOffset.y + textView.bounds.height)
-        let shouldFollow = !textView.isTracking && !textView.isDecelerating && distanceFromBottom <= 36
-
-        let tail = lines.count > Self.maxDisplayedLines
-            ? Array(lines.suffix(Self.maxDisplayedLines))
-            : lines
-        textView.textColor = .label
-        textView.text = tail.joined(separator: "\n")
-
-        if shouldFollow {
-            textView.layoutIfNeeded()
-            let maxOffsetY = max(0, textView.contentSize.height - textView.bounds.height)
-            textView.setContentOffset(CGPoint(x: 0, y: maxOffsetY), animated: false)
         }
     }
 }
@@ -1485,8 +1381,8 @@ private struct DeviceResourceSampler {
     }
 }
 
-/// Compact live CPU & Memory gauge row placed directly beneath the inline
-/// build log. Updates in place once per second without diffing the table.
+/// Compact live CPU & Memory gauge row placed below the build's steps. Updates
+/// in place once per second without diffing the table.
 private final class BuildResourceCell: UITableViewCell {
     private let cpuValueLabel = UILabel()
     private let cpuBar = UIProgressView(progressViewStyle: .default)
