@@ -311,12 +311,56 @@ enum ProviderModels {
             let ids = models.compactMap { ($0["id"] ?? $0["name"]) as? String }
                 .map { $0.hasPrefix("models/") ? String($0.dropFirst(7)) : $0 }
                 .filter { !$0.isEmpty && $0.count <= 256 }
+            // OpenCode Go and Zen's own listing names each model as the day's
+            // release ("DeepSeek V4.1 Flash 1214") and carries its limits,
+            // modalities and reasoning levels. Kept as the account's live
+            // catalog, it outranks an older models.dev copy of the same id, so
+            // Settings, the picker and a session read what the provider serves.
+            if OpenCodePlan.plan(id: provider.storeID) != nil {
+                let live = liveModels(from: models)
+                if !live.isEmpty {
+                    ProviderModelCache.shared.store(live, for: accountStoreID, dataRoot: dataRoot)
+                }
+            }
             return Array(Set(ids)).sorted()
         } catch is CancellationError {
             throw CancellationError()
         } catch {
             throw LurosError(.unavailable, "Unable to fetch models. You can retry or add a model ID manually.")
         }
+    }
+
+    /// OpenCode's `/v1/models` entries as the cached models an account reads:
+    /// `name` as the provider words it, `limit.context` and `limit.output` for
+    /// the two windows, `modalities.input` (any `image/…` takes images) and
+    /// `capabilities.reasoning` with its `effort` levels. An entry that carries
+    /// only an id keeps that id as its name and names nothing else.
+    static func liveModels(from entries: [[String: Any]]) -> [ProviderCachedModel] {
+        var seen: Set<String> = []
+        var models: [ProviderCachedModel] = []
+        for entry in entries {
+            guard let raw = (entry["id"] ?? entry["name"]) as? String else { continue }
+            let id = raw.hasPrefix("models/") ? String(raw.dropFirst(7)) : raw
+            guard !id.isEmpty, id.count <= 256, seen.insert(id).inserted else { continue }
+            let name = (entry["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? id
+            let limit = entry["limit"] as? [String: Any]
+            let contextWindow = (limit?["context"] as? NSNumber)?.intValue ?? 0
+            let maxTokens = (limit?["output"] as? NSNumber)?.intValue ?? 0
+            let inputs = (entry["modalities"] as? [String: Any])?["input"] as? [String] ?? []
+            let reasoningInfo = (entry["capabilities"] as? [String: Any])?["reasoning"] as? [String: Any]
+            let reasoning = reasoningInfo?["supported"] as? Bool ?? false
+            let efforts = reasoningInfo?["effort"] as? [String] ?? []
+            models.append(ProviderCachedModel(
+                id: id,
+                name: name,
+                contextWindow: contextWindow,
+                maxTokens: maxTokens,
+                acceptsImages: inputs.contains { $0.lowercased().hasPrefix("image") },
+                reasoning: reasoning,
+                efforts: efforts,
+            ))
+        }
+        return models
     }
 
     private static func fetchOAuthModels(

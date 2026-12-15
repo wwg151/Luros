@@ -4,7 +4,7 @@ import UIKit
 
 /// Saves one provider's enabled models only when the user confirms.
 final class ModelActivationController: TableController, UISearchResultsUpdating {
-    private let account: AgentAccount
+    private var account: AgentAccount
     @objc private dynamic var selected: Set<String>
     @objc private dynamic var shown: [String]
     @objc private dynamic var models: [String]
@@ -154,6 +154,19 @@ final class ModelActivationController: TableController, UISearchResultsUpdating 
                     hidden: hidden,
                     sortListed: usesAPIKey,
                 )
+                // The provider's own listing named these models: the account
+                // is taken again, narrowed to the list it just answered, so a
+                // row shows the provider's name (and live figures) instead of
+                // the catalog copy the page was opened with.
+                let provider = account.provider
+                let storeID = account.storeID
+                if let fresh = try? await LurosService.app.agentAccountList(
+                    extraModels: [storeID: fetched],
+                    onlyExtraModels: true,
+                ).accounts.first(where: { $0.provider == provider && $0.storeID == storeID }) {
+                    account = fresh
+                }
+                guard !Task.isCancelled else { return }
                 updateSearchResults(for: search)
             } catch {
                 guard !Task.isCancelled else { return }
