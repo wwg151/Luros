@@ -22,42 +22,6 @@ struct ProviderModelsTests {
         #expect(try AgentWorker.provider(.init(provider: provider)) == .stored(storeID: plan.id, model: nil))
     }
 
-    /// OpenCode's listing names each model as the day's release and carries
-    /// its windows, modalities and reasoning levels; an entry with only an id
-    /// keeps the id and names nothing more.
-    @Test
-    func `OpenCode's live listing names a model as the provider does`() {
-        let modalities: [String: Any] = ["input": ["text", "image/png"]]
-        let reasoning: [String: Any] = ["supported": true, "effort": ["low", "high", "max"]]
-        let capabilities: [String: Any] = ["reasoning": reasoning]
-        let limits: [String: Any] = ["context": 1_000_000, "output": 384_000]
-        let entry: [String: Any] = [
-            "id": "deepseek-v4.1-flash",
-            "name": "DeepSeek V4.1 Flash 1214",
-            "modalities": modalities,
-            "capabilities": capabilities,
-            "limit": limits,
-        ]
-        let live = ProviderModels.liveModels(from: [
-            entry,
-            ["id": "plain-model"],
-            ["id": "deepseek-v4.1-flash", "name": "Second copy"],
-        ])
-        #expect(live.count == 2)
-        let first = live.first
-        #expect(first?.id == "deepseek-v4.1-flash")
-        #expect(first?.name == "DeepSeek V4.1 Flash 1214")
-        #expect(first?.contextWindow == 1_000_000)
-        #expect(first?.maxTokens == 384_000)
-        #expect(first?.acceptsImages == true)
-        #expect(first?.reasoning == true)
-        #expect(first?.efforts == ["low", "high", "max"])
-        #expect(live.last?.id == "plain-model")
-        #expect(live.last?.name == "plain-model")
-        #expect(live.last?.contextWindow == 0)
-        #expect(live.last?.reasoning == false)
-    }
-
     /// Antigravity's models are kwwk's list for it, as every subscription's
     /// are: nothing to discover, and its session is kwwk's stored provider.
     @Test

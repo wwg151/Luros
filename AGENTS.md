@@ -2849,13 +2849,7 @@ What `CHECKLIST.md` asked to be written down, and where the answer lives.
   `x-opencode-session`, which Go refuses a request without. Luros adds
   only the cases, the key forms and model discovery at the plan's
   `<root>/v1/models`, which, like kwwk's routes, never reads a `baseUrl`
-  an imported credential carries. That listing carries more than ids — the
-  name a model is sold under that day ("DeepSeek V4.1 Flash 1214" for the
-  unchanged id), its context and reply limits, image input and reasoning
-  efforts — and `ProviderModels.liveModels` keeps it in `ProviderModelCache`
-  for the account, where it outranks an older models.dev copy of the same id
-  for Settings, the picker and a session. The Models page takes the account
-  again after a fetch so its rows show the provider's names at once.
+  an imported credential carries.
   Antigravity (owner, 2026-11-04; kwwk 0.1.110 and 0.1.111,
   `AntigravityOAuth`, `registerAntigravity`) is Google's: a Google sign-in
   with Antigravity's own client, PKCE and its registered loopback, after
