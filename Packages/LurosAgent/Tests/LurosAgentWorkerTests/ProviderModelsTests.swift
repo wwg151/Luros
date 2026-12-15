@@ -27,14 +27,19 @@ struct ProviderModelsTests {
     /// keeps the id and names nothing more.
     @Test
     func `OpenCode's live listing names a model as the provider does`() {
+        let modalities: [String: Any] = ["input": ["text", "image/png"]]
+        let reasoning: [String: Any] = ["supported": true, "effort": ["low", "high", "max"]]
+        let capabilities: [String: Any] = ["reasoning": reasoning]
+        let limits: [String: Any] = ["context": 1_000_000, "output": 384_000]
+        let entry: [String: Any] = [
+            "id": "deepseek-v4.1-flash",
+            "name": "DeepSeek V4.1 Flash 1214",
+            "modalities": modalities,
+            "capabilities": capabilities,
+            "limit": limits,
+        ]
         let live = ProviderModels.liveModels(from: [
-            [
-                "id": "deepseek-v4.1-flash",
-                "name": "DeepSeek V4.1 Flash 1214",
-                "modalities": ["input": ["text", "image/png"]],
-                "capabilities": ["reasoning": ["supported": true, "effort": ["low", "high", "max"]]],
-                "limit": ["context": 1_000_000, "output": 384_000],
-            ],
+            entry,
             ["id": "plain-model"],
             ["id": "deepseek-v4.1-flash", "name": "Second copy"],
         ])

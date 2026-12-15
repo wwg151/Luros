@@ -159,8 +159,7 @@ final class ModelActivationController: TableController, UISearchResultsUpdating 
                 // row shows the provider's name (and live figures) instead of
                 // the catalog copy the page was opened with.
                 let provider = account.provider
-                let storeID = account.storeID
-                if let fresh = try? await LurosService.app.agentAccountList(
+                if let storeID = account.storeID, let fresh = try? await LurosService.app.agentAccountList(
                     extraModels: [storeID: fetched],
                     onlyExtraModels: true,
                 ).accounts.first(where: { $0.provider == provider && $0.storeID == storeID }) {
