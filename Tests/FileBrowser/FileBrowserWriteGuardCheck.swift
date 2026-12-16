@@ -109,5 +109,27 @@ func checkFileBrowserWriteGuard() throws {
         broken.refusal() == FileBrowserReadOnly.brokenLink.sentence,
         "a link that leads nowhere is refused: \(broken.refusal() ?? "-")"
     )
+    let large = work.appendingPathComponent("large.txt")
+    let limit = 10 * 1024 * 1024
+    let text = String(repeating: "a", count: limit)
+    try ProjectFileContent.write(text, to: large)
+    let loaded = try ProjectFileContent.read(at: large)
+    precondition(loaded == text, "the editor reads text at the 10 MiB limit")
+    let largeGuard = FileBrowserWriteGuard(url: large, policy: policy)
+    precondition(largeGuard.refusal() == nil, "a file at the editor limit may be saved")
+    try ProjectFileContent.write("b" + text.dropFirst(), to: large)
+    largeGuard.didSave()
+    precondition(largeGuard.refusal() == nil, "the new large file is tracked after saving")
+    let largeHandle = try FileHandle(forWritingTo: large)
+    try largeHandle.seek(toOffset: 0)
+    try largeHandle.write(contentsOf: Data("c".utf8))
+    try largeHandle.close()
+    precondition(largeGuard.refusal() == String(localized: "This file changed since it was opened."))
+
+    try ProjectFileContent.write(text + "a", to: large)
+    do {
+        _ = try ProjectFileContent.read(at: large)
+        preconditionFailure("text over 10 MiB must be refused")
+    } catch ProjectFileContent.ReadError.tooLarge {}
     print("ok: a save is judged on where the path leads now, after the page that opened it is gone")
 }

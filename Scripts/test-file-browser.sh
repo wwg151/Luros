@@ -51,6 +51,7 @@ model=(
     Luros/Interface/Files/FileBrowserOperations.swift
     Luros/Interface/Files/FileBrowserPolicy.swift
     Luros/Interface/Files/FileBrowserWriteGuard.swift
+    Luros/Interface/Root/ProjectFiles.swift
 )
 checks=(
     Tests/FileBrowser/FileBrowserLocationCheck.swift

@@ -44,7 +44,7 @@ final class FileBrowserWriteGuard: @unchecked Sendable {
     /// Past this a file is not hashed: the editor does not open one this large,
     /// and a digest it cannot take is treated as a change it cannot account
     /// for.
-    private static let maximumDigestByteCount = 8 * 1024 * 1024
+    private static let maximumDigestByteCount = ProjectFileContent.maximumByteCount
 
     private let url: URL
     private let policy: FileBrowserPolicy

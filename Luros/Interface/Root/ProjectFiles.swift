@@ -175,6 +175,7 @@ final class ProjectFiles {
     /// is walked. A file that cannot be read as text — too large, binary, gone
     /// since the listing — is skipped rather than failing the search.
     nonisolated static func scanContent(root: URL, needle: String, limit: Int = 100) -> [FileContentHit] {
+        let maximumSearchByteCount = 4 * 1024 * 1024
         let query = needle.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return [] }
         var found: [FileContentHit] = []
@@ -193,7 +194,7 @@ final class ProjectFiles {
                     if name != ".git" { pending.append(relative) }
                     continue
                 }
-                guard let text = try? ProjectFileContent.read(at: fileURL) else { continue }
+                guard let text = try? ProjectFileContent.read(at: fileURL, limit: maximumSearchByteCount) else { continue }
                 guard let hit = firstLine(in: text, matching: query) else { continue }
                 let size = (try? fileURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize.map(Int64.init)
                 let modified = (try? fileURL.resourceValues(forKeys: [.contentModificationDateKey]))?
@@ -318,7 +319,7 @@ final class ProjectFiles {
 enum ProjectFileContent {
     /// The most the editor opens: a file bigger than this is one to look at
     /// in the terminal, not to scroll in a sidebar sheet.
-    static let maximumByteCount = 4 * 1024 * 1024
+    static let maximumByteCount = 10 * 1024 * 1024
 
     enum ReadError: LocalizedError {
         case tooLarge
@@ -332,11 +333,12 @@ enum ProjectFileContent {
         }
     }
 
-    static func read(at url: URL) throws -> String {
+    static func read(at url: URL, limit: Int = maximumByteCount) throws -> String {
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
         let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-        guard size <= Int64(maximumByteCount) else { throw ReadError.tooLarge }
+        guard size <= Int64(limit) else { throw ReadError.tooLarge }
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        guard data.count <= limit else { throw ReadError.tooLarge }
         // A NUL byte is the file system's own way of saying binary; a text
         // file may be in any encoding, so ask the text system rather than
         // assuming UTF-8.
