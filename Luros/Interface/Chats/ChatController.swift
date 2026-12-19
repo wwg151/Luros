@@ -1602,7 +1602,7 @@ final class ChatController: UIViewController {
             accountName: selection.flatMap { AccountNames.customName(for: $0.provider, storeID: $0.storeID) },
             model: selection?.model,
         )
-        composer.modelBar.setEfforts(selection?.supportedEfforts ?? [], selected: selection?.effort)
+        composer.modelBar.setEffort(selection?.effortChoice)
         composer.modelBar.setTiers(selection?.supportedTiers ?? [], selected: selection?.tier)
     }
 
@@ -1863,8 +1863,8 @@ final class ChatController: UIViewController {
               !selection.supportedEfforts.isEmpty,
               presentedViewController == nil
         else { return }
-        let current = selection.effort
-        let choices = selection.supportedEfforts.map { effort in
+        let current = selection.effortChoice
+        let choices = selection.effortChoices.map { effort in
             ComposerChoiceSheet.Choice(
                 title: ComposerModelBar.title(for: effort),
                 isSelected: effort == current,

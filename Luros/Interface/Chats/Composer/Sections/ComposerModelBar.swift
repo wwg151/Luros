@@ -111,7 +111,7 @@ final class ComposerModelBar: ComposerSectionView {
             weight: .medium,
         )
 
-        setEfforts([], selected: nil)
+        setEffort(nil)
         setVisible(true)
 
         reloadPluginSlotButtons()
@@ -183,15 +183,18 @@ final class ComposerModelBar: ComposerSectionView {
         }
     }
 
-    func setEfforts(_ efforts: [AgentReasoningEffort], selected: AgentReasoningEffort?) {
+    func setEffort(_ selected: ComposerEffort?) {
         updateControls { [self] in
-            let shown = !efforts.isEmpty
+            let shown = selected != nil
             effortButton.alpha = shown ? 1 : 0
             effortButton.isUserInteractionEnabled = shown
             effortButton.accessibilityElementsHidden = !shown
-            // The colour is the level; the spoken value is the word for it.
-            effortButton.iconView.tintColor = ComposerPalette.effort(selected ?? .high)
-            effortButton.accessibilityValue = Self.title(for: selected ?? .high)
+            guard let selected else { return }
+            effortButton.iconView.tintColor = switch selected {
+            case .automatic: .systemBlue
+            case let .fixed(level): ComposerPalette.effort(level)
+            }
+            effortButton.accessibilityValue = Self.title(for: selected)
         }
     }
 
@@ -296,8 +299,9 @@ final class ComposerModelBar: ComposerSectionView {
     }
 
     /// The word for a level, as the sheet of levels lists it.
-    static func title(for effort: AgentReasoningEffort) -> String {
-        switch effort {
+    static func title(for choice: ComposerEffort) -> String {
+        guard case let .fixed(effort) = choice else { return String(localized: "Automatic") }
+        return switch effort {
         case .off: String(localized: "Off")
         case .minimal: String(localized: "Minimal")
         case .low: String(localized: "Low")

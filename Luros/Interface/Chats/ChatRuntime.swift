@@ -711,7 +711,8 @@ final class ChatRuntime {
     private func send(_ draft: ComposerDraft, to id: UUID, as pending: PendingSend) async throws {
         guard records[id] != nil else { return }
         let selection = ComposerModelSelection.selection(for: id)
-        let opened = try await open(id, selection: selection)
+        let effort = selection?.resolvedEffort(for: draft)
+        let opened = try await open(id, selection: selection, effort: effort)
         guard records[id] != nil else { return }
         // stopped while the session opened: the host never hears of it
         guard !pending.isWithdrawn else { throw CancellationError() }
@@ -751,7 +752,7 @@ final class ChatRuntime {
                 provider: selected?.provider,
                 model: selected?.model,
                 modelDefaults: Preferences.DefaultModels.wire,
-                reasoningEffort: selected?.effort,
+                reasoningEffort: effort ?? selected?.resolvedEffort(for: draft),
                 serviceTier: selected?.tier,
                 approvalMode: AgentPermissions.mode,
                 asksBeforeScreen: AgentPermissions.asksBeforeScreen,
@@ -1034,7 +1035,7 @@ final class ChatRuntime {
                 provider: selection.provider,
                 model: selection.model,
                 accountID: selection.storeID,
-                reasoningEffort: selection.effort,
+                reasoningEffort: selection.resolvedEffort(),
                 serviceTier: selection.tier,
                 modelParameters: ModelParameters.values(for: selection.provider, storeID: selection.storeID, model: selection.model).wire,
             ))
@@ -1058,7 +1059,11 @@ final class ChatRuntime {
         _ = try await open(id)
     }
 
-    private func open(_ id: UUID, selection: ComposerModelSelection? = nil) async throws -> AgentOpenResponse {
+    private func open(
+        _ id: UUID,
+        selection: ComposerModelSelection? = nil,
+        effort: AgentReasoningEffort? = nil,
+    ) async throws -> AgentOpenResponse {
         if let pending = opening[id] {
             return try await pending.value
         }
@@ -1079,7 +1084,7 @@ final class ChatRuntime {
             asksBeforeScreen: AgentPermissions.asksBeforeScreen,
             allowsUnlock: AgentPermissions.allowsUnlock,
             accountID: selected?.storeID,
-            reasoningEffort: selected?.effort,
+            reasoningEffort: effort ?? selected?.resolvedEffort(),
             serviceTier: selected?.tier,
             modelParameters: ModelParameters.values(for: selected?.provider, storeID: selected?.storeID, model: selected?.model).wire,
             promptInjection: Preferences.PromptInjection.wire,

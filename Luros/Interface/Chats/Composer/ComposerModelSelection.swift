@@ -5,6 +5,44 @@ extension Notification.Name {
     static let composerModelSelectionChanged = Notification.Name("com.fluoxetine.luros.composerModelSelectionChanged")
 }
 
+/// A composer preference, never a wire level. Raw strings keep existing
+/// conversation snapshots and the global default readable without migration.
+enum ComposerEffort: RawRepresentable, Codable, Equatable {
+    case automatic
+    case fixed(AgentReasoningEffort)
+
+    init?(rawValue: String) {
+        if rawValue == "automatic" {
+            self = .automatic
+        } else if let level = AgentReasoningEffort(rawValue: rawValue) {
+            self = .fixed(level)
+        } else {
+            return nil
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let value = try container.decode(String.self)
+        guard let choice = Self(rawValue: value) else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown composer effort")
+        }
+        self = choice
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .automatic: "automatic"
+        case let .fixed(level): level.rawValue
+        }
+    }
+}
+
 /// The model every composer sends with, restored before the catalog loads.
 /// Each control of the model row keeps a default of its own: this is the
 /// model's, with the catalog's last word on what it offers; the reader's
@@ -26,17 +64,54 @@ struct ComposerModelSelection: Codable, Equatable {
     /// A conversation keeps its own picks, including a preference its current
     /// model cannot offer. Absent only in the old, global default.
     var conversationScoped: Bool? = nil
-    var preferredEffort: AgentReasoningEffort? = nil
+    var preferredEffort: ComposerEffort? = nil
     var preferredTier: AgentServiceTier? = nil
 
-    /// The effort sent: the reader's where the model offers it, else High,
-    /// else its strongest; nil for a model that offers none.
-    var effort: AgentReasoningEffort? {
+    var effortChoices: [ComposerEffort] {
+        let levels = supportedEfforts.map(ComposerEffort.fixed)
+        return supportedEfforts.contains(where: { $0 != .off }) ? [.automatic] + levels : levels
+    }
+
+    /// Keep a missing preference distinct from an explicit Automatic pick.
+    var effortChoice: ComposerEffort? {
         let chosen = conversationScoped == true ? preferredEffort : ComposerModelPreferences.effort
-        if let chosen, supportedEfforts.contains(chosen) {
-            return chosen
+        if let chosen, effortChoices.contains(chosen) { return chosen }
+        if supportedEfforts.contains(.high) { return .fixed(.high) }
+        return supportedEfforts.last.map(ComposerEffort.fixed)
+    }
+
+    /// Resolve only for the request. Never replace the saved Automatic pick
+    /// with one turn's level. Opening history has no draft, so use Medium.
+    func resolvedEffort(for draft: ComposerDraft? = nil) -> AgentReasoningEffort? {
+        guard let choice = effortChoice else { return nil }
+        switch choice {
+        case let .fixed(level): return level
+        case .automatic:
+            let target = draft.map(Self.automaticTarget) ?? .medium
+            // The protocol orders levels weakest first. Prefer the lower
+            // neighbour on a tie, but never turn reasoning off automatically.
+            let levels = AgentReasoningEffort.allCases
+            guard let index = levels.firstIndex(of: target) else { return nil }
+            return levels.enumerated()
+                .filter { $0.element != .off && supportedEfforts.contains($0.element) }
+                .min { abs($0.offset - index) < abs($1.offset - index) }?.element
         }
-        return supportedEfforts.contains(.high) ? .high : supportedEfforts.last
+    }
+
+    private static func automaticTarget(_ draft: ComposerDraft) -> AgentReasoningEffort {
+        // Bound work on the main thread even for a large paste.
+        let prefix = draft.text.prefix(1200)
+        if prefix.count == 1200 { return .xhigh }
+        let text = prefix.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let length = text.count
+        let complex = [
+            "重构", "架构", "排查", "根因", "崩溃", "并发", "深入分析", "性能优化",
+            "refactor", "architecture", "debug", "root cause", "crash", "concurrency", "optimize",
+        ].contains { text.contains($0) }
+        if complex && (length >= 300 || !draft.attachments.isEmpty) { return .xhigh }
+        if complex || length >= 300 || text.contains("```") || draft.attachments.count > 1 { return .high }
+        if length >= 60 || text.contains("\n") || !draft.attachments.isEmpty { return .medium }
+        return .low
     }
 
     /// The tier sent: the reader's where the model offers it, else the
@@ -79,12 +154,12 @@ struct ComposerModelSelection: Codable, Equatable {
         let previous = selection(for: id, defaults: defaults)
         var next = model
         next.conversationScoped = true
-        next.preferredEffort = previous?.preferredEffort ?? ComposerModelPreferences.effort
+        next.preferredEffort = previous == nil ? ComposerModelPreferences.effort : previous?.preferredEffort
         next.preferredTier = previous == nil ? ComposerModelPreferences.tier : previous?.preferredTier
         save(next, for: id, defaults: defaults)
     }
 
-    static func setEffort(_ effort: AgentReasoningEffort, for id: UUID, defaults: UserDefaults = .standard) {
+    static func setEffort(_ effort: ComposerEffort, for id: UUID, defaults: UserDefaults = .standard) {
         guard var selected = selection(for: id, defaults: defaults) else { return }
         selected.preferredEffort = effort
         save(selected, for: id, defaults: defaults)
@@ -179,10 +254,10 @@ enum ComposerModelPreferences {
     private static let standardTier = "standard"
 
     /// Nil until the reader picks one.
-    static var effort: AgentReasoningEffort? {
+    static var effort: ComposerEffort? {
         get {
-            UserDefaults.standard.string(forKey: effortKey).flatMap(AgentReasoningEffort.init(rawValue:))
-                ?? legacy?.effort
+            UserDefaults.standard.string(forKey: effortKey).flatMap(ComposerEffort.init(rawValue:))
+                ?? legacy?.effort.map(ComposerEffort.fixed)
         }
         set {
             UserDefaults.standard.set(newValue?.rawValue, forKey: effortKey)
