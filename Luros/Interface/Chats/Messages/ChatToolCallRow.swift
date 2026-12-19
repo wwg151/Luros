@@ -36,7 +36,7 @@ final class ChatToolCallRow: UIView {
     private var sectionOrder: [SectionID] = []
     private var sectionViews: [SectionID: ToolCallSectionView] = [:]
     private let line = UIControl()
-    private let icon = UIImageView()
+    private let icon = ToolSymbol.makeIcon()
     /// The call's name and, after it in a smaller grey, the reason the agent
     /// gave: one label, so a name or reason longer than the line wraps
     /// instead of being cut short at the trailing edge.
@@ -90,11 +90,6 @@ final class ChatToolCallRow: UIView {
         line.addTarget(self, action: #selector(toggle), for: .touchUpInside)
         addSubview(line)
 
-        icon.contentMode = .scaleAspectFit
-        icon.tintColor = .secondaryLabel
-        icon.isAccessibilityElement = false
-        icon.setContentHuggingPriority(.required, for: .horizontal)
-        icon.setContentCompressionResistancePriority(.required, for: .horizontal)
         line.addSubview(icon)
 
         titleLabel.font = Style.titleFont
@@ -188,8 +183,7 @@ final class ChatToolCallRow: UIView {
     }
 
     private func configure(_ step: ChatMessage, animated: Bool = false) {
-        icon.image = UIImage(systemName: ToolSymbol.name(for: step.tool))
-            ?? UIImage(systemName: "wrench.and.screwdriver")
+        icon.text = ToolSymbol.emoji(for: step.tool)
         let reason = (step.banner?.reason ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         showsReason = !reason.isEmpty && reason != step.text
         reasonText = showsReason ? reason : nil
@@ -396,77 +390,93 @@ final class ChatToolCallRow: UIView {
 /// a run reads as what it did rather than as a list of names, as aimini's
 /// call rows do.
 enum ToolSymbol {
-    /// The SF Symbol a call is drawn with: a branch for the operations that
-    /// move refs, and the bin for the one that deletes one.
-    static func name(for tool: String?) -> String {
-        guard let tool, let name = AgentToolName.canonical(tool) else { return fallback }
+    static let thought = "🧠"
+
+    /// Fit a single colour glyph in the existing icon slot. The row already
+    /// speaks the activity, so VoiceOver should not read the emoji too.
+    @MainActor
+    static func makeIcon() -> UILabel {
+        let label = UILabel()
+        label.font = .systemFont(ofSize: 10.5)
+        label.textAlignment = .center
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.8
+        label.isAccessibilityElement = false
+        return label
+    }
+
+    static func emoji(for tool: String?) -> String {
+        guard let tool, let name = AgentToolName.canonical(tool) else { return "🧰" }
         return switch name {
         case .gitBranchDelete:
-            "trash"
+            "🗑️"
         case .gitTag:
-            "tag"
+            "🏷️"
         case .gitStash:
-            "archivebox"
+            "🗃️"
         case .gitRestore:
-            "arrow.uturn.backward"
+            "↩️"
         case .gitClean:
-            "trash.slash"
-        case .fileRead, .fileList, .fileGrep, .fileFind, .fileShow:
-            "doc.text.magnifyingglass"
+            "🧹"
+        case .fileRead:
+            "📑"
+        case .fileList:
+            "📂"
+        case .fileGrep, .fileFind:
+            "🔍"
+        case .fileShow:
+            "🖼️"
         case .fileWrite, .fileEdit, .fileCreate:
-            "square.and.pencil"
+            "📝"
         case .shellRun:
-            "terminal"
+            "⚡"
         case .gitStatus, .gitDiff, .gitLog, .gitCommitDetail, .gitBranches, .gitRemoteList,
              .gitStage, .gitUnstage, .gitCommit, .gitInit, .gitBranchCreate, .gitBranchCheckout,
              .gitBranchRename, .gitMerge, .gitMergeAbort, .gitFetch, .gitPull, .gitPush, .gitClone,
              .gitSquash, .gitRemoteSet, .gitRemoteRemove, .gitResetToRemote, .gitReadSettings,
              .gitSetAuthor, .gitSaveCredential, .gitRemoveCredential, .gitCreateRepository,
              .gitCreateIssue, .gitIssue, .gitPullRequest:
-            "arrow.triangle.branch"
+            "🌿"
         case .projectBuild, .toolchainSelfTest:
-            "hammer"
+            "🔨"
         case .packageInstall, .packageRemove, .packageList, .packagePublish, .packageRelease, .packageConfirmLoaded,
              .androidInstallAPK:
-            "shippingbox"
+            "📦"
         case .conversationCompact:
-            "arrow.down.right.and.arrow.up.left"
+            "🗜️"
         case .screenCapture, .screenReadTree, .screenInteract, .deviceRespring,
              .androidDevices, .androidPair, .androidConnect:
-            "iphone"
+            "📱"
         case .logRead, .androidLogcat:
-            "text.alignleft"
+            "📜"
         case .crashList, .crashRead, .crashSymbolicate:
-            "exclamationmark.triangle"
+            "⚠️"
         case .memoryList, .memorySave, .memoryDelete:
-            "externaldrive"
+            "💾"
         case .skillList, .skillRead, .skillSave, .skillRemove:
-            "book"
+            "📖"
         case .conversationCreate, .conversationSend, .conversationList, .conversationRead,
              .conversationStop:
-            "bubble.left.and.bubble.right"
+            "🗣️"
         case .webSearch, .webFetch:
-            "globe"
+            "🌐"
         case .todoList, .todoWrite, .conversationPlan:
-            "checklist"
+            "📋"
         case .notificationSend:
-            "bell"
+            "🔔"
         case .questionAsk:
-            "questionmark.bubble"
+            "❓"
         case .runMode:
-            "slider.horizontal.3"
+            "🎛️"
         case .feedbackSend, .feedbackRead, .feedbackEdit:
-            "exclamationmark.bubble"
+            "📨"
         case .templateList, .projectList, .projectCreate, .projectRename, .projectDelete,
              .projectCheckDistribution, .projectSetEnvironment:
-            "square.grid.2x2"
+            "🗂️"
         case .toolchainList, .sdkList, .toolchainSetup, .sdkImport, .sdkAnalyzeFramework,
              .androidStatus,
              .sdkReadHeader:
-            "gearshape.2"
+            "🛠️"
         }
     }
-
-    /// A tool this build does not know, such as an MCP server's.
-    private static let fallback = "wrench.and.screwdriver"
 }

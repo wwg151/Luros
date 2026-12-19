@@ -257,7 +257,7 @@ final class ChatThoughtRow: UIView {
     /// its height and leave the row as tall as the text it does not show.
     private let stack = UIStackView()
     private let line = UIControl()
-    private let icon = UIImageView()
+    private let icon = ToolSymbol.makeIcon()
     private let titleLabel = UILabel()
     /// The words the thought is writing now, after its title while folded: a
     /// line that rolls as more arrives (`ChatRollingLine`).
@@ -337,12 +337,7 @@ final class ChatThoughtRow: UIView {
         stack.snp.makeConstraints { make in make.edges.equalToSuperview() }
         stack.addArrangedSubview(line)
 
-        icon.image = UIImage(systemName: "brain.head.profile")
-        icon.contentMode = .scaleAspectFit
-        icon.tintColor = .secondaryLabel
-        icon.isAccessibilityElement = false
-        icon.setContentHuggingPriority(.required, for: .horizontal)
-        icon.setContentCompressionResistancePriority(.required, for: .horizontal)
+        icon.text = ToolSymbol.thought
         line.addSubview(icon)
 
         titleLabel.font = Style.titleFont

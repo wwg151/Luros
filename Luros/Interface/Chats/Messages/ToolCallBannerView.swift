@@ -33,7 +33,7 @@ final class ToolCallBannerView: UIView {
     /// Above and below the line's text, so one line is exactly the minimum.
     static let verticalPadding: CGFloat = 8
 
-    private let icon = UIImageView()
+    private let icon = ToolSymbol.makeIcon()
     private let reasonLabel = UILabel()
     private let figuresLabel = UILabel()
     private let thought = ChatRollingLine()
@@ -92,9 +92,6 @@ final class ToolCallBannerView: UIView {
             rule.backgroundColor = .separator
             ground.addSubview(rule)
         }
-        icon.contentMode = .scaleAspectFit
-        icon.tintColor = .secondaryLabel
-        icon.isAccessibilityElement = false
         addSubview(icon)
         reasonLabel.numberOfLines = 0
         reasonLabel.lineBreakMode = .byWordWrapping
@@ -130,7 +127,7 @@ final class ToolCallBannerView: UIView {
             thought.text = nil
             reasonLabel.isHidden = false
             figuresLabel.isHidden = false
-            icon.image = UIImage(systemName: ToolSymbol.name(for: banner.tool))
+            icon.text = ToolSymbol.emoji(for: banner.tool)
             reasonLabel.attributedText = Self.reasonLine(banner.reason, font: reasonLabel.font)
             let figures = Self.figuresLine(banner.change, font: figuresLabel.font)
             figuresLabel.attributedText = figures
@@ -145,7 +142,7 @@ final class ToolCallBannerView: UIView {
             thought.isHidden = false
             thought.running = true
             thought.text = text
-            icon.image = UIImage(systemName: "brain.head.profile")
+            icon.text = ToolSymbol.thought
             accessibilityLabel = String(localized: "Thoughts")
             accessibilityValue = thought.shownText
         }
@@ -167,7 +164,7 @@ final class ToolCallBannerView: UIView {
         figuresLabel.isHidden = true
         thought.text = nil
         thought.isHidden = true
-        icon.image = nil
+        icon.text = nil
         accessibilityLabel = nil
         accessibilityValue = nil
     }
